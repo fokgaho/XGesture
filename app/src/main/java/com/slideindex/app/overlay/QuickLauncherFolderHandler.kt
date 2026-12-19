@@ -96,7 +96,7 @@ internal class QuickLauncherFolderHandler(
         val folderH = headerHeight + contentRows * cellH + padding + dotsSpace
         val clampedH = folderH.coerceAtMost(maxH)
         val folderTop = (panelRect.centerY() - clampedH / 2f).coerceIn(
-            panelRect.top + ctrl.quickLauncherGridPadding + ctrl.quickLauncherHeaderHeight + host.dp(10f),
+            panelRect.top + host.dp(10f),
             panelRect.bottom - clampedH - host.dp(10f)
         )
         val rect = RectF(folderLeft, folderTop, folderRight, folderTop + clampedH)
