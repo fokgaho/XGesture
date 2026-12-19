@@ -89,7 +89,10 @@ internal class QuickLauncherScrollHandler(
             side = ctrl.quickLauncherLayoutSide()
         )
         if (delta != 0) {
-            ctrl.quickLauncherPageIndex += delta
+            ctrl.quickLauncherPageIndex = wrapPageIndex(
+                ctrl.quickLauncherPageIndex + delta,
+                ctrl.quickLauncherPageCount
+            )
             ctrl.quickLauncherPageChangedThisGesture = true
             ctrl.quickLauncherPageDragOffset += pageCommitOffsetCompensation(
                 delta = delta,
@@ -148,9 +151,10 @@ internal class QuickLauncherScrollHandler(
         ctrl.quickLauncherEdgePageZone = zone
         if (zone == 0 || zone == prevZone) return false
 
+        // 环形分页：首尾相接，边缘不设防，任何一侧都能继续翻。
         val delta = when (zone) {
-            -1 -> if (ctrl.quickLauncherPageIndex > 0) -1 else 0
-            1 -> if (ctrl.quickLauncherPageIndex < ctrl.quickLauncherPageCount - 1) 1 else 0
+            -1 -> -1
+            1 -> 1
             else -> 0
         }
         if (delta == 0) return false
@@ -164,8 +168,10 @@ internal class QuickLauncherScrollHandler(
         if (pageSnapMotion.isRunning) return
         cancelPageSnapAnimation()
         val panelWidth = ctrl.quickLauncherPanelWidthForPaging()
-        ctrl.quickLauncherPageIndex = (ctrl.quickLauncherPageIndex + delta)
-            .coerceIn(0, ctrl.quickLauncherPageCount - 1)
+        ctrl.quickLauncherPageIndex = wrapPageIndex(
+            ctrl.quickLauncherPageIndex + delta,
+            ctrl.quickLauncherPageCount
+        )
         syncPageOffsetForDrag()
         ctrl.quickLauncherPageChangedThisGesture = true
         ctrl.quickLauncherPageDragOffset += pageCommitOffsetCompensation(
@@ -217,6 +223,12 @@ internal class QuickLauncherScrollHandler(
             }
         }
 
+        /** 环形页码：越界时绕回另一端（首尾相接循环翻页）。 */
+        internal fun wrapPageIndex(index: Int, pageCount: Int): Int {
+            if (pageCount <= 0) return 0
+            return ((index % pageCount) + pageCount) % pageCount
+        }
+
         internal fun computePageCommitDelta(
             offset: Float,
             panelWidth: Float,
@@ -224,16 +236,18 @@ internal class QuickLauncherScrollHandler(
             pageCount: Int,
             side: PanelSide = PanelSide.LEFT
         ): Int {
+            // 环形分页：首尾相接后不存在"到头了"的边界，超过阈值就翻页并绕回另一端。
+            if (pageCount <= 1) return 0
             val threshold = panelWidth * PAGE_COMMIT_FRACTION
             return when (side) {
                 PanelSide.RIGHT -> when {
-                    offset >= threshold && pageIndex < pageCount - 1 -> 1
-                    offset <= -threshold && pageIndex > 0 -> -1
+                    offset >= threshold -> 1
+                    offset <= -threshold -> -1
                     else -> 0
                 }
                 else -> when {
-                    offset <= -threshold && pageIndex < pageCount - 1 -> 1
-                    offset >= threshold && pageIndex > 0 -> -1
+                    offset <= -threshold -> 1
+                    offset >= threshold -> -1
                     else -> 0
                 }
             }
@@ -246,20 +260,8 @@ internal class QuickLauncherScrollHandler(
             side: PanelSide,
             resistance: Float
         ): Float {
-            var adjusted = offset
-            val atStart = pageIndex <= 0
-            val atEnd = pageIndex >= pageCount - 1
-            when (side) {
-                PanelSide.RIGHT -> {
-                    if (atStart && adjusted < 0f) adjusted *= resistance
-                    if (atEnd && adjusted > 0f) adjusted *= resistance
-                }
-                else -> {
-                    if (atStart && adjusted > 0f) adjusted *= resistance
-                    if (atEnd && adjusted < 0f) adjusted *= resistance
-                }
-            }
-            return adjusted
+            // 环形分页：任何一页都有相邻页可露出来，不再有边缘阻尼。
+            return offset
         }
 
         internal fun adjacentPagesForDrag(
@@ -270,21 +272,24 @@ internal class QuickLauncherScrollHandler(
             side: PanelSide
         ): List<AdjacentPageLayer> {
             if (pageCount <= 1) return emptyList()
+            // 环形分页：相邻页按首尾相接取模，最后一页的下一页是第一页，第一页的上一页是最后一页。
+            val nextPage = wrapPageIndex(currentPageIndex + 1, pageCount)
+            val prevPage = wrapPageIndex(currentPageIndex - 1, pageCount)
             return when (side) {
                 PanelSide.RIGHT -> buildList {
-                    if (dragOffset > 0f && currentPageIndex < pageCount - 1) {
-                        add(AdjacentPageLayer(currentPageIndex + 1, dragOffset - pageWidth))
+                    if (dragOffset > 0f) {
+                        add(AdjacentPageLayer(nextPage, dragOffset - pageWidth))
                     }
-                    if (dragOffset < 0f && currentPageIndex > 0) {
-                        add(AdjacentPageLayer(currentPageIndex - 1, dragOffset + pageWidth))
+                    if (dragOffset < 0f) {
+                        add(AdjacentPageLayer(prevPage, dragOffset + pageWidth))
                     }
                 }
                 else -> buildList {
-                    if (dragOffset < 0f && currentPageIndex < pageCount - 1) {
-                        add(AdjacentPageLayer(currentPageIndex + 1, dragOffset + pageWidth))
+                    if (dragOffset < 0f) {
+                        add(AdjacentPageLayer(nextPage, dragOffset + pageWidth))
                     }
-                    if (dragOffset > 0f && currentPageIndex > 0) {
-                        add(AdjacentPageLayer(currentPageIndex - 1, dragOffset - pageWidth))
+                    if (dragOffset > 0f) {
+                        add(AdjacentPageLayer(prevPage, dragOffset - pageWidth))
                     }
                 }
             }

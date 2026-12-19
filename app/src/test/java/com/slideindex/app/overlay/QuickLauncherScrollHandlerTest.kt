@@ -117,7 +117,7 @@ class QuickLauncherScrollHandlerTest {
     }
 
     @Test
-    fun computePageCommitDelta_doesNotAdvancePastLastPage() {
+    fun computePageCommitDelta_wrapsForwardPastLastPage() {
         val delta = QuickLauncherScrollHandler.computePageCommitDelta(
             offset = -50f,
             panelWidth = 200f,
@@ -125,7 +125,92 @@ class QuickLauncherScrollHandlerTest {
             pageCount = 3,
         )
 
+        assertEquals(1, delta)
+    }
+
+    @Test
+    fun computePageCommitDelta_wrapsBackwardBeforeFirstPage() {
+        val delta = QuickLauncherScrollHandler.computePageCommitDelta(
+            offset = 50f,
+            panelWidth = 200f,
+            pageIndex = 0,
+            pageCount = 3,
+            side = PanelSide.LEFT,
+        )
+
+        assertEquals(-1, delta)
+    }
+
+    @Test
+    fun computePageCommitDelta_singlePageNeverCommits() {
+        val delta = QuickLauncherScrollHandler.computePageCommitDelta(
+            offset = -50f,
+            panelWidth = 200f,
+            pageIndex = 0,
+            pageCount = 1,
+        )
+
         assertEquals(0, delta)
+    }
+
+    @Test
+    fun wrapPageIndex_wrapsBothDirections() {
+        assertEquals(0, QuickLauncherScrollHandler.wrapPageIndex(3, 3))
+        assertEquals(0, QuickLauncherScrollHandler.wrapPageIndex(-3, 3))
+        assertEquals(2, QuickLauncherScrollHandler.wrapPageIndex(-1, 3))
+        assertEquals(1, QuickLauncherScrollHandler.wrapPageIndex(4, 3))
+        assertEquals(0, QuickLauncherScrollHandler.wrapPageIndex(5, 0))
+    }
+
+    @Test
+    fun applyPageDragResistance_hasNoEdgeDamping() {
+        val start = QuickLauncherScrollHandler.applyPageDragResistance(
+            offset = 80f,
+            pageIndex = 0,
+            pageCount = 3,
+            side = PanelSide.LEFT,
+            resistance = 0.35f,
+        )
+        val end = QuickLauncherScrollHandler.applyPageDragResistance(
+            offset = -80f,
+            pageIndex = 2,
+            pageCount = 3,
+            side = PanelSide.LEFT,
+            resistance = 0.35f,
+        )
+
+        assertEquals(80f, start, 0.01f)
+        assertEquals(-80f, end, 0.01f)
+    }
+
+    @Test
+    fun adjacentPagesForDrag_lastPageForwardRevealsFirstPage() {
+        val layers = QuickLauncherScrollHandler.adjacentPagesForDrag(
+            dragOffset = -40f,
+            currentPageIndex = 2,
+            pageCount = 3,
+            pageWidth = 200f,
+            side = PanelSide.LEFT,
+        )
+
+        assertEquals(1, layers.size)
+        assertEquals(0, layers[0].pageIndex)
+        assertEquals(160f, layers[0].translateX, 0.01f)
+    }
+
+    @Test
+    fun adjacentPagesForDrag_firstPageBackwardRevealsLastPage() {
+        val layers = QuickLauncherScrollHandler.adjacentPagesForDrag(
+            dragOffset = 40f,
+            currentPageIndex = 0,
+            pageCount = 3,
+            pageWidth = 200f,
+            side = PanelSide.LEFT,
+        )
+
+        assertEquals(1, layers.size)
+        assertEquals(2, layers[0].pageIndex)
+        assertEquals(-160f, layers[0].translateX, 0.01f)
     }
 
     @Test
