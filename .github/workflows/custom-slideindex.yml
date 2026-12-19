@@ -1,0 +1,88 @@
+name: Custom SlideIndex APK
+
+on:
+  push:
+    branches: [custom/slideindex]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: custom-slideindex-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-custom:
+    name: Build custom lite APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Setup Keystore
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+        run: |
+          if [ -z "$RELEASE_KEYSTORE_BASE64" ]; then
+            echo "ERROR: RELEASE_KEYSTORE_BASE64 secret is not configured." >&2
+            exit 1
+          fi
+          mkdir -p app/keystore
+          echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > app/keystore/release.jks
+          cat > keystore.properties <<EOF
+          storeFile=app/keystore/release.jks
+          storePassword=${RELEASE_STORE_PASSWORD}
+          keyAlias=${RELEASE_KEY_ALIAS:-slideindex}
+          keyPassword=${RELEASE_KEY_PASSWORD}
+          EOF
+
+      - name: Build Lite Non-Minified Release APK
+        run: ./gradlew :app:assembleLiteNonMinifiedRelease --build-cache
+
+      - name: Read version
+        id: version
+        run: |
+          VERSION=$(python3 -c "import json; print(json.load(open('app/build/outputs/apk/lite/nonMinifiedRelease/output-metadata.json'))['elements'][0]['versionName'])")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Rename APK
+        run: |
+          SRC=app/build/outputs/apk/lite/nonMinifiedRelease/app-lite-nonMinifiedRelease.apk
+          DST="xgesture-${{ steps.version.outputs.version }}-修改版.apk"
+          cp "$SRC" "$DST"
+          ls -la "$DST"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: xgesture-custom-apk
+          path: xgesture-${{ steps.version.outputs.version }}-修改版.apk
+          if-no-files-found: error
+
+      - name: Publish to Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: custom-v${{ steps.version.outputs.version }}
+          name: 自定义版 v${{ steps.version.outputs.version }}
+          prerelease: true
+          body: |
+            由 custom/slideindex 分支自动构建（循环翻页 + 条面板等本地定制）。
+            构建提交：${{ github.sha }}
+          files: xgesture-${{ steps.version.outputs.version }}-修改版.apk
+          fail_on_unmatched_files: true
