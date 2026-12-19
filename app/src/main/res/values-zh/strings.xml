@@ -2292,6 +2292,12 @@
     <string name="quick_launcher_volume_brightness_bar_opacity_value">%1$d%%</string>
     <string name="quick_launcher_volume_brightness_bars_swapped">音量亮度上下互换</string>
     <string name="quick_launcher_volume_brightness_bars_swapped_desc">开启后音量条在上、亮度条在下</string>
+    <string name="quick_launcher_volume_brightness_bars_inner_side">条面板靠内侧</string>
+    <string name="quick_launcher_volume_brightness_bars_inner_side_desc">关闭时靠外侧（触发侧靠屏幕边缘），开启时靠内侧（靠屏幕中部），两种模式均保留条面板间距</string>
+    <string name="quick_launcher_volume_brightness_bars_sensitivity_follow_bar">滑动灵敏度跟随条长</string>
+    <string name="quick_launcher_volume_brightness_bars_sensitivity_follow_bar_desc">开启：滑过整条高度对应 0→100%（默认）；关闭：按固定距离换算，与条长无关</string>
+    <string name="quick_launcher_volume_brightness_bar_drag_full_range">滑动全程距离</string>
+    <string name="quick_launcher_volume_brightness_bar_drag_full_range_value">%1$d dp</string>
     <string name="quick_launcher_items_section">快捷项</string>
     <string name="quick_launcher_page_indicator">第 %1$d / %2$d 页</string>
     <string name="quick_launcher_page_previous">上一页</string>

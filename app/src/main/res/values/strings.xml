@@ -3621,6 +3621,12 @@
     <string name="quick_launcher_volume_brightness_bar_opacity_value">%1$d%%</string>
     <string name="quick_launcher_volume_brightness_bars_swapped">Swap volume and brightness</string>
     <string name="quick_launcher_volume_brightness_bars_swapped_desc">Put the volume bar on top and the brightness bar below.</string>
+    <string name="quick_launcher_volume_brightness_bars_inner_side">Place bar panel on inner side</string>
+    <string name="quick_launcher_volume_brightness_bars_inner_side_desc">Off: outer side, next to the screen edge on the trigger side. On: inner side, toward the center. The bar panel gap applies to both.</string>
+    <string name="quick_launcher_volume_brightness_bars_sensitivity_follow_bar">Slide sensitivity follows bar length</string>
+    <string name="quick_launcher_volume_brightness_bars_sensitivity_follow_bar_desc">On: dragging across the full bar height covers 0–100% (default). Off: use a fixed drag distance regardless of bar length.</string>
+    <string name="quick_launcher_volume_brightness_bar_drag_full_range">Full-range drag distance</string>
+    <string name="quick_launcher_volume_brightness_bar_drag_full_range_value">%1$d dp</string>
     <string name="quick_launcher_add">Add shortcut</string>
     <string name="quick_launcher_shell_shortcuts_section">Shell panel shortcuts</string>
     <string name="quick_launcher_shell_shortcuts_empty">Add shortcuts in Extension → Shell command panel first</string>

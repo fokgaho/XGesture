@@ -62,6 +62,21 @@ data class QuickLauncherDisplaySettings(
      * 条面板上下位置互换：开 = 音量在上、亮度在下；关 = 亮度在上、音量在下。
      */
     val volumeBrightnessBarsSwapped: Boolean = false,
+    /**
+     * 条面板相对快速启动器的摆放位置：
+     * 关（默认）= 靠外侧，放在快速启动器靠屏幕边缘的一侧；
+     * 开 = 靠内侧，放在快速启动器靠屏幕中部的一侧。
+     * 两种模式都保留条面板间距（[volumeBrightnessBarGapDp]）。
+     */
+    val volumeBrightnessBarsInnerSide: Boolean = false,
+    /**
+     * 条面板滑动灵敏度是否跟随条长：
+     * 开（默认）= 方案 A，滑过整条高度对应 0→100%；
+     * 关 = 方案 B，按固定距离（[volumeBrightnessBarDragFullRangeDp]）换算，手感与条长无关。
+     */
+    val volumeBrightnessBarsSensitivityFollowBar: Boolean = true,
+    /** 方案 B（固定距离）下滑完 0→100% 需要的手指位移（dp）。 */
+    val volumeBrightnessBarDragFullRangeDp: Int = DEFAULT_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP,
 ) {
     companion object {
         const val MIN_BACKGROUND_OPACITY_PERCENT = 0
@@ -129,6 +144,13 @@ data class QuickLauncherDisplaySettings(
         /** 默认不透明度 60%。 */
         const val DEFAULT_VOLUME_BRIGHTNESS_BAR_OPACITY_PERCENT = 60
 
+        /** 条面板滑动全程距离（固定距离模式）下限（dp）。 */
+        const val MIN_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP = 100
+        /** 条面板滑动全程距离（固定距离模式）上限（dp）。 */
+        const val MAX_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP = 400
+        /** 默认滑动全程距离 200dp。 */
+        const val DEFAULT_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP = 200
+
         fun coerceIconShape(shape: Int): Int = when (shape) {
             ICON_SHAPE_CIRCLE, ICON_SHAPE_ADAPTIVE -> shape
             else -> ICON_SHAPE_DEFAULT
@@ -195,6 +217,17 @@ data class QuickLauncherDisplaySettings(
                         .coerceIn(MIN_VOLUME_BRIGHTNESS_BAR_OPACITY_PERCENT, MAX_VOLUME_BRIGHTNESS_BAR_OPACITY_PERCENT),
                 volumeBrightnessBarsSwapped =
                     prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BARS_SWAPPED] ?: false,
+                volumeBrightnessBarsInnerSide =
+                    prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BARS_INNER_SIDE] ?: false,
+                volumeBrightnessBarsSensitivityFollowBar =
+                    prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BARS_SENSITIVITY_FOLLOW_BAR] ?: true,
+                volumeBrightnessBarDragFullRangeDp =
+                    (prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP]
+                        ?: DEFAULT_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP)
+                        .coerceIn(
+                            MIN_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP,
+                            MAX_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP,
+                        ),
             )
         }
     }

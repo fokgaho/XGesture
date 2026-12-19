@@ -210,6 +210,56 @@ fun quickLauncherAppearanceCardItems(
                 )
             },
         )
+        add(
+            settingsCardScopeItem("volume-brightness-bar-inner-side") {
+                MiuixSwitchRow(
+                    title = stringResource(R.string.quick_launcher_volume_brightness_bars_inner_side),
+                    summary = stringResource(R.string.quick_launcher_volume_brightness_bars_inner_side_desc),
+                    checked = display.volumeBrightnessBarsInnerSide,
+                    enabled = enabled && display.volumeBrightnessBarsEnabled,
+                    onCheckedChange = { checked ->
+                        onDisplayChange(display.copy(volumeBrightnessBarsInnerSide = checked))
+                    },
+                )
+            },
+        )
+        add(
+            settingsCardScopeItem("volume-brightness-bar-sensitivity-follow-bar") {
+                MiuixSwitchRow(
+                    title = stringResource(R.string.quick_launcher_volume_brightness_bars_sensitivity_follow_bar),
+                    summary = stringResource(R.string.quick_launcher_volume_brightness_bars_sensitivity_follow_bar_desc),
+                    checked = display.volumeBrightnessBarsSensitivityFollowBar,
+                    enabled = enabled && display.volumeBrightnessBarsEnabled,
+                    onCheckedChange = { checked ->
+                        onDisplayChange(display.copy(volumeBrightnessBarsSensitivityFollowBar = checked))
+                    },
+                )
+            },
+        )
+        add(
+            settingsCardScopeItem("volume-brightness-bar-drag-full-range") {
+                SettingsSliderRow(
+                    title = stringResource(R.string.quick_launcher_volume_brightness_bar_drag_full_range),
+                    value = display.volumeBrightnessBarDragFullRangeDp.toFloat(),
+                    valueRange = QuickLauncherDisplaySettings.MIN_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP.toFloat()..
+                        QuickLauncherDisplaySettings.MAX_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP.toFloat(),
+                    steps = (QuickLauncherDisplaySettings.MAX_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP -
+                        QuickLauncherDisplaySettings.MIN_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP) / 10 - 1,
+                    enabled = enabled && display.volumeBrightnessBarsEnabled &&
+                        !display.volumeBrightnessBarsSensitivityFollowBar,
+                    label = stringResource(
+                        R.string.quick_launcher_volume_brightness_bar_drag_full_range_value,
+                        display.volumeBrightnessBarDragFullRangeDp,
+                    ),
+                    formatLabel = { "${it.roundToInt()} dp" },
+                    onValueChange = { value ->
+                        onDisplayChange(
+                            display.copy(volumeBrightnessBarDragFullRangeDp = value.roundToInt())
+                        )
+                    },
+                )
+            },
+        )
         val panelShapes = listOf(
             PanelIconShape.FOLLOW_GLOBAL,
             PanelIconShape.SQUIRCLE,

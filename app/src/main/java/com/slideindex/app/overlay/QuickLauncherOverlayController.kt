@@ -328,6 +328,11 @@ internal class QuickLauncherOverlayController(
     internal var quickLauncherLongPressArmed = false
     internal var quickLauncherLongPressIndex = -1
     internal var quickLauncherLongPressRunnable: Runnable? = null
+    /**
+     * 当前是否处于「手指按在某个格子上」的按压态：ACTION_DOWN 置 true，UP/CANCEL 置 false。
+     * 长按计时器到点时只有它为 true 才允许武装长按，防止上一手势遗留的计时器在抬指后误触发。
+     */
+    internal var quickLauncherPressActive = false
     internal var quickLauncherPageIndex = 0
     internal var quickLauncherPageCount = 1
     internal var quickLauncherPageSwipeStartX = 0f
@@ -407,6 +412,7 @@ internal class QuickLauncherOverlayController(
         quickLauncherLongPressRunnable = null
         quickLauncherLongPressIndex = -1
         quickLauncherLongPressArmed = false
+        quickLauncherPressActive = false
         host.hapticTick()
         host.invalidate()
     }
@@ -1138,6 +1144,7 @@ internal class QuickLauncherOverlayController(
         quickLauncherLongPressRunnable = null
         quickLauncherLongPressIndex = -1
         quickLauncherLongPressArmed = false
+        quickLauncherPressActive = false
         cancelBlankLongPress()
         closeFolder()
         quickLauncherPanelController.reset()

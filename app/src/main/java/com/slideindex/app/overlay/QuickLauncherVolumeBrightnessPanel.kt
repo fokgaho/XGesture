@@ -5,18 +5,22 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.database.ContentObserver
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.RectF
 import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.view.MotionEvent
+import com.slideindex.app.gesture.GestureAction
 import com.slideindex.app.settings.QuickLauncherDisplaySettings
 import com.slideindex.app.util.BrightnessControlHelper
 import com.slideindex.app.util.ContinuousAdjustController
+import com.slideindex.app.util.GestureActionIconBitmap
 import com.slideindex.app.util.VolumeControlHelper
 
 /**
@@ -26,11 +30,14 @@ import com.slideindex.app.util.VolumeControlHelper
  * 几何、绘制与触摸。
  *
  * 特性：
- * - **始终贴在屏幕边缘一侧**：条面板贴在与快速启动器相反的屏幕边缘（快速启动器在左，
- *   条面板贴右边缘；快速启动器在右，条面板贴左边缘），方便左右手都能触发；
+ * - **与快速启动器同侧摆放**：右边缘触发 → 快速启动器右侧；左边缘触发 → 快速启动器左侧。
+ *   默认「靠外侧」（贴近触发侧屏幕边缘），可在设置里切换为「靠内侧」；两种模式都保留条面板间距；
  * - 竖向排列：**上亮度、下音量**（可通过设置上下互换）；
- * - 滑条竖向，**上拖 = 增加**音量/亮度；
- * - 图标纯显示、画在条内顶部：**亮度 = 圆点，音量 = 横向对称的等边三角形**；
+ * - 滑条竖向，**仅相对滑动**：按下不跳值，移动超过阈值后上拖 = 增加、下拖 = 减少，
+ *   轻点不改数值；灵敏度可设为跟随条长（方案 A，默认）或固定距离（方案 B）；
+ * - 图标纯显示、画在条内顶部：调用内置「滑动调节亮度 / 滑动调节音量」细线图标
+ *   （[ThinActionIcons] 的 Brightness / VolumeUp，经 [GestureActionIconBitmap] 渲染），
+ *   宽度 = 条宽度的 1/2，随单条厚度联动；
  * - 拖动走 [ContinuousAdjustController]（拖动预览、松手提交），音量广播、亮度轮询同步。
  */
 internal class QuickLauncherVolumeBrightnessPanel(
@@ -43,6 +50,9 @@ internal class QuickLauncherVolumeBrightnessPanel(
     companion object {
         private const val VOLUME_CHANGED_ACTION = "android.media.VOLUME_CHANGED_ACTION"
         private const val EXTRA_VOLUME_STREAM_TYPE = "android.media.EXTRA_VOLUME_STREAM_TYPE"
+
+        /** 认定为「开始滑动」的最小位移（dp）；阈值内的小抖动不改数值。 */
+        private const val DRAG_SLOP_DP = 8f
     }
 
     /** 设置开关：库 → 快速启动器 → 外观里的「音量条/亮度条面板」。 */
@@ -50,6 +60,10 @@ internal class QuickLauncherVolumeBrightnessPanel(
 
     /** 上下位置互换：开 = 音量在上、亮度在下。 */
     private fun swapped(): Boolean = host.settings().quickLauncherDisplay.volumeBrightnessBarsSwapped
+
+    /** 条面板是否靠内侧：false（默认）= 靠外侧，true = 靠内侧。 */
+    private fun placeOnInnerSide(): Boolean =
+        host.settings().quickLauncherDisplay.volumeBrightnessBarsInnerSide
 
     /** 条面板与快速启动器面板之间的间距。 */
     private fun panelGap(): Float =
@@ -76,15 +90,19 @@ internal class QuickLauncherVolumeBrightnessPanel(
     private fun barOpacity(): Int =
         (host.settings().quickLauncherDisplay.volumeBrightnessBarOpacityPercent.coerceIn(20, 100) * 255 / 100)
 
-    /** 纯显示图标尺寸。 */
-    private fun iconSize(): Float = host.dp(18f)
+    /** 纯显示图标的目标宽度：条宽度的 1/2，随单条厚度联动。 */
+    private fun iconWidth(): Float = barWidth() * 0.5f
+
+    /** 图标距条顶部的内缩，避免压到滑条顶部圆角。 */
+    private fun iconTopInset(): Float = barWidth() * 0.14f
 
     // ---------------- 颜色 ----------------
     private val sliderTrack = 0x22FFFFFF.toInt()
     private val sliderTrackBorder = 0x1EFFFFFF.toInt()
-    private val sliderFill = 0xFFFFFFFF.toInt()
+    /** 滑条填充：半透明白（约 65%），让条内已填充部分也能透出底下的毛玻璃模糊。 */
+    private val sliderFill = 0xA6FFFFFF.toInt()
     private val iconColor = 0xF2FFFFFF.toInt()
-    private val cardBorder = 0x18FFFFFF.toInt()
+    private val iconColorOnFill = 0xE6000000.toInt()
 
     // ---------------- 状态 ----------------
     private var brightnessFraction = 0.5f
@@ -96,6 +114,15 @@ internal class QuickLauncherVolumeBrightnessPanel(
 
     /** 连续调节控制器：拖动预览、松手提交、最新值优先。 */
     private val continuousAdjust = ContinuousAdjustController(appContext, overlayBrightness = null)
+
+    /**
+     * 条面板自己的毛玻璃层，材质与快速启动器面板同源（[OverlayMaterialSpec]）。
+     *
+     * ⚠️ 必须独立一张：一张 BackgroundBlurDrawable 只有一个 RenderNode / 一个矩形，
+     * 复用快速启动器的实例会把面板的模糊区域覆盖掉。
+     */
+    private val frostedGlass = LocalFrostedGlassDrawable { host.overlayView() }
+    private var glassActive = false
 
     // ---------------- 同步监听 ----------------
     private var volumeReceiver: BroadcastReceiver? = null
@@ -117,6 +144,18 @@ internal class QuickLauncherVolumeBrightnessPanel(
         unregisterBrightnessObserver()
         stopBrightnessPolling()
         brightnessUserAdjusting = false
+        touchActive = false
+        dragTarget = null
+        dragMoved = false
+        clearGlass()
+    }
+
+    /** 让本帧不再使用的毛玻璃层退出合成，避免残留上一帧的模糊区域。 */
+    private fun clearGlass() {
+        if (glassActive) {
+            frostedGlass.clear()
+            glassActive = false
+        }
     }
 
     internal fun refresh() {
@@ -207,11 +246,12 @@ internal class QuickLauncherVolumeBrightnessPanel(
     // ---------------- 几何 ----------------
 
     /**
-     * 计算条面板矩形（竖向，**始终贴在屏幕边缘一侧**）：
+     * 计算条面板矩形（竖向，与快速启动器同侧）：
      *
-     * - 贴在与快速启动器**相反**的屏幕边缘：快速启动器在左 → 条面板贴右边缘；
-     *   快速启动器在右 → 条面板贴左边缘（左右手都能触发）；
-     * - 优先放在快速启动器旁边（留 [panelGap]），空间不够时贴到屏幕边缘；
+     * - 右边缘触发（快速启动器在右）→ 条面板在快速启动器右侧；
+     *   左边缘触发（快速启动器在左）→ 条面板在快速启动器左侧；
+     * - 默认「靠外侧」（贴近触发侧屏幕边缘）；开启「靠内侧」后放到快速启动器朝向屏幕中部的一侧；
+     * - 两种模式都与快速启动器保留 [panelGap] 间距，空间不足时贴到屏幕边缘；
      * - 竖向与快速启动器面板对齐（上下同高），并保证至少能放下两条滑条。
      */
     internal fun rect(panelRect: RectF): RectF {
@@ -222,35 +262,31 @@ internal class QuickLauncherVolumeBrightnessPanel(
         val screenWidth = host.context.resources.displayMetrics.widthPixels.toFloat()
         val screenHeight = host.context.resources.displayMetrics.heightPixels.toFloat()
         val gap = panelGap()
-        val side = host.side()
-
-        val rightEdgePanel = side == PanelSide.LEFT
-        val left: Float
-        val right: Float
-        if (rightEdgePanel) {
-            // 快速启动器在左：条面板贴右边缘；若旁边有空间则先按间距放在面板右侧。
-            val byGap = panelRect.right + gap
-            left = if (byGap + panelWidth <= screenWidth) byGap else screenWidth - panelWidth
-            right = left + panelWidth
+        val onLeftSide = host.side() == PanelSide.LEFT
+        // 靠外侧：右侧触发 → 面板右侧；左侧触发 → 面板左侧。
+        // 靠内侧：反过来，放到快速启动器朝向屏幕中部的一侧。
+        val placeOnRight = onLeftSide == placeOnInnerSide()
+        val left = if (placeOnRight) {
+            (panelRect.right + gap)
+                .coerceAtMost(screenWidth - panelWidth)
+                .coerceAtLeast(0f)
         } else {
-            // 快速启动器在右：条面板贴左边缘；若旁边有空间则先按间距放在面板左侧。
-            val byGap = panelRect.left - gap - panelWidth
-            left = if (byGap >= 0f) byGap else 0f
-            right = left + panelWidth
+            (panelRect.left - gap - panelWidth)
+                .coerceAtLeast(0f)
+                .coerceAtMost(screenWidth - panelWidth)
         }
         val top = panelRect.top.coerceAtLeast(0f)
         var bottom = panelRect.bottom.coerceAtMost(screenHeight)
-        val needHeight = 2f * iconSize() + 2f * barW + 3f * pad
+        val needHeight = 2f * barW + 3f * pad
         if (bottom - top < needHeight) return RectF(0f, 0f, 0f, 0f)
         bottom = top + (bottom - top).coerceAtLeast(needHeight)
-        return RectF(left, top, right, bottom)
+        return RectF(left, top, left + panelWidth, bottom)
     }
 
     /** 第 [row] 行滑条的矩形：0 = 顶部行，1 = 底部行（按互换开关决定含义）。 */
     private fun barRect(panelRect: RectF, row: Int): RectF {
         val pad = innerPadding()
         val barW = barWidth()
-        val icon = iconSize()
         val contentTop = panelRect.top + pad
         val contentBottom = panelRect.bottom - pad
         val contentH = contentBottom - contentTop
@@ -258,13 +294,6 @@ internal class QuickLauncherVolumeBrightnessPanel(
         val rowTop = contentTop + row * (rowH + pad)
         val left = panelRect.left + pad
         return RectF(left, rowTop, left + barW, rowTop + rowH)
-    }
-
-    /** 滑条内顶部纯显示图标的矩形。 */
-    private fun iconRect(bar: RectF): RectF {
-        val icon = iconSize()
-        val cx = bar.centerX()
-        return RectF(cx - icon / 2f, bar.top, cx + icon / 2f, bar.top + icon)
     }
 
     /** 滑条轨道矩形：占满整条（图标盖在轨道顶部，纯显示、不占轨道）。 */
@@ -280,9 +309,15 @@ internal class QuickLauncherVolumeBrightnessPanel(
     // ---------------- 绘制 ----------------
 
     internal fun draw(canvas: Canvas, panelRect: RectF) {
-        if (!enabled()) return
+        if (!enabled()) {
+            clearGlass()
+            return
+        }
         val rect = rect(panelRect)
-        if (rect.isEmpty) return
+        if (rect.isEmpty) {
+            clearGlass()
+            return
+        }
         drawCard(canvas, rect)
         val radius = barWidth() / 2f
         val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -301,32 +336,71 @@ internal class QuickLauncherVolumeBrightnessPanel(
 
         // 先画两条滑条（占满整条），再画条内顶部的纯显示图标。
         val topBar = barRect(rect, 0)
-        drawVerticalSlider(canvas, trackRect(topBar), fractionFor(targetForRow(0)), radius, trackPaint, trackBorderPaint, fillPaint)
-        drawIconFor(canvas, topBar, targetForRow(0))
+        val topTarget = targetForRow(0)
+        val topFraction = fractionFor(topTarget)
+        drawVerticalSlider(canvas, trackRect(topBar), topFraction, radius, trackPaint, trackBorderPaint, fillPaint)
+        drawIconFor(canvas, topBar, topTarget, topFraction)
         val bottomBar = barRect(rect, 1)
-        drawVerticalSlider(canvas, trackRect(bottomBar), fractionFor(targetForRow(1)), radius, trackPaint, trackBorderPaint, fillPaint)
-        drawIconFor(canvas, bottomBar, targetForRow(1))
+        val bottomTarget = targetForRow(1)
+        val bottomFraction = fractionFor(bottomTarget)
+        drawVerticalSlider(canvas, trackRect(bottomBar), bottomFraction, radius, trackPaint, trackBorderPaint, fillPaint)
+        drawIconFor(canvas, bottomBar, bottomTarget, bottomFraction)
     }
 
     private fun fractionFor(target: StripTarget): Float =
         if (target == StripTarget.BRIGHTNESS) brightnessFraction else volumeFraction
 
+    /**
+     * 面板底：与快速启动器面板同款毛玻璃材质（[OverlayMaterialSpec] 的模糊半径、着色、
+     * 左上高光、内描边、深浅色），圆角用条面板自己的圆角设置；「条面板不透明度」作为
+     * 整层 alpha。系统模糊不可用 / 全局关闭「面板毛玻璃」时，回退到同材质的实色底。
+     */
     private fun drawCard(canvas: Canvas, rect: RectF) {
         val corner = cornerRadius()
+        val alpha = barOpacity() / 255f
+        val spec = OverlayMaterialSpec.fromContext(appContext)
+        val isDark = OverlayPanelTheme.isDarkTheme(appContext)
+        val blurDrawn = frostedGlass.draw(
+            canvas = canvas,
+            bounds = rect,
+            spec = spec,
+            density = host.density(),
+            isDark = isDark,
+            cornerRadiusPx = corner,
+            alpha = alpha,
+        )
+        if (blurDrawn) {
+            glassActive = true
+            return
+        }
+        glassActive = false
+        val base = spec.solidFallbackColor(isDark)
+        val fallbackAlpha = (android.graphics.Color.alpha(base) * alpha).toInt().coerceIn(0, 255)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.argb(barOpacity(), 0, 0, 0)
+            color = (base and 0x00FFFFFF) or (fallbackAlpha shl 24)
             style = Paint.Style.FILL
         }
         canvas.drawRoundRect(rect, corner, corner, paint)
         val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = cardBorder
+            color = spec.innerBorderColor(isDark).let {
+                val a = (android.graphics.Color.alpha(it) * alpha).toInt().coerceIn(0, 255)
+                (it and 0x00FFFFFF) or (a shl 24)
+            }
             style = Paint.Style.STROKE
-            strokeWidth = host.dp(0.5f)
+            strokeWidth = spec.innerBorderWidthPx(host.density())
         }
-        canvas.drawRoundRect(rect, corner, corner, borderPaint)
+        if (borderPaint.color != 0) {
+            canvas.drawRoundRect(rect, corner, corner, borderPaint)
+        }
     }
 
-    /** 竖向滑条：满圆角、无滑块，填充从底部往上（上拖调高）。 */
+    /**
+     * 竖向滑条：满圆角、无滑块，填充从底部往上（上拖调高）。
+     *
+     * 填充必须裁剪到轨道的满圆角轮廓内：低档位时填充只剩一小截，
+     * 直接按大圆角画一个很矮的圆角矩形会在轨道底部圆角处向两侧/向下突出，
+     * 超出条面板容器（截图里最低音量/亮度时露出的白色小横条）。
+     */
     private fun drawVerticalSlider(
         canvas: Canvas,
         track: RectF,
@@ -339,55 +413,121 @@ internal class QuickLauncherVolumeBrightnessPanel(
         val fill = fraction.coerceIn(0f, 1f)
         val fillH = track.height() * fill
         if (fillH > 0f) {
-            val filled = RectF(track.left, track.top + track.height() - fillH, track.right, track.bottom)
-            canvas.drawRoundRect(filled, radius, radius, fillPaint)
+            trackClipPath.reset()
+            trackClipPath.addRoundRect(track, radius, radius, Path.Direction.CW)
+            val save = canvas.save()
+            canvas.clipPath(trackClipPath)
+            canvas.drawRect(track.left, track.bottom - fillH, track.right, track.bottom, fillPaint)
+            canvas.restoreToCount(save)
         }
         canvas.drawRoundRect(track, radius, radius, trackPaint)
         canvas.drawRoundRect(track, radius, radius, trackBorderPaint)
     }
 
-    /** 按目标画条内顶部的纯显示图标：亮度 = 圆点，音量 = 横向对称等边三角形。 */
-    private fun drawIconFor(canvas: Canvas, bar: RectF, target: StripTarget) {
-        if (target == StripTarget.BRIGHTNESS) {
-            drawDotIcon(canvas, iconRect(bar))
-        } else {
-            drawTriangleIcon(canvas, iconRect(bar))
+    private val trackClipPath = Path()
+
+    /** 经 [GestureActionIconBitmap] 渲染好的图标位图 + 非透明内容包围盒。 */
+    private data class IconArt(val bitmap: Bitmap, val src: Rect)
+
+    private val iconArtCache = HashMap<String, IconArt>()
+
+    /**
+     * 取内置「滑动调节亮度 / 滑动调节音量」细线图标（[ThinActionIcons] 的
+     * Brightness / VolumeUp，走 [GestureActionIconBitmap] 渲染），按当前条宽缓存。
+     */
+    private fun iconArtFor(target: StripTarget, tint: Int): IconArt {
+        val renderPx = (barWidth() * 2f).toInt().coerceAtLeast(48)
+        val action = when (target) {
+            StripTarget.BRIGHTNESS -> GestureAction.AdjustBrightness()
+            StripTarget.VOLUME -> GestureAction.AdjustVolume
         }
+        val key = "${target.name}:$renderPx:$tint"
+        iconArtCache[key]?.let { return it }
+        val bitmap = GestureActionIconBitmap.get(
+            action = action,
+            sizePx = renderPx,
+            tintArgb = tint,
+        )
+        val art = IconArt(bitmap, contentBounds(bitmap))
+        if (iconArtCache.size >= 16) iconArtCache.clear()
+        iconArtCache[key] = art
+        return art
     }
 
-    /** 亮度图标：圆点。 */
-    private fun drawDotIcon(canvas: Canvas, iconRect: RectF) {
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = iconColor
-            style = Paint.Style.FILL
+    /** 扫描 alpha 得到图标实际绘制内容的包围盒（裁掉矢量图四周的透明留白）。 */
+    private fun contentBounds(bitmap: Bitmap): Rect {
+        val w = bitmap.width
+        val h = bitmap.height
+        var left = w
+        var top = h
+        var right = -1
+        var bottom = -1
+        val row = IntArray(w)
+        for (y in 0 until h) {
+            bitmap.getPixels(row, 0, w, 0, y, w, 1)
+            for (x in 0 until w) {
+                if ((row[x] ushr 24) != 0) {
+                    if (x < left) left = x
+                    if (x > right) right = x
+                    if (y < top) top = y
+                    if (y > bottom) bottom = y
+                }
+            }
         }
-        canvas.drawCircle(iconRect.centerX(), iconRect.centerY(), iconRect.width() / 2f, paint)
+        if (right < left || bottom < top) return Rect(0, 0, w, h)
+        return Rect(left, top, right + 1, bottom + 1)
     }
 
-    /** 音量图标：横向对称的等边三角形（顶点朝右，关于水平轴对称）。 */
-    private fun drawTriangleIcon(canvas: Canvas, iconRect: RectF) {
-        val cx = iconRect.centerX()
-        val cy = iconRect.centerY()
-        val w = iconRect.width()
-        // 等边三角形：底边竖直在左，顶点在右；高 = w * √3/2。
-        val h = w * 0.866f
-        val path = Path()
-        path.moveTo(cx - w / 2f, cy - h / 2f)
-        path.lineTo(cx - w / 2f, cy + h / 2f)
-        path.lineTo(cx + w / 2f, cy)
-        path.close()
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = iconColor
-            style = Paint.Style.FILL
-        }
-        canvas.drawPath(path, paint)
+    /**
+     * 画条内顶部的纯显示图标：宽度固定为条宽度的 1/2（随单条厚度联动），
+     * 居中盖在滑条顶部，不参与触摸。
+     */
+    private fun drawIconFor(canvas: Canvas, bar: RectF, target: StripTarget, fraction: Float) {
+        if (bar.width() <= 0f || bar.height() <= 0f) return
+        val base = iconArtFor(target, iconColor)
+        val dstW = iconWidth().coerceAtMost(bar.width())
+        val dstH = dstW * base.src.height() / base.src.width().coerceAtLeast(1)
+        val dstTop = bar.top + iconTopInset()
+        // 图标中心已被白色填充覆盖时换成深色图标，避免白底白图标看不见。
+        val centerY = dstTop + dstH / 2f
+        val filledAtCenter = fraction >= ((bar.bottom - centerY) / bar.height().coerceAtLeast(1f))
+        val tint = if (filledAtCenter) iconColorOnFill else iconColor
+        val art = if (tint == iconColor) base else iconArtFor(target, tint)
+        val dst = RectF(
+            bar.centerX() - dstW / 2f,
+            dstTop,
+            bar.centerX() + dstW / 2f,
+            dstTop + dstH,
+        )
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        canvas.drawBitmap(art.bitmap, art.src, dst, paint)
     }
 
     // ---------------- 触摸 ----------------
 
     /**
-     * 消费条面板区域内的触摸。区域内手势只做拖动调节，不触发翻页、选格或关面板。
-     * 滑条竖向：**上拖 = 增加**（fraction = 1 - 手指在轨道内的相对位置）。
+     * 本次手势是否归属于条面板（只有 ACTION_DOWN 落在条面板矩形内才为 true）。
+     *
+     * 不能按「当前触点是否在矩形内」逐帧判断：翻页拖到一半手指滑进条面板区域时，
+     * 逐帧判断会把 MOVE / UP 吞掉，快速启动器收不到 UP 就停在半页。
+     */
+    private var touchActive = false
+
+    /** 滑动起点与起始值：条面板只做**相对滑动**，不按手指绝对位置跳值（防误触）。 */
+    private var dragStartY = 0f
+    private var dragStartFraction = 0f
+    private var dragFullRangePx = 1f
+    private var dragMoved = false
+
+    /** 滑动灵敏度是否跟随条长：开 = 方案 A（整条高度 = 全程），关 = 方案 B（固定距离）。 */
+    private fun followBarSensitivity(): Boolean =
+        host.settings().quickLauncherDisplay.volumeBrightnessBarsSensitivityFollowBar
+
+    /**
+     * 消费条面板区域内的触摸（**仅滑动**）：
+     * - 只有从条面板内按下的手势才归条面板，面板外按下后滑进来的 MOVE / UP 一律放行；
+     * - 按下不跳值，移动超过 [DRAG_SLOP_DP] 才认定为滑动，按相对起点的位移增减（上拖 = 增加）；
+     * - 轻点 / 按住不动不改亮度音量，但这次触摸仍由条面板吃掉，不穿透去翻页或关面板。
      */
     internal fun handleTouch(
         event: MotionEvent,
@@ -395,44 +535,73 @@ internal class QuickLauncherVolumeBrightnessPanel(
         localY: Float,
         panelRect: RectF
     ): Boolean {
-        if (!enabled()) return false
+        val action = event.actionMasked
+        if (!enabled()) {
+            resetTouch()
+            return false
+        }
         val rect = rect(panelRect)
-        if (rect.isEmpty || !rect.contains(touchX, localY)) return false
-        val isUp = event.actionMasked == MotionEvent.ACTION_UP ||
-            event.actionMasked == MotionEvent.ACTION_CANCEL
+        if (action == MotionEvent.ACTION_DOWN) {
+            resetTouch()
+            if (rect.isEmpty || !rect.contains(touchX, localY)) return false
+            touchActive = true
+            val row = if (localY < rect.top + rect.height() / 2f) 0 else 1
+            val target = targetForRow(row)
+            refresh()
+            dragTarget = target
+            dragStartY = localY
+            dragStartFraction = fractionFor(target)
+            dragFullRangePx = if (followBarSensitivity()) {
+                barRect(rect, row).height().coerceAtLeast(1f)
+            } else {
+                host.dp(
+                    host.settings().quickLauncherDisplay.volumeBrightnessBarDragFullRangeDp.toFloat()
+                ).coerceAtLeast(1f)
+            }
+            dragMoved = false
+            return true
+        }
+        if (!touchActive) return false
+        val isUp = action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL
         if (isUp) {
             val target = dragTarget
-            dragTarget = null
-            if (target == StripTarget.BRIGHTNESS) {
-                continuousAdjust.setFraction(
-                    ContinuousAdjustController.Mode.BRIGHTNESS,
-                    brightnessFraction,
-                    previewOnly = false,
-                )
-                brightnessUserAdjusting = true
-                mainHandler.postDelayed({
-                    brightnessUserAdjusting = false
-                    refresh()
-                }, 350L)
+            val moved = dragMoved
+            resetTouch()
+            when (target) {
+                StripTarget.BRIGHTNESS -> {
+                    if (moved) {
+                        continuousAdjust.setFraction(
+                            ContinuousAdjustController.Mode.BRIGHTNESS,
+                            brightnessFraction,
+                            previewOnly = false,
+                        )
+                    }
+                    brightnessUserAdjusting = true
+                    mainHandler.postDelayed({
+                        brightnessUserAdjusting = false
+                        refresh()
+                    }, 350L)
+                }
+                StripTarget.VOLUME -> {
+                    if (moved) {
+                        continuousAdjust.setFraction(
+                            ContinuousAdjustController.Mode.VOLUME,
+                            volumeFraction,
+                        )
+                    }
+                }
+                null -> Unit
             }
             host.invalidate()
             return true
         }
-        if (event.actionMasked != MotionEvent.ACTION_DOWN &&
-            event.actionMasked != MotionEvent.ACTION_MOVE
-        ) {
-            return false
-        }
-        val row = if (localY < rect.top + rect.height() / 2f) 0 else 1
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-            dragTarget = targetForRow(row)
-            refresh()
-            return true
-        }
+        if (action != MotionEvent.ACTION_MOVE) return true
         val target = dragTarget ?: return true
-        val bar = barRect(rect, if (target == targetForRow(0)) 0 else 1)
-        val track = trackRect(bar)
-        val fraction = (1f - (localY - track.top) / track.height())
+        if (!dragMoved) {
+            if (kotlin.math.abs(localY - dragStartY) < host.dp(DRAG_SLOP_DP)) return true
+            dragMoved = true
+        }
+        val fraction = (dragStartFraction + (dragStartY - localY) / dragFullRangePx)
             .coerceIn(0f, 1f)
         when (target) {
             StripTarget.BRIGHTNESS -> {
@@ -450,5 +619,11 @@ internal class QuickLauncherVolumeBrightnessPanel(
         }
         host.invalidate()
         return true
+    }
+
+    private fun resetTouch() {
+        touchActive = false
+        dragTarget = null
+        dragMoved = false
     }
 }
