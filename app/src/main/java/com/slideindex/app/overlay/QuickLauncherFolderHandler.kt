@@ -566,7 +566,7 @@ internal class QuickLauncherFolderHandler(
             side = ctrl.quickLauncherLayoutSide()
         )
         if (delta != 0) {
-            pageIndex += delta
+            pageIndex = QuickLauncherScrollHandler.wrapPageIndex(pageIndex + delta, pageCount)
             pageChangedThisGesture = true
             pageDragOffset += QuickLauncherScrollHandler.pageCommitOffsetCompensation(
                 delta = delta,
@@ -626,8 +626,8 @@ internal class QuickLauncherFolderHandler(
         edgePageZone = zone
         if (zone == 0 || zone == prevZone) return
         val delta = when (zone) {
-            -1 -> if (pageIndex > 0) -1 else 0
-            1 -> if (pageIndex < pageCount - 1) 1 else 0
+            -1 -> -1
+            1 -> 1
             else -> 0
         }
         if (delta == 0) return
@@ -638,7 +638,7 @@ internal class QuickLauncherFolderHandler(
         if (delta == 0 || pageSnapMotion.isRunning) return
         pageSnapMotion.cancel()
         val folderWidth = folderLayout.folderWidth.coerceAtLeast(1f)
-        pageIndex = (pageIndex + delta).coerceIn(0, pageCount - 1)
+        pageIndex = QuickLauncherScrollHandler.wrapPageIndex(pageIndex + delta, pageCount)
         pageChangedThisGesture = true
         pageDragOffset += QuickLauncherScrollHandler.pageCommitOffsetCompensation(
             delta = delta,

@@ -87,6 +87,12 @@ class WidgetPopupCardLayout(
      * 只按 index 的话，前面删掉一页就会把用户正在看的页顶到别的页上。
      */
     private var currentPageId: String? = pages.getOrNull(currentPageIndex)?.id?.toString()
+    /**
+     * 环形分页：多页时适配器把每个逻辑页重复 [LOOP_COPIES] 份，这里记 RecyclerView 的虚拟下标。
+     * 逻辑页号仍由 [currentPageIndex] 表示，虚拟下标只用于滚动定位与绑定，两者经
+     * [logicalIndexAt] / [virtualPositionFor] 互转。
+     */
+    private var currentVirtualPosition = virtualPositionFor(currentPageIndex)
     /** 应用/快捷方式/动作格子是否显示名称（全局设置，见 WidgetPanelSettings.widgetPanelShowLabels）。 */
     private var showLabels = settings.widgetPanelShowLabels
 
@@ -243,8 +249,9 @@ class WidgetPopupCardLayout(
             },
         )
         // 动作指定了「打开第 N 页」时，第一帧就定位过去（否则会先画第 0 页再跳）。
-        if (currentPageIndex > 0) {
-            recyclerView.scrollToPosition(currentPageIndex)
+        // 环形模式下第一帧落在中间副本上，左右两边都有足够副本可翻。
+        if (currentVirtualPosition > 0) {
+            recyclerView.scrollToPosition(currentVirtualPosition)
         }
 
         recyclerView.addOnScrollListener(object : RecyclerView.OnScrollListener() {
@@ -252,16 +259,22 @@ class WidgetPopupCardLayout(
                 if (newState == RecyclerView.SCROLL_STATE_IDLE) {
                     val lm = recyclerView.layoutManager as? LinearLayoutManager ?: return
                     val pos = lm.findFirstCompletelyVisibleItemPosition()
-                    if (pos >= 0 && pos < pages.size) {
-                        if (pos != currentPageIndex) {
+                    if (pos >= 0 && pos < adapter.itemCount) {
+                        val logical = logicalIndexAt(pos)
+                        val pageChanged = logical != currentPageIndex
+                        val positionChanged = pos != currentVirtualPosition
+                        currentVirtualPosition = pos
+                        if (pageChanged) {
                             // 撤销气泡只对「刚整理的那一页」有效：翻了页它指向的页就不是当前页了。
                             hideUndoBar()
                         }
-                        currentPageIndex = pos
-                        currentPageId = pages[pos].id.toString()
-                        updateDots()
-                        updateHeader()
-                        applyPageMetrics(pages[pos])
+                        if (pageChanged || positionChanged) {
+                            currentPageIndex = logical
+                            currentPageId = pages[logical].id.toString()
+                            updateDots()
+                            updateHeader()
+                            applyPageMetrics(pages[logical])
+                        }
                     }
                 }
             }
@@ -531,7 +544,7 @@ class WidgetPopupCardLayout(
 
     /** 当前页已布局的画布；没有则返回 null（切页动画中/尚未布局）。 */
     private fun currentCanvas(): WidgetCanvasLayout? {
-        val itemView = recyclerView.findViewHolderForLayoutPosition(currentPageIndex)?.itemView
+        val itemView = recyclerView.findViewHolderForLayoutPosition(currentVirtualPosition)?.itemView
             ?: return null
         val scroll = itemView as? WidgetPanelNestedScrollView ?: return null
         return scroll.getChildAt(0) as? WidgetCanvasLayout
@@ -593,13 +606,84 @@ class WidgetPopupCardLayout(
         performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
     }
 
+    /** 只有 1 页时没有翻页可言，退回普通适配器（条目数 = 逻辑页数）。 */
+    private fun loopEnabled(): Boolean = pages.size > 1
+
+    private fun adapterItemCount(): Int =
+        if (loopEnabled()) pages.size * LOOP_COPIES else pages.size
+
+    /** 适配器虚拟下标 → 逻辑页号（环形取模，负数也安全）。 */
+    private fun logicalIndexAt(virtualPosition: Int): Int {
+        val count = pages.size
+        if (count <= 0) return 0
+        return ((virtualPosition % count) + count) % count
+    }
+
+    /** 逻辑页号 → 中间副本的虚拟下标：初始定位与结构变化后都锚回中点，保证左右都能一直翻。 */
+    private fun virtualPositionFor(logicalIndex: Int): Int {
+        if (!loopEnabled()) return logicalIndex.coerceIn(0, (pages.size - 1).coerceAtLeast(0))
+        val clamped = logicalIndex.coerceIn(0, pages.size - 1)
+        return (LOOP_COPIES / 2) * pages.size + clamped
+    }
+
+    private fun resyncVirtualPosition(forceScroll: Boolean = false) {
+        // 结构变化（增删页）后当前页号可能越界：先夹回合法范围并同步指示器，再定位虚拟下标。
+        if (pages.isNotEmpty()) {
+            val clamped = currentPageIndex.coerceIn(0, pages.size - 1)
+            if (clamped != currentPageIndex) {
+                currentPageIndex = clamped
+                currentPageId = pages[clamped].id.toString()
+                updateDots()
+                updateHeader()
+                applyPageMetrics(pages[clamped])
+            }
+        }
+        val target = virtualPositionFor(currentPageIndex)
+        if (forceScroll || target != currentVirtualPosition) {
+            currentVirtualPosition = target
+            recyclerView.scrollToPosition(target)
+        }
+    }
+
+    /**
+     * 请求某逻辑页重绑。
+     *
+     * 环形模式下同一逻辑页在适配器里有多个副本，只刷新当前挂载着的副本；
+     * 其余副本下次 bind 时会从 [pages] 读最新内容，不必挨个通知。
+     */
+    private fun notifyPageChanged(pageIndex: Int) {
+        if (!loopEnabled()) {
+            adapter.notifyItemChanged(pageIndex)
+            return
+        }
+        var notified = false
+        for (i in 0 until recyclerView.childCount) {
+            val child = recyclerView.getChildAt(i) ?: continue
+            val pos = recyclerView.getChildAdapterPosition(child)
+            if (pos != RecyclerView.NO_POSITION && logicalIndexAt(pos) == pageIndex) {
+                adapter.notifyItemChanged(pos)
+                notified = true
+            }
+        }
+        if (!notified && logicalIndexAt(currentVirtualPosition) == pageIndex) {
+            adapter.notifyItemChanged(currentVirtualPosition)
+        }
+    }
+
     private fun notifyAllPagesChanged() {
         if (pages.isEmpty()) return
-        adapter.notifyItemRangeChanged(0, pages.size)
+        adapter.notifyItemRangeChanged(0, adapter.itemCount)
     }
 
     private fun notifyPageStructureChanged(previousSize: Int) {
         val newSize = pages.size
+        // 环形模式（或刚进入/退出环形模式）下适配器条目数是"逻辑页数 × 副本数"，
+        // 逻辑页增删会让虚拟下标整体位移，直接整表刷新并把当前页锚回中间副本最稳。
+        if (newSize > 1 || previousSize > 1) {
+            adapter.notifyDataSetChanged()
+            resyncVirtualPosition(forceScroll = true)
+            return
+        }
         when {
             previousSize == newSize -> notifyAllPagesChanged()
             newSize > previousSize -> {
@@ -688,7 +772,9 @@ class WidgetPopupCardLayout(
         }
         currentPageId = pages.getOrNull(currentPageIndex)?.id?.toString()
         notifyPageStructureChanged(previousSize)
-        if (currentPageIndex != previousIndex) {
+        // 环形模式下结构通知内部会整表刷新并重锚虚拟下标；这里先按新页号对齐一次。
+        currentVirtualPosition = virtualPositionFor(currentPageIndex)
+        if (!loopEnabled() && currentPageIndex != previousIndex) {
             recyclerView.scrollToPosition(currentPageIndex)
         }
         updateDots()
@@ -722,7 +808,7 @@ class WidgetPopupCardLayout(
                 )
                 if (updated != null) {
                     persist(updated)
-                    adapter.notifyItemChanged(pageIndex)
+                    notifyPageChanged(pageIndex)
                 }
             },
             onAppAdded = { packageName, className, label, cloneUserId ->
@@ -737,7 +823,7 @@ class WidgetPopupCardLayout(
                 )
                 if (updated != null) {
                     persist(updated)
-                    adapter.notifyItemChanged(pageIndex)
+                    notifyPageChanged(pageIndex)
                 }
             },
             onShortcutAdded = { packageName, shortcutId, label, intentUri ->
@@ -752,7 +838,7 @@ class WidgetPopupCardLayout(
                 )
                 if (updated != null) {
                     persist(updated)
-                    adapter.notifyItemChanged(pageIndex)
+                    notifyPageChanged(pageIndex)
                 }
             },
             onActionAdded = { actionPayload, label ->
@@ -765,7 +851,7 @@ class WidgetPopupCardLayout(
                 )
                 if (updated != null) {
                     persist(updated)
-                    adapter.notifyItemChanged(pageIndex)
+                    notifyPageChanged(pageIndex)
                 }
             },
             onPagesChanged = { updatedPages ->
@@ -779,7 +865,7 @@ class WidgetPopupCardLayout(
 
     private inner class WidgetPageAdapter : RecyclerView.Adapter<WidgetPageViewHolder>() {
 
-        override fun getItemCount(): Int = pages.size
+        override fun getItemCount(): Int = adapterItemCount()
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): WidgetPageViewHolder {
             val scrollView = WidgetPanelNestedScrollView(context).apply {
@@ -805,26 +891,28 @@ class WidgetPopupCardLayout(
         }
 
         override fun onBindViewHolder(holder: WidgetPageViewHolder, position: Int) {
-            val page = pages[position]
+            // 环形分页：虚拟下标取模映射到逻辑页，闭包里一律用逻辑页号，与 pages 列表对齐。
+            val pageIndex = logicalIndexAt(position)
+            val page = pages[pageIndex]
             val canvas = holder.canvasLayout
 
             canvas.onLongPressBlank = { setEditMode(true) }
             canvas.onTapBlank = { if (!editMode) onDismiss() }
             canvas.onPageCommitted = { committedPage ->
-                persist(WidgetPanelMutator.replacePage(pages, position, committedPage))
+                persist(WidgetPanelMutator.replacePage(pages, pageIndex, committedPage))
             }
             canvas.onItemRemoved = { widgetId ->
                 // 画布自己已经把被删的那张卡摘掉了，这里只需要持久化；
                 // 再 notifyItemChanged 会让整页重新 bind（removeAllViews + 重建所有卡），
                 // 表现为"其他小组件先消失再浮现"。
-                persist(WidgetPanelMutator.removeWidgetFromPage(hostContext, pages, position, widgetId))
+                persist(WidgetPanelMutator.removeWidgetFromPage(hostContext, pages, pageIndex, widgetId))
             }
             canvas.onConfigureWidget = { widgetId ->
                 val intent = WidgetConfigureTrampolineActivity.createIntent(hostContext, widgetId)
                 runCatching { hostContext.startActivity(intent) }
                 onDismiss()
             }
-            canvas.onAddWidgetRequested = { launchWidgetPicker(position) }
+            canvas.onAddWidgetRequested = { launchWidgetPicker(pageIndex) }
             canvas.appLabelsVisible = showLabels
             canvas.editMode = editMode
             canvas.bind(page, hostContext)
@@ -842,5 +930,7 @@ class WidgetPopupCardLayout(
         /** 「已整理 · 撤销」气泡停留时长。 */
         private const val UNDO_TIMEOUT_MS = 3000L
         private const val TAG = "WidgetPopupCard"
+        /** 环形分页：每个逻辑页在适配器里重复的份数，从中间一份开始，左右各可连翻一半。 */
+        private const val LOOP_COPIES = 100
     }
 }

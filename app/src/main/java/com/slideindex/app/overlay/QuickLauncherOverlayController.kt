@@ -1450,8 +1450,11 @@ internal class QuickLauncherOverlayController(
         val xInPage: Float
         if (pagingActive && quickLauncherPageCount > 1) {
             val relativeX = touchX - panelRect.left - offset
-            pageIdx = (relativeX / panelWidth).toInt().coerceIn(0, quickLauncherPageCount - 1)
-            xInPage = panelRect.left + relativeX - pageIdx * panelWidth
+            // 环形分页：相邻页可能是绕回来的第一页/最后一页，这里按未取模的原始页号定位层，
+            // 再用取模后的页号去算条目下标，否则会点到错误页或落到空白。
+            val rawPageIdx = kotlin.math.floor((relativeX / panelWidth).toDouble()).toInt()
+            pageIdx = QuickLauncherScrollHandler.wrapPageIndex(rawPageIdx, quickLauncherPageCount)
+            xInPage = panelRect.left + relativeX - rawPageIdx * panelWidth
         } else {
             pageIdx = quickLauncherPageIndex.coerceIn(0, quickLauncherPageCount - 1)
             xInPage = touchX
