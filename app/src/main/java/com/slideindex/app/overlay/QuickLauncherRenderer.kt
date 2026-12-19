@@ -199,6 +199,9 @@ internal class QuickLauncherRenderer(
             folderBlurActive = true
         }
 
+        // 亮度/音量条面板：独立绘制在快速启动器面板上方（隔开间距），不参与面板本体逻辑。
+        ctrl.volumeBrightnessPanel.draw(canvas, panelRect)
+
         val mergeDwellActive = isEditDragging &&
             ctrl.quickLauncherPanelController.dragMergeCandidateGlobal() >= 0 &&
             ctrl.quickLauncherPanelController.dragMergeTargetGlobal() < 0
@@ -1017,6 +1020,7 @@ internal class QuickLauncherRenderer(
 
         val title = folder.label.ifBlank { localizedContext().getString(R.string.quick_launcher_item_folder) }
         folderTitlePaint.textSize = host.sp(14f)
+        folderTitlePaint.color = Color.WHITE
         val titleX = folderLeft + host.dp(14f)
         val titleY = folderTop + host.dp(28f)
         canvas.drawText(title, titleX, titleY, folderTitlePaint)

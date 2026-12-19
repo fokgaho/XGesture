@@ -203,6 +203,29 @@ internal object SettingsPreferenceKeys {
      * 缺省 true：老用户升级后右侧面板维持原来的镜像排版。
      */
     val QUICK_LAUNCHER_MIRROR_ON_RIGHT_SIDE = booleanPreferencesKey("quick_launcher_mirror_on_right_side")
+    /** 是否在快速启动器上方显示独立的音量条/亮度条面板（见 [QuickLauncherDisplaySettings.volumeBrightnessBarsEnabled]）。 */
+    val QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BARS_ENABLED =
+        booleanPreferencesKey("quick_launcher_volume_brightness_bars_enabled")
+    /** 音量条/亮度条的单条厚度（dp，见 [QuickLauncherDisplaySettings.volumeBrightnessBarHeightDp]）。 */
+    val QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BAR_HEIGHT_DP =
+        intPreferencesKey("quick_launcher_volume_brightness_bar_height_dp")
+    /** 条面板内边距（dp，见 [QuickLauncherDisplaySettings.volumeBrightnessBarInnerPaddingDp]）。 */
+    val QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BAR_INNER_PADDING_DP =
+        intPreferencesKey("quick_launcher_volume_brightness_bar_inner_padding_dp")
+    /** 条面板圆角（dp，见 [QuickLauncherDisplaySettings.volumeBrightnessBarCornerRadiusDp]）。 */
+    val QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BAR_CORNER_RADIUS_DP =
+        intPreferencesKey("quick_launcher_volume_brightness_bar_corner_radius_dp")
+    /** 条面板与快速启动器面板之间的间距（dp，见 [QuickLauncherDisplaySettings.volumeBrightnessBarGapDp]）。 */
+    val QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BAR_GAP_DP =
+        intPreferencesKey("quick_launcher_volume_brightness_bar_gap_dp")
+    /** 快速启动器面板与屏幕边缘之间的距离（dp，见 [QuickLauncherDisplaySettings.quickLauncherScreenGapDp]）。 */
+    val QUICK_LAUNCHER_SCREEN_GAP_DP = intPreferencesKey("quick_launcher_screen_gap_dp")
+    /** 条面板不透明度（%，见 [QuickLauncherDisplaySettings.volumeBrightnessBarOpacityPercent]）。 */
+    val QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BAR_OPACITY_PERCENT =
+        intPreferencesKey("quick_launcher_volume_brightness_bar_opacity_percent")
+    /** 条面板上下位置互换（见 [QuickLauncherDisplaySettings.volumeBrightnessBarsSwapped]）。 */
+    val QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BARS_SWAPPED =
+        booleanPreferencesKey("quick_launcher_volume_brightness_bars_swapped")
     val QUICK_LAUNCHER_LEFT = stringSetPreferencesKey("quick_launcher_left")
     val QUICK_LAUNCHER_RIGHT = stringSetPreferencesKey("quick_launcher_right")
     val HONEYCOMB_LAUNCHER = stringSetPreferencesKey("honeycomb_launcher")

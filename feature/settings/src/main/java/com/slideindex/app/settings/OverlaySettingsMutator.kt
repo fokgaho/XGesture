@@ -976,6 +976,40 @@ class OverlaySettingsMutator @Inject constructor(
         prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_SHOW_TOOLBAR] = settings.showToolbar
         prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_SHOW_LABELS] = settings.showLabels
         prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_MIRROR_ON_RIGHT_SIDE] = settings.mirrorOnRightSide
+        prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BARS_ENABLED] =
+            settings.volumeBrightnessBarsEnabled
+        prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BAR_HEIGHT_DP] =
+            settings.volumeBrightnessBarHeightDp.coerceIn(
+                QuickLauncherDisplaySettings.MIN_VOLUME_BRIGHTNESS_BAR_HEIGHT_DP,
+                QuickLauncherDisplaySettings.MAX_VOLUME_BRIGHTNESS_BAR_HEIGHT_DP,
+            )
+        prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BAR_INNER_PADDING_DP] =
+            settings.volumeBrightnessBarInnerPaddingDp.coerceIn(
+                QuickLauncherDisplaySettings.MIN_VOLUME_BRIGHTNESS_BAR_INNER_PADDING_DP,
+                QuickLauncherDisplaySettings.MAX_VOLUME_BRIGHTNESS_BAR_INNER_PADDING_DP,
+            )
+        prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BAR_CORNER_RADIUS_DP] =
+            settings.volumeBrightnessBarCornerRadiusDp.coerceIn(
+                QuickLauncherDisplaySettings.MIN_VOLUME_BRIGHTNESS_BAR_CORNER_RADIUS_DP,
+                QuickLauncherDisplaySettings.MAX_VOLUME_BRIGHTNESS_BAR_CORNER_RADIUS_DP,
+            )
+        prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BAR_GAP_DP] =
+            settings.volumeBrightnessBarGapDp.coerceIn(
+                QuickLauncherDisplaySettings.MIN_VOLUME_BRIGHTNESS_BAR_GAP_DP,
+                QuickLauncherDisplaySettings.MAX_VOLUME_BRIGHTNESS_BAR_GAP_DP,
+            )
+        prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_SCREEN_GAP_DP] =
+            settings.quickLauncherScreenGapDp.coerceIn(
+                QuickLauncherDisplaySettings.MIN_QUICK_LAUNCHER_SCREEN_GAP_DP,
+                QuickLauncherDisplaySettings.MAX_QUICK_LAUNCHER_SCREEN_GAP_DP,
+            )
+        prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BAR_OPACITY_PERCENT] =
+            settings.volumeBrightnessBarOpacityPercent.coerceIn(
+                QuickLauncherDisplaySettings.MIN_VOLUME_BRIGHTNESS_BAR_OPACITY_PERCENT,
+                QuickLauncherDisplaySettings.MAX_VOLUME_BRIGHTNESS_BAR_OPACITY_PERCENT,
+            )
+        prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BARS_SWAPPED] =
+            settings.volumeBrightnessBarsSwapped
     }
 
     suspend fun setAppCarouselSwitcherSettings(settings: AppCarouselSwitcherSettings) = editor.edit { prefs ->

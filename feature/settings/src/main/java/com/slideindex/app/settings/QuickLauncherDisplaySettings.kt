@@ -34,6 +34,34 @@ data class QuickLauncherDisplaySettings(
      * 注意：这里只影响「内容排版」；面板落在屏幕哪一边、从哪边滑出来仍由触发侧决定。
      */
     val mirrorOnRightSide: Boolean = true,
+    /**
+     * 是否在快速启动器上方显示独立的音量条/亮度条面板。
+     *
+     * 打开后，面板上方隔开间距单独放置一个只含亮度条与音量条的小面板，
+     * 快速启动器面板本体（矩形、网格、翻页、编辑、工具栏）不受影响。
+     */
+    val volumeBrightnessBarsEnabled: Boolean = true,
+    /** 音量条/亮度条的单条厚度（dp），越大条越粗。 */
+    val volumeBrightnessBarHeightDp: Int = DEFAULT_VOLUME_BRIGHTNESS_BAR_HEIGHT_DP,
+    /**
+     * 条面板内边距（dp）：滑条与面板上下边框的距离，越大条面板内部越舒展。
+     */
+    val volumeBrightnessBarInnerPaddingDp: Int = DEFAULT_VOLUME_BRIGHTNESS_BAR_INNER_PADDING_DP,
+    /** 条面板圆角（dp）。 */
+    val volumeBrightnessBarCornerRadiusDp: Int = DEFAULT_VOLUME_BRIGHTNESS_BAR_CORNER_RADIUS_DP,
+    /** 条面板与快速启动器面板之间的间距（dp）。 */
+    val volumeBrightnessBarGapDp: Int = DEFAULT_VOLUME_BRIGHTNESS_BAR_GAP_DP,
+    /**
+     * 快速启动器面板与屏幕边缘之间的距离（dp）：把面板整体从屏幕边缘内缩，
+     * 不再贴着屏幕边。
+     */
+    val quickLauncherScreenGapDp: Int = DEFAULT_QUICK_LAUNCHER_SCREEN_GAP_DP,
+    /** 条面板不透明度（0–100%）。 */
+    val volumeBrightnessBarOpacityPercent: Int = DEFAULT_VOLUME_BRIGHTNESS_BAR_OPACITY_PERCENT,
+    /**
+     * 条面板上下位置互换：开 = 音量在上、亮度在下；关 = 亮度在上、音量在下。
+     */
+    val volumeBrightnessBarsSwapped: Boolean = false,
 ) {
     companion object {
         const val MIN_BACKGROUND_OPACITY_PERCENT = 0
@@ -58,6 +86,48 @@ data class QuickLauncherDisplaySettings(
         const val ICON_SHAPE_ROUNDED_LEGACY = 1
         const val ICON_SHAPE_CIRCLE = 2
         const val ICON_SHAPE_ADAPTIVE = 3
+
+        /** 音量条/亮度条的单条厚度下限（dp）。 */
+        const val MIN_VOLUME_BRIGHTNESS_BAR_HEIGHT_DP = 12
+        /** 音量条/亮度条的单条厚度上限（dp）。 */
+        const val MAX_VOLUME_BRIGHTNESS_BAR_HEIGHT_DP = 48
+        /** 默认单条厚度 25dp（原版 10dp 的 2.5 倍）。 */
+        const val DEFAULT_VOLUME_BRIGHTNESS_BAR_HEIGHT_DP = 25
+
+        /** 条面板内边距（上下）下限（dp）。 */
+        const val MIN_VOLUME_BRIGHTNESS_BAR_INNER_PADDING_DP = 4
+        /** 条面板内边距（上下）上限（dp）。 */
+        const val MAX_VOLUME_BRIGHTNESS_BAR_INNER_PADDING_DP = 24
+        /** 默认内边距 8dp（滑条与上下边框各 8dp）。 */
+        const val DEFAULT_VOLUME_BRIGHTNESS_BAR_INNER_PADDING_DP = 8
+
+        /** 条面板圆角下限（dp）。 */
+        const val MIN_VOLUME_BRIGHTNESS_BAR_CORNER_RADIUS_DP = 4
+        /** 条面板圆角上限（dp）。 */
+        const val MAX_VOLUME_BRIGHTNESS_BAR_CORNER_RADIUS_DP = 32
+        /** 默认圆角 16dp。 */
+        const val DEFAULT_VOLUME_BRIGHTNESS_BAR_CORNER_RADIUS_DP = 16
+
+        /** 条面板与快速启动器面板间距下限（dp）。 */
+        const val MIN_VOLUME_BRIGHTNESS_BAR_GAP_DP = 4
+        /** 条面板与快速启动器面板间距上限（dp）。 */
+        const val MAX_VOLUME_BRIGHTNESS_BAR_GAP_DP = 40
+        /** 默认间距 12dp。 */
+        const val DEFAULT_VOLUME_BRIGHTNESS_BAR_GAP_DP = 12
+
+        /** 快速启动器与屏幕边缘距离下限（dp）。 */
+        const val MIN_QUICK_LAUNCHER_SCREEN_GAP_DP = 4
+        /** 快速启动器与屏幕边缘距离上限（dp）。 */
+        const val MAX_QUICK_LAUNCHER_SCREEN_GAP_DP = 80
+        /** 默认快速启动器屏幕边距 4dp。 */
+        const val DEFAULT_QUICK_LAUNCHER_SCREEN_GAP_DP = 4
+
+        /** 条面板不透明度下限（%）。 */
+        const val MIN_VOLUME_BRIGHTNESS_BAR_OPACITY_PERCENT = 20
+        /** 条面板不透明度上限（%）。 */
+        const val MAX_VOLUME_BRIGHTNESS_BAR_OPACITY_PERCENT = 100
+        /** 默认不透明度 60%。 */
+        const val DEFAULT_VOLUME_BRIGHTNESS_BAR_OPACITY_PERCENT = 60
 
         fun coerceIconShape(shape: Int): Int = when (shape) {
             ICON_SHAPE_CIRCLE, ICON_SHAPE_ADAPTIVE -> shape
@@ -98,6 +168,33 @@ data class QuickLauncherDisplaySettings(
                     .coerceIn(MIN_BLUR_RADIUS_DP, MAX_BLUR_RADIUS_DP),
                 showToolbar = prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_SHOW_TOOLBAR] ?: true,
                 mirrorOnRightSide = prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_MIRROR_ON_RIGHT_SIDE] ?: true,
+                volumeBrightnessBarsEnabled =
+                    prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BARS_ENABLED] ?: true,
+                volumeBrightnessBarHeightDp = (prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BAR_HEIGHT_DP]
+                    ?: DEFAULT_VOLUME_BRIGHTNESS_BAR_HEIGHT_DP)
+                    .coerceIn(MIN_VOLUME_BRIGHTNESS_BAR_HEIGHT_DP, MAX_VOLUME_BRIGHTNESS_BAR_HEIGHT_DP),
+                volumeBrightnessBarInnerPaddingDp =
+                    (prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BAR_INNER_PADDING_DP]
+                        ?: DEFAULT_VOLUME_BRIGHTNESS_BAR_INNER_PADDING_DP)
+                        .coerceIn(MIN_VOLUME_BRIGHTNESS_BAR_INNER_PADDING_DP, MAX_VOLUME_BRIGHTNESS_BAR_INNER_PADDING_DP),
+                volumeBrightnessBarCornerRadiusDp =
+                    (prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BAR_CORNER_RADIUS_DP]
+                        ?: DEFAULT_VOLUME_BRIGHTNESS_BAR_CORNER_RADIUS_DP)
+                        .coerceIn(MIN_VOLUME_BRIGHTNESS_BAR_CORNER_RADIUS_DP, MAX_VOLUME_BRIGHTNESS_BAR_CORNER_RADIUS_DP),
+                volumeBrightnessBarGapDp =
+                    (prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BAR_GAP_DP]
+                        ?: DEFAULT_VOLUME_BRIGHTNESS_BAR_GAP_DP)
+                        .coerceIn(MIN_VOLUME_BRIGHTNESS_BAR_GAP_DP, MAX_VOLUME_BRIGHTNESS_BAR_GAP_DP),
+                quickLauncherScreenGapDp =
+                    (prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_SCREEN_GAP_DP]
+                        ?: DEFAULT_QUICK_LAUNCHER_SCREEN_GAP_DP)
+                        .coerceIn(MIN_QUICK_LAUNCHER_SCREEN_GAP_DP, MAX_QUICK_LAUNCHER_SCREEN_GAP_DP),
+                volumeBrightnessBarOpacityPercent =
+                    (prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BAR_OPACITY_PERCENT]
+                        ?: DEFAULT_VOLUME_BRIGHTNESS_BAR_OPACITY_PERCENT)
+                        .coerceIn(MIN_VOLUME_BRIGHTNESS_BAR_OPACITY_PERCENT, MAX_VOLUME_BRIGHTNESS_BAR_OPACITY_PERCENT),
+                volumeBrightnessBarsSwapped =
+                    prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BARS_SWAPPED] ?: false,
             )
         }
     }

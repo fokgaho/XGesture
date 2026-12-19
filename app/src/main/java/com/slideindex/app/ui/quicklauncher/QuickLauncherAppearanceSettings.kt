@@ -46,6 +46,170 @@ fun quickLauncherAppearanceCardItems(
                 )
             },
         )
+        add(
+            settingsCardScopeItem("volume-brightness-bars") {
+                MiuixSwitchRow(
+                    title = stringResource(R.string.quick_launcher_volume_brightness_bars),
+                    summary = stringResource(R.string.quick_launcher_volume_brightness_bars_desc),
+                    checked = display.volumeBrightnessBarsEnabled,
+                    enabled = enabled,
+                    onCheckedChange = { checked ->
+                        onDisplayChange(display.copy(volumeBrightnessBarsEnabled = checked))
+                    },
+                )
+            },
+        )
+        add(
+            settingsCardScopeItem("volume-brightness-bar-height") {
+                SettingsSliderRow(
+                    title = stringResource(R.string.quick_launcher_volume_brightness_bar_height),
+                    value = display.volumeBrightnessBarHeightDp.toFloat(),
+                    valueRange = QuickLauncherDisplaySettings.MIN_VOLUME_BRIGHTNESS_BAR_HEIGHT_DP.toFloat()..
+                        QuickLauncherDisplaySettings.MAX_VOLUME_BRIGHTNESS_BAR_HEIGHT_DP.toFloat(),
+                    steps = QuickLauncherDisplaySettings.MAX_VOLUME_BRIGHTNESS_BAR_HEIGHT_DP -
+                        QuickLauncherDisplaySettings.MIN_VOLUME_BRIGHTNESS_BAR_HEIGHT_DP - 1,
+                    enabled = enabled && display.volumeBrightnessBarsEnabled,
+                    label = stringResource(
+                        R.string.quick_launcher_volume_brightness_bar_height_value,
+                        display.volumeBrightnessBarHeightDp,
+                    ),
+                    formatLabel = { "${it.roundToInt()} dp" },
+                    onValueChange = { value ->
+                        onDisplayChange(
+                            display.copy(volumeBrightnessBarHeightDp = value.roundToInt())
+                        )
+                    },
+                )
+            },
+        )
+        add(
+            settingsCardScopeItem("volume-brightness-bar-inner-padding") {
+                SettingsSliderRow(
+                    title = stringResource(R.string.quick_launcher_volume_brightness_bar_inner_padding),
+                    value = display.volumeBrightnessBarInnerPaddingDp.toFloat(),
+                    valueRange = QuickLauncherDisplaySettings.MIN_VOLUME_BRIGHTNESS_BAR_INNER_PADDING_DP.toFloat()..
+                        QuickLauncherDisplaySettings.MAX_VOLUME_BRIGHTNESS_BAR_INNER_PADDING_DP.toFloat(),
+                    steps = QuickLauncherDisplaySettings.MAX_VOLUME_BRIGHTNESS_BAR_INNER_PADDING_DP -
+                        QuickLauncherDisplaySettings.MIN_VOLUME_BRIGHTNESS_BAR_INNER_PADDING_DP - 1,
+                    enabled = enabled && display.volumeBrightnessBarsEnabled,
+                    label = stringResource(
+                        R.string.quick_launcher_volume_brightness_bar_inner_padding_value,
+                        display.volumeBrightnessBarInnerPaddingDp,
+                    ),
+                    formatLabel = { "${it.roundToInt()} dp" },
+                    onValueChange = { value ->
+                        onDisplayChange(
+                            display.copy(volumeBrightnessBarInnerPaddingDp = value.roundToInt())
+                        )
+                    },
+                )
+            },
+        )
+        add(
+            settingsCardScopeItem("volume-brightness-bar-corner-radius") {
+                SettingsSliderRow(
+                    title = stringResource(R.string.quick_launcher_volume_brightness_bar_corner_radius),
+                    value = display.volumeBrightnessBarCornerRadiusDp.toFloat(),
+                    valueRange = QuickLauncherDisplaySettings.MIN_VOLUME_BRIGHTNESS_BAR_CORNER_RADIUS_DP.toFloat()..
+                        QuickLauncherDisplaySettings.MAX_VOLUME_BRIGHTNESS_BAR_CORNER_RADIUS_DP.toFloat(),
+                    steps = QuickLauncherDisplaySettings.MAX_VOLUME_BRIGHTNESS_BAR_CORNER_RADIUS_DP -
+                        QuickLauncherDisplaySettings.MIN_VOLUME_BRIGHTNESS_BAR_CORNER_RADIUS_DP - 1,
+                    enabled = enabled && display.volumeBrightnessBarsEnabled,
+                    label = stringResource(
+                        R.string.quick_launcher_volume_brightness_bar_corner_radius_value,
+                        display.volumeBrightnessBarCornerRadiusDp,
+                    ),
+                    formatLabel = { "${it.roundToInt()} dp" },
+                    onValueChange = { value ->
+                        onDisplayChange(
+                            display.copy(volumeBrightnessBarCornerRadiusDp = value.roundToInt())
+                        )
+                    },
+                )
+            },
+        )
+        add(
+            settingsCardScopeItem("volume-brightness-bar-gap") {
+                SettingsSliderRow(
+                    title = stringResource(R.string.quick_launcher_volume_brightness_bar_gap),
+                    value = display.volumeBrightnessBarGapDp.toFloat(),
+                    valueRange = QuickLauncherDisplaySettings.MIN_VOLUME_BRIGHTNESS_BAR_GAP_DP.toFloat()..
+                        QuickLauncherDisplaySettings.MAX_VOLUME_BRIGHTNESS_BAR_GAP_DP.toFloat(),
+                    steps = QuickLauncherDisplaySettings.MAX_VOLUME_BRIGHTNESS_BAR_GAP_DP -
+                        QuickLauncherDisplaySettings.MIN_VOLUME_BRIGHTNESS_BAR_GAP_DP - 1,
+                    enabled = enabled && display.volumeBrightnessBarsEnabled,
+                    label = stringResource(
+                        R.string.quick_launcher_volume_brightness_bar_gap_value,
+                        display.volumeBrightnessBarGapDp,
+                    ),
+                    formatLabel = { "${it.roundToInt()} dp" },
+                    onValueChange = { value ->
+                        onDisplayChange(
+                            display.copy(volumeBrightnessBarGapDp = value.roundToInt())
+                        )
+                    },
+                )
+            },
+        )
+        add(
+            settingsCardScopeItem("quick-launcher-screen-gap") {
+                SettingsSliderRow(
+                    title = stringResource(R.string.quick_launcher_screen_gap),
+                    value = display.quickLauncherScreenGapDp.toFloat(),
+                    valueRange = QuickLauncherDisplaySettings.MIN_QUICK_LAUNCHER_SCREEN_GAP_DP.toFloat()..
+                        QuickLauncherDisplaySettings.MAX_QUICK_LAUNCHER_SCREEN_GAP_DP.toFloat(),
+                    steps = QuickLauncherDisplaySettings.MAX_QUICK_LAUNCHER_SCREEN_GAP_DP -
+                        QuickLauncherDisplaySettings.MIN_QUICK_LAUNCHER_SCREEN_GAP_DP - 1,
+                    enabled = enabled,
+                    label = stringResource(
+                        R.string.quick_launcher_screen_gap_value,
+                        display.quickLauncherScreenGapDp,
+                    ),
+                    formatLabel = { "${it.roundToInt()} dp" },
+                    onValueChange = { value ->
+                        onDisplayChange(
+                            display.copy(quickLauncherScreenGapDp = value.roundToInt())
+                        )
+                    },
+                )
+            },
+        )
+        add(
+            settingsCardScopeItem("volume-brightness-bar-opacity") {
+                SettingsSliderRow(
+                    title = stringResource(R.string.quick_launcher_volume_brightness_bar_opacity),
+                    value = display.volumeBrightnessBarOpacityPercent.toFloat(),
+                    valueRange = QuickLauncherDisplaySettings.MIN_VOLUME_BRIGHTNESS_BAR_OPACITY_PERCENT.toFloat()..
+                        QuickLauncherDisplaySettings.MAX_VOLUME_BRIGHTNESS_BAR_OPACITY_PERCENT.toFloat(),
+                    steps = QuickLauncherDisplaySettings.MAX_VOLUME_BRIGHTNESS_BAR_OPACITY_PERCENT -
+                        QuickLauncherDisplaySettings.MIN_VOLUME_BRIGHTNESS_BAR_OPACITY_PERCENT - 1,
+                    enabled = enabled && display.volumeBrightnessBarsEnabled,
+                    label = stringResource(
+                        R.string.quick_launcher_volume_brightness_bar_opacity_value,
+                        display.volumeBrightnessBarOpacityPercent,
+                    ),
+                    formatLabel = { "${it.roundToInt()}%" },
+                    onValueChange = { value ->
+                        onDisplayChange(
+                            display.copy(volumeBrightnessBarOpacityPercent = value.roundToInt())
+                        )
+                    },
+                )
+            },
+        )
+        add(
+            settingsCardScopeItem("volume-brightness-bar-swap") {
+                MiuixSwitchRow(
+                    title = stringResource(R.string.quick_launcher_volume_brightness_bars_swapped),
+                    summary = stringResource(R.string.quick_launcher_volume_brightness_bars_swapped_desc),
+                    checked = display.volumeBrightnessBarsSwapped,
+                    enabled = enabled && display.volumeBrightnessBarsEnabled,
+                    onCheckedChange = { checked ->
+                        onDisplayChange(display.copy(volumeBrightnessBarsSwapped = checked))
+                    },
+                )
+            },
+        )
         val panelShapes = listOf(
             PanelIconShape.FOLLOW_GLOBAL,
             PanelIconShape.SQUIRCLE,
