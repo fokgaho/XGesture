@@ -7138,4 +7138,26 @@ RAM</string>
     <string name="circle_to_search_spoof_brand">Бренд</string>
     <string name="circle_to_search_spoof_model">Модель</string>
     <string name="circle_to_search_spoof_device">Устройство</string>
+    <string name="quick_launcher_screen_gap">Отступ быстрого запуска от края экрана</string>
+    <string name="quick_launcher_screen_gap_value">%1$d dp</string>
+    <string name="quick_launcher_volume_brightness_bar_corner_radius">Радиус скругления панели ползунков</string>
+    <string name="quick_launcher_volume_brightness_bar_corner_radius_value">%1$d dp</string>
+    <string name="quick_launcher_volume_brightness_bar_drag_full_range">Расстояние перетаскивания на весь диапазон</string>
+    <string name="quick_launcher_volume_brightness_bar_drag_full_range_value">%1$d dp</string>
+    <string name="quick_launcher_volume_brightness_bar_gap">Зазор между панелью ползунков и быстрым запуском</string>
+    <string name="quick_launcher_volume_brightness_bar_gap_value">%1$d dp</string>
+    <string name="quick_launcher_volume_brightness_bar_height">Толщина ползунка</string>
+    <string name="quick_launcher_volume_brightness_bar_height_value">%1$d dp</string>
+    <string name="quick_launcher_volume_brightness_bar_inner_padding">Внутренний отступ панели ползунков</string>
+    <string name="quick_launcher_volume_brightness_bar_inner_padding_value">%1$d dp</string>
+    <string name="quick_launcher_volume_brightness_bar_opacity">Непрозрачность панели ползунков</string>
+    <string name="quick_launcher_volume_brightness_bar_opacity_value">%1$d%%</string>
+    <string name="quick_launcher_volume_brightness_bars">Панель ползунков громкости и яркости</string>
+    <string name="quick_launcher_volume_brightness_bars_desc">Показывать отдельную панель с ползунками громкости и яркости над быстрым запуском.</string>
+    <string name="quick_launcher_volume_brightness_bars_inner_side">Размещать панель ползунков с внутренней стороны</string>
+    <string name="quick_launcher_volume_brightness_bars_inner_side_desc">Выкл.: внешняя сторона, у края экрана со стороны жеста. Вкл.: внутренняя сторона, ближе к центру. Зазор панели ползунков действует в обоих режимах.</string>
+    <string name="quick_launcher_volume_brightness_bars_sensitivity_follow_bar">Чувствительность прокрутки зависит от длины ползунка</string>
+    <string name="quick_launcher_volume_brightness_bars_sensitivity_follow_bar_desc">Вкл.: перетаскивание по всей высоте ползунка соответствует 0–100% (по умолчанию). Выкл.: используется фиксированное расстояние перетаскивания независимо от длины ползунка.</string>
+    <string name="quick_launcher_volume_brightness_bars_swapped">Поменять местами громкость и яркость</string>
+    <string name="quick_launcher_volume_brightness_bars_swapped_desc">Размещает ползунок громкости сверху, а яркости — снизу.</string>
 </resources>

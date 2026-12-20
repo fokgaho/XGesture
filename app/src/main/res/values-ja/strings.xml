@@ -7105,4 +7105,26 @@
     <string name="circle_to_search_spoof_brand">ブランド</string>
     <string name="circle_to_search_spoof_model">モデル</string>
     <string name="circle_to_search_spoof_device">デバイス</string>
+    <string name="quick_launcher_screen_gap">クイックランチャーと画面端の間隔</string>
+    <string name="quick_launcher_screen_gap_value">%1$d dp</string>
+    <string name="quick_launcher_volume_brightness_bar_corner_radius">バーパネルの角丸</string>
+    <string name="quick_launcher_volume_brightness_bar_corner_radius_value">%1$d dp</string>
+    <string name="quick_launcher_volume_brightness_bar_drag_full_range">フルレンジのドラッグ距離</string>
+    <string name="quick_launcher_volume_brightness_bar_drag_full_range_value">%1$d dp</string>
+    <string name="quick_launcher_volume_brightness_bar_gap">バーパネルとクイックランチャーの間隔</string>
+    <string name="quick_launcher_volume_brightness_bar_gap_value">%1$d dp</string>
+    <string name="quick_launcher_volume_brightness_bar_height">バーの太さ</string>
+    <string name="quick_launcher_volume_brightness_bar_height_value">%1$d dp</string>
+    <string name="quick_launcher_volume_brightness_bar_inner_padding">バーパネルの内側の余白</string>
+    <string name="quick_launcher_volume_brightness_bar_inner_padding_value">%1$d dp</string>
+    <string name="quick_launcher_volume_brightness_bar_opacity">バーパネルの不透明度</string>
+    <string name="quick_launcher_volume_brightness_bar_opacity_value">%1$d%%</string>
+    <string name="quick_launcher_volume_brightness_bars">音量/明るさバーパネル</string>
+    <string name="quick_launcher_volume_brightness_bars_desc">クイックランチャーの上に、音量と明るさのバーを表示する独立したパネルを表示します。</string>
+    <string name="quick_launcher_volume_brightness_bars_inner_side">バーパネルを内側に配置</string>
+    <string name="quick_launcher_volume_brightness_bars_inner_side_desc">オフ: 外側（ジェスチャー側の画面端寄り）。オン: 内側（画面中央寄り）。どちらのモードでもバーパネルの間隔が適用されます。</string>
+    <string name="quick_launcher_volume_brightness_bars_sensitivity_follow_bar">スライド感度をバーの長さに連動</string>
+    <string name="quick_launcher_volume_brightness_bars_sensitivity_follow_bar_desc">オン: バーの全長をドラッグすると 0～100% になります（既定）。オフ: バーの長さに関係なく固定のドラッグ距離を使用します。</string>
+    <string name="quick_launcher_volume_brightness_bars_swapped">音量と明るさを入れ替え</string>
+    <string name="quick_launcher_volume_brightness_bars_swapped_desc">音量バーを上、明るさバーを下に配置します。</string>
 </resources>

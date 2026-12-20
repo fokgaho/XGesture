@@ -7117,4 +7117,26 @@ o revocar Root permanente para Shell en APatch.</string>
     <string name="circle_to_search_spoof_brand">Marca</string>
     <string name="circle_to_search_spoof_model">Modelo</string>
     <string name="circle_to_search_spoof_device">Dispositivo</string>
+    <string name="quick_launcher_screen_gap">Distancia del lanzador rápido al borde de la pantalla</string>
+    <string name="quick_launcher_screen_gap_value">%1$d dp</string>
+    <string name="quick_launcher_volume_brightness_bar_corner_radius">Radio de las esquinas del panel de barras</string>
+    <string name="quick_launcher_volume_brightness_bar_corner_radius_value">%1$d dp</string>
+    <string name="quick_launcher_volume_brightness_bar_drag_full_range">Distancia de arrastre para todo el rango</string>
+    <string name="quick_launcher_volume_brightness_bar_drag_full_range_value">%1$d dp</string>
+    <string name="quick_launcher_volume_brightness_bar_gap">Separación del panel de barras respecto al lanzador rápido</string>
+    <string name="quick_launcher_volume_brightness_bar_gap_value">%1$d dp</string>
+    <string name="quick_launcher_volume_brightness_bar_height">Grosor de la barra</string>
+    <string name="quick_launcher_volume_brightness_bar_height_value">%1$d dp</string>
+    <string name="quick_launcher_volume_brightness_bar_inner_padding">Relleno interior del panel de barras</string>
+    <string name="quick_launcher_volume_brightness_bar_inner_padding_value">%1$d dp</string>
+    <string name="quick_launcher_volume_brightness_bar_opacity">Opacidad del panel de barras</string>
+    <string name="quick_launcher_volume_brightness_bar_opacity_value">%1$d%%</string>
+    <string name="quick_launcher_volume_brightness_bars">Panel de barras de volumen / brillo</string>
+    <string name="quick_launcher_volume_brightness_bars_desc">Muestra un panel independiente con barras de volumen y brillo encima del lanzador rápido.</string>
+    <string name="quick_launcher_volume_brightness_bars_inner_side">Colocar el panel de barras en el lado interior</string>
+    <string name="quick_launcher_volume_brightness_bars_inner_side_desc">Desactivado: lado exterior, junto al borde de la pantalla del lado del gesto. Activado: lado interior, hacia el centro. La separación del panel de barras se aplica en ambos casos.</string>
+    <string name="quick_launcher_volume_brightness_bars_sensitivity_follow_bar">La sensibilidad del deslizamiento sigue la longitud de la barra</string>
+    <string name="quick_launcher_volume_brightness_bars_sensitivity_follow_bar_desc">Activado: arrastrar toda la altura de la barra cubre 0–100 % (predeterminado). Desactivado: se usa una distancia de arrastre fija independientemente de la longitud de la barra.</string>
+    <string name="quick_launcher_volume_brightness_bars_swapped">Intercambiar volumen y brillo</string>
+    <string name="quick_launcher_volume_brightness_bars_swapped_desc">Coloca la barra de volumen arriba y la de brillo abajo.</string>
 </resources>
