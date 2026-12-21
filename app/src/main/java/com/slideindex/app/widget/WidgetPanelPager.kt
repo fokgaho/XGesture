@@ -175,6 +175,11 @@ class WidgetPanelPager(context: Context) : ViewGroup(context) {
                 downX = event.x
                 downY = event.y
                 downSign = 0f
+                // 新手势开始必须复位拖动状态：上一段手势若以翻页拦截结束，UP 走的是
+                // onTouchEvent，不会经过这里的 UP 分支；残留 dragging=true 会让下一次手势的
+                // 第一个 MOVE 就被拦截，组件内的纵向滚动（日历切月、邮件列表）会被吞掉。
+                dragging = false
+                otherSideApplied = false
                 velocityTracker.clear()
                 targetPage = findPageAt(event.x, event.y)
                 targetCard = targetPage?.findCardAtPoint(
@@ -260,12 +265,15 @@ class WidgetPanelPager(context: Context) : ViewGroup(context) {
                 requestLayout()
                 return true
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+            MotionEvent.ACTION_UP -> {
                 if (!dragging) {
                     dragOffset = 0f
+                    otherSideApplied = false
                     requestLayout()
                     return true
                 }
+                dragging = false
+                otherSideApplied = false
                 velocityTracker.computeCurrentVelocity(1000)
                 val vx = velocityTracker.xVelocity
                 val delta = if (abs(vx) > FLING_THRESHOLD_PX_PER_SEC) {
@@ -274,6 +282,15 @@ class WidgetPanelPager(context: Context) : ViewGroup(context) {
                     WidgetPanelPagerMath.commitDelta(dragOffset, pageWidthPx)
                 }
                 startSnapAnimation(delta, dragOffset)
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                // 手势被系统/上层取消：不按速度提交，回弹到当前页。
+                dragging = false
+                otherSideApplied = false
+                if (dragOffset != 0f) {
+                    startSnapAnimation(0, dragOffset)
+                }
                 return true
             }
         }
@@ -322,11 +339,14 @@ class WidgetPanelPager(context: Context) : ViewGroup(context) {
                 override fun onAnimationEnd(animation: android.animation.Animator) {
                     animator = null
                     dragOffset = 0f
+                    // 归一化基准：提交翻页后整体平移视觉等价；取消/回弹时把两页特例临时挪走的
+                    // 另一页复位到规范位置（此刻在屏幕外，不可见），基准始终回到
+                    // 「当前页 0、相邻页 ±1」的规范形态。
+                    bases = WidgetPanelPagerMath.initialBases(pageCount, currentPageIndex)
+                        .toMutableList()
+                    otherSideApplied = false
+                    requestLayout()
                     if (committedThisAnimation) {
-                        // 归一化基准：整体平移视觉等价，基准回到规范形态，g 归 0。
-                        bases = WidgetPanelPagerMath.initialBases(pageCount, currentPageIndex)
-                            .toMutableList()
-                        requestLayout()
                         onPageChanged?.invoke(currentPageIndex)
                     }
                 }
