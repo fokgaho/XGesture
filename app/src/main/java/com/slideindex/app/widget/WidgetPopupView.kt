@@ -167,6 +167,10 @@ class WidgetPopupCardLayout(
             ),
         )
 
+        pagerContainer.addView(
+            pager,
+            LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT),
+        )
         pager.onPageChanged = { onPagerPageChanged(it) }
         // 先按页创建页面视图并绑定画布，再定位到指定页（第一帧就落在正确页上）。
         attachPageViews()
