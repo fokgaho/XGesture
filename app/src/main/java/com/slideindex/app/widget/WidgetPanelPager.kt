@@ -174,7 +174,7 @@ class WidgetPanelPager(context: Context) : ViewGroup(context) {
                 downX = event.x
                 downSign = 0f
                 velocityTracker.clear()
-                targetPage = findChildViewUnder(event.x, event.y) as? WidgetPanelNestedScrollView
+                targetPage = findPageAt(event.x, event.y)
                 targetCard = targetPage?.findCardAtPoint(
                     event.x - (targetPage?.left ?: 0),
                     event.y - (targetPage?.top ?: 0),
@@ -260,6 +260,17 @@ class WidgetPanelPager(context: Context) : ViewGroup(context) {
         bases[neighbor] = side
         otherPageSide = side
         otherSideApplied = true
+    }
+
+    /** 按绘制顺序（后绘制的在上层）命中最上面的页面视图。 */
+    private fun findPageAt(x: Float, y: Float): WidgetPanelNestedScrollView? {
+        for (i in pageViews.size - 1 downTo 0) {
+            val view = pageViews[i]
+            if (x in view.left..view.right && y in view.top..view.bottom) {
+                return view
+            }
+        }
+        return null
     }
 
     override fun onDetachedFromWindow() {
