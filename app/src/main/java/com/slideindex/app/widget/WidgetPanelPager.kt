@@ -59,12 +59,14 @@ class WidgetPanelPager(context: Context) : ViewGroup(context) {
 
     val pageCount: Int get() = pageViews.size
 
-    /** 追加一页视图（结构变化时由 [WidgetPopupCardLayout] 调用）。 */
-    fun addPageView(view: WidgetPanelNestedScrollView) {
+    /** 追加一页视图（结构变化时由 [WidgetPopupCardLayout] 调用）。批量添加时传 [rebuild] = false，最后统一重建基准。 */
+    fun addPageView(view: WidgetPanelNestedScrollView, rebuild: Boolean = true) {
         pageViews.add(view)
         addView(view, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        rebuildBases()
-        requestLayout()
+        if (rebuild) {
+            rebuildBases()
+            requestLayout()
+        }
     }
 
     /** 移除指定页的视图（页被删除时调用）。 */

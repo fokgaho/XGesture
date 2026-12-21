@@ -442,8 +442,10 @@ class WidgetPopupCardLayout(
                 ),
             )
             pageViews[id] = scrollView
-            pager.addPageView(scrollView)
+            pager.addPageView(scrollView, rebuild = false)
         }
+        // 全部补建完再统一重建基准并重排，避免逐页添加时反复重建。
+        pager.rebuildBases()
     }
 
     /** 当前页已布局的画布；没有则返回 null（切页动画中/尚未布局）。 */
