@@ -433,6 +433,9 @@ class WidgetPopupCardLayout(
                 val pad = (PANEL_INNER_PADDING_DP * density).roundToInt()
                 setPadding(pad, pad, pad, pad)
                 setPageCallbacks(page.id.toString())
+                // 创建即绑定：原 RecyclerView 版本在 onBindViewHolder 里完成绑定，
+                // 换自定义容器后没有这个时机，必须在这里显式 bind，否则页面空白。
+                bind(page, hostContext)
             }
             scrollView.addView(
                 canvasLayout,

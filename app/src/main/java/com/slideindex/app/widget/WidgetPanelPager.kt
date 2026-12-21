@@ -42,6 +42,7 @@ class WidgetPanelPager(context: Context) : ViewGroup(context) {
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
 
     private var downX = 0f
+    private var downY = 0f
     private var downSign = 0f
     private var targetPage: WidgetPanelNestedScrollView? = null
     private var targetCard: WidgetCardContainer? = null
@@ -172,6 +173,7 @@ class WidgetPanelPager(context: Context) : ViewGroup(context) {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 downX = event.x
+                downY = event.y
                 downSign = 0f
                 velocityTracker.clear()
                 targetPage = findPageAt(event.x, event.y)
@@ -180,6 +182,29 @@ class WidgetPanelPager(context: Context) : ViewGroup(context) {
                     event.y - (targetPage?.top ?: 0),
                 )
             }
+            MotionEvent.ACTION_MOVE -> {
+                // RecyclerView 内置拖动拦截，换自定义容器后必须自己实现：
+                // 横向位移超过 slop 且方向占优、且卡片在该点不能横向滚动时拦截，
+                // 否则 DOWN 被子视图消费后，翻页 MOVE 永远到不了 onTouchEvent。
+                if (dragging) return true
+                val dx = event.x - downX
+                val dy = event.y - downY
+                if (abs(dx) <= touchSlop) return false
+                if (abs(dx) <= abs(dy)) return false
+                val card = targetCard ?: return false
+                val page = targetPage ?: return false
+                val canvas = page.getChildAt(0) as? WidgetCanvasLayout ?: return false
+                val canvasX = (event.x - page.left) + page.scrollX - (canvas.left)
+                val canvasY = (event.y - page.top) + page.scrollY - (canvas.top)
+                val cardX = canvasX - card.left - card.translationX
+                val cardY = canvasY - card.top - card.translationY
+                if (card.canContentScrollAtPoint(cardX, cardY, 1, dx)) return false
+                // 编辑态下画布自己接管卡片拖动时让位（画布稍后会用横向 slop 接管）。
+                if (canvas.editMode) return false
+                // 拦截前先给被按压的卡片补一次取消，停掉其内部长按/按压状态。
+                card.cancelPressedContent()
+                return true
+            }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_UP -> {
                 targetPage = null
                 targetCard = null
@@ -187,15 +212,15 @@ class WidgetPanelPager(context: Context) : ViewGroup(context) {
                 otherSideApplied = false
             }
         }
-        // 不主动拦截：纵向交给页面内 NestedScrollView，横向先让画布按自己的 slop 逻辑
-        // 取消被按压的小组件内容，再由 onTouchEvent 接管翻页。
         return false
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                // 只有子视图明确不消费 DOWN（空白区域）时容器才接到，记录并继续转交。
                 downX = event.x
+                downY = event.y
                 downSign = 0f
                 velocityTracker.clear()
                 cancelAnimation()
@@ -205,31 +230,20 @@ class WidgetPanelPager(context: Context) : ViewGroup(context) {
             }
             MotionEvent.ACTION_MOVE -> {
                 velocityTracker.addMovement(event)
-                val dx = event.x - downX
                 if (!dragging) {
-                    if (abs(dx) <= touchSlop) return false
-                    // 卡片内容还能横向滚动时让位（对齐原 RecyclerView 的让步逻辑）。
-                    val card = targetCard ?: return false
-                    val page = targetPage ?: return false
-                    val canvas = page.getChildAt(0)
-                    val canvasX = (event.x - page.left) + page.scrollX - (canvas?.left ?: 0)
-                    val canvasY = (event.y - page.top) + page.scrollY - (canvas?.top ?: 0)
-                    val cardX = canvasX - card.left - card.translationX
-                    val cardY = canvasY - card.top - card.translationY
-                    if (card.canContentScrollAtPoint(cardX, cardY, 1, dx)) return false
                     dragging = true
-                    downSign = sign(dx)
-                    applyNeighborFix(if (dx < 0f) 1 else -1)
+                    downSign = sign(event.x - downX)
+                    applyNeighborFix(if (event.x < downX) 1 else -1)
                 } else {
                     // 两页特例：拖动中折返。另一页当前在已拖动一侧，折返时先归零
                     // （该视图此刻在屏幕外，回位不可见）再按新方向修正。
-                    if (pageCount == 2 && otherSideApplied && sign(dx) != downSign) {
+                    if (pageCount == 2 && otherSideApplied && sign(event.x - downX) != downSign) {
                         dragOffset = 0f
-                        downSign = sign(dx)
-                        applyNeighborFix(if (dx < 0f) 1 else -1)
+                        downSign = sign(event.x - downX)
+                        applyNeighborFix(if (event.x < downX) 1 else -1)
                     }
                 }
-                dragOffset = dx.coerceIn(-pageWidthPx, pageWidthPx)
+                dragOffset = (event.x - downX).coerceIn(-pageWidthPx, pageWidthPx)
                 requestLayout()
                 return true
             }
