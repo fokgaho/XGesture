@@ -123,6 +123,30 @@ fun quickLauncherVolumeBrightnessCardItems(
     onDisplayChange: (QuickLauncherDisplaySettings) -> Unit,
 ): List<CardItem> {
     return buildList {
+        // 顺序：屏幕边缘距离 → 条面板开关 → 上下互换 → 靠内侧 → 其余（按原顺序）。
+        add(
+            settingsCardScopeItem("quick-launcher-screen-gap") {
+                SettingsSliderRow(
+                    title = stringResource(R.string.quick_launcher_screen_gap),
+                    value = display.quickLauncherScreenGapDp.toFloat(),
+                    valueRange = QuickLauncherDisplaySettings.MIN_QUICK_LAUNCHER_SCREEN_GAP_DP.toFloat()..
+                        QuickLauncherDisplaySettings.MAX_QUICK_LAUNCHER_SCREEN_GAP_DP.toFloat(),
+                    steps = QuickLauncherDisplaySettings.MAX_QUICK_LAUNCHER_SCREEN_GAP_DP -
+                        QuickLauncherDisplaySettings.MIN_QUICK_LAUNCHER_SCREEN_GAP_DP - 1,
+                    enabled = enabled,
+                    label = stringResource(
+                        R.string.quick_launcher_screen_gap_value,
+                        display.quickLauncherScreenGapDp,
+                    ),
+                    formatLabel = { "${it.roundToInt()} dp" },
+                    onValueChange = { value ->
+                        onDisplayChange(
+                            display.copy(quickLauncherScreenGapDp = value.roundToInt())
+                        )
+                    },
+                )
+            },
+        )
         add(
             settingsCardScopeItem("volume-brightness-bars") {
                 MiuixSwitchRow(
@@ -132,6 +156,32 @@ fun quickLauncherVolumeBrightnessCardItems(
                     enabled = enabled,
                     onCheckedChange = { checked ->
                         onDisplayChange(display.copy(volumeBrightnessBarsEnabled = checked))
+                    },
+                )
+            },
+        )
+        add(
+            settingsCardScopeItem("volume-brightness-bar-swap") {
+                MiuixSwitchRow(
+                    title = stringResource(R.string.quick_launcher_volume_brightness_bars_swapped),
+                    summary = stringResource(R.string.quick_launcher_volume_brightness_bars_swapped_desc),
+                    checked = display.volumeBrightnessBarsSwapped,
+                    enabled = enabled && display.volumeBrightnessBarsEnabled,
+                    onCheckedChange = { checked ->
+                        onDisplayChange(display.copy(volumeBrightnessBarsSwapped = checked))
+                    },
+                )
+            },
+        )
+        add(
+            settingsCardScopeItem("volume-brightness-bar-inner-side") {
+                MiuixSwitchRow(
+                    title = stringResource(R.string.quick_launcher_volume_brightness_bars_inner_side),
+                    summary = stringResource(R.string.quick_launcher_volume_brightness_bars_inner_side_desc),
+                    checked = display.volumeBrightnessBarsInnerSide,
+                    enabled = enabled && display.volumeBrightnessBarsEnabled,
+                    onCheckedChange = { checked ->
+                        onDisplayChange(display.copy(volumeBrightnessBarsInnerSide = checked))
                     },
                 )
             },
@@ -229,29 +279,6 @@ fun quickLauncherVolumeBrightnessCardItems(
             },
         )
         add(
-            settingsCardScopeItem("quick-launcher-screen-gap") {
-                SettingsSliderRow(
-                    title = stringResource(R.string.quick_launcher_screen_gap),
-                    value = display.quickLauncherScreenGapDp.toFloat(),
-                    valueRange = QuickLauncherDisplaySettings.MIN_QUICK_LAUNCHER_SCREEN_GAP_DP.toFloat()..
-                        QuickLauncherDisplaySettings.MAX_QUICK_LAUNCHER_SCREEN_GAP_DP.toFloat(),
-                    steps = QuickLauncherDisplaySettings.MAX_QUICK_LAUNCHER_SCREEN_GAP_DP -
-                        QuickLauncherDisplaySettings.MIN_QUICK_LAUNCHER_SCREEN_GAP_DP - 1,
-                    enabled = enabled,
-                    label = stringResource(
-                        R.string.quick_launcher_screen_gap_value,
-                        display.quickLauncherScreenGapDp,
-                    ),
-                    formatLabel = { "${it.roundToInt()} dp" },
-                    onValueChange = { value ->
-                        onDisplayChange(
-                            display.copy(quickLauncherScreenGapDp = value.roundToInt())
-                        )
-                    },
-                )
-            },
-        )
-        add(
             settingsCardScopeItem("volume-brightness-bar-opacity") {
                 SettingsSliderRow(
                     title = stringResource(R.string.quick_launcher_volume_brightness_bar_opacity),
@@ -270,32 +297,6 @@ fun quickLauncherVolumeBrightnessCardItems(
                         onDisplayChange(
                             display.copy(volumeBrightnessBarOpacityPercent = value.roundToInt())
                         )
-                    },
-                )
-            },
-        )
-        add(
-            settingsCardScopeItem("volume-brightness-bar-swap") {
-                MiuixSwitchRow(
-                    title = stringResource(R.string.quick_launcher_volume_brightness_bars_swapped),
-                    summary = stringResource(R.string.quick_launcher_volume_brightness_bars_swapped_desc),
-                    checked = display.volumeBrightnessBarsSwapped,
-                    enabled = enabled && display.volumeBrightnessBarsEnabled,
-                    onCheckedChange = { checked ->
-                        onDisplayChange(display.copy(volumeBrightnessBarsSwapped = checked))
-                    },
-                )
-            },
-        )
-        add(
-            settingsCardScopeItem("volume-brightness-bar-inner-side") {
-                MiuixSwitchRow(
-                    title = stringResource(R.string.quick_launcher_volume_brightness_bars_inner_side),
-                    summary = stringResource(R.string.quick_launcher_volume_brightness_bars_inner_side_desc),
-                    checked = display.volumeBrightnessBarsInnerSide,
-                    enabled = enabled && display.volumeBrightnessBarsEnabled,
-                    onCheckedChange = { checked ->
-                        onDisplayChange(display.copy(volumeBrightnessBarsInnerSide = checked))
                     },
                 )
             },
