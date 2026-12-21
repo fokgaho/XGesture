@@ -197,9 +197,10 @@ class QuickLauncherScrollHandlerTest {
 
     @Test
     fun resolvePagedHit_nextPageWrapsFromLastToFirst() {
-        // 当前第 2 页向左拖（offset=-50），触摸落在下一页（层号 +1）→ 环形绕回第 0 页。
+        // 当前第 2 页向左拖（offset=-50），触摸落在下一页层（层号 +1，屏幕 150..350）：
+        // touchX=250 → relativeX=300 → raw=1 → 环形绕回第 0 页，页内 x=100。
         val hit = QuickLauncherScrollHandler.resolvePagedHit(
-            touchX = 150f,
+            touchX = 250f,
             panelLeft = 0f,
             panelWidth = 200f,
             dragOffset = -50f,
@@ -208,41 +209,80 @@ class QuickLauncherScrollHandlerTest {
         )
 
         assertEquals(0, hit.pageIndex)
-        assertEquals(200f, hit.xInPage, 0.01f)
+        assertEquals(100f, hit.xInPage, 0.01f)
     }
 
     @Test
-    fun resolvePagedHit_coversCurrentPagesZeroOneTwoInBothDirections() {
+    fun resolvePagedHit_rightPanel_mirrorsDirection() {
+        // 评审反例：RIGHT 排版、3 页、当前第 1 页、dragOffset=+50、touchX=left+20
+        // → relativeX=-30 → raw=-1（左侧层）→ RIGHT 下左侧层是下一页 → 第 2 页。
+        val hit = QuickLauncherScrollHandler.resolvePagedHit(
+            touchX = 20f,
+            panelLeft = 0f,
+            panelWidth = 200f,
+            dragOffset = 50f,
+            currentPageIndex = 1,
+            pageCount = 3,
+            side = PanelSide.RIGHT,
+        )
+
+        assertEquals(2, hit.pageIndex)
+        assertEquals(170f, hit.xInPage, 0.01f)
+    }
+
+    @Test
+    fun resolvePagedHit_rightPanel_previousPageWrapsFromFirstToLast() {
+        // RIGHT 排版、当前第 0 页、dragOffset=-50（向右拖露出右侧层 raw=+1）→ 上一页 → 最后一页。
+        val hit = QuickLauncherScrollHandler.resolvePagedHit(
+            touchX = 250f,
+            panelLeft = 0f,
+            panelWidth = 200f,
+            dragOffset = -50f,
+            currentPageIndex = 0,
+            pageCount = 3,
+            side = PanelSide.RIGHT,
+        )
+
+        assertEquals(2, hit.pageIndex)
+        assertEquals(100f, hit.xInPage, 0.01f)
+    }
+
+    @Test
+    fun resolvePagedHit_coversBothSidesCurrentPagesZeroOneTwoInBothDirections() {
         val panelWidth = 200f
         val pageCount = 3
-        for (current in 0 until pageCount) {
-            for (raw in -1..1) {
-                val dragOffset = -raw * 50f
-                // 落在第 raw 层的正中：层中心相对当前页 = raw*200 + 100，抵消 dragOffset 得触摸点。
-                val touchX = raw * panelWidth + 100f + dragOffset
-                val hit = QuickLauncherScrollHandler.resolvePagedHit(
-                    touchX = touchX,
-                    panelLeft = 0f,
-                    panelWidth = panelWidth,
-                    dragOffset = dragOffset,
-                    currentPageIndex = current,
-                    pageCount = pageCount,
-                )
-                assertEquals(
-                    "current=$current raw=$raw",
-                    QuickLauncherScrollHandler.wrapPageIndex(current + raw, pageCount),
-                    hit.pageIndex,
-                )
-                assertEquals("current=$current raw=$raw", 100f, hit.xInPage, 0.01f)
+        for (side in listOf(PanelSide.LEFT, PanelSide.RIGHT)) {
+            for (current in 0 until pageCount) {
+                for (raw in -1..1) {
+                    // 无论哪侧，层 raw 相对当前页的位移都是 raw*panelWidth，抵消 dragOffset 得触摸点。
+                    val dragOffset = -raw * 50f
+                    val touchX = raw * panelWidth + 100f + dragOffset
+                    val hit = QuickLauncherScrollHandler.resolvePagedHit(
+                        touchX = touchX,
+                        panelLeft = 0f,
+                        panelWidth = panelWidth,
+                        dragOffset = dragOffset,
+                        currentPageIndex = current,
+                        pageCount = pageCount,
+                        side = side,
+                    )
+                    val expectedDelta = if (side == PanelSide.RIGHT) -raw else raw
+                    assertEquals(
+                        "side=$side current=$current raw=$raw",
+                        QuickLauncherScrollHandler.wrapPageIndex(current + expectedDelta, pageCount),
+                        hit.pageIndex,
+                    )
+                    assertEquals("side=$side current=$current raw=$raw", 100f, hit.xInPage, 0.01f)
+                }
             }
         }
     }
 
     @Test
-    fun resolvePagedHit_rawEqualsPageCountStillWrapsToCurrentPage() {
-        // 极端情况下层号等于页数（等价于绕回一整圈）：应回到当前页，页内 x 正确。
+    fun resolvePagedHit_rawEqualsPageCountWrapsBackToCurrentPage() {
+        // 层号恰好等于页数（绕回一整圈）：touchX=599、offset=-50 → relativeX=649 → raw=3。
         val hit = QuickLauncherScrollHandler.resolvePagedHit(
-            touchX = 449f,
+            touchX = 599f,
             panelLeft = 0f,
             panelWidth = 200f,
             dragOffset = -50f,
@@ -250,7 +290,7 @@ class QuickLauncherScrollHandlerTest {
             pageCount = 3,
         )
 
-        assertEquals(1, hit.pageIndex)
+        assertEquals(2, hit.pageIndex)
         assertEquals(49f, hit.xInPage, 0.01f)
     }
 

@@ -1470,7 +1470,8 @@ internal class QuickLauncherOverlayController(
                 panelWidth = panelWidth,
                 dragOffset = offset,
                 currentPageIndex = quickLauncherPageIndex,
-                pageCount = quickLauncherPageCount
+                pageCount = quickLauncherPageCount,
+                side = quickLauncherLayoutSide()
             )
             pageIdx = hit.pageIndex
             xInPage = hit.xInPage

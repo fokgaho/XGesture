@@ -69,15 +69,6 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
   internal var canvasHostContext: Context? = null
   val currentPage: WidgetPanelPage? get() = canvasPage
 
-  /**
-   * 是否允许本画布里的卡片持有 [AppWidgetHostView]。
-   *
-   * 环形分页下同一逻辑页在适配器里有多个副本，而 [WidgetPopupHost] 对每个 appWidgetId
-   * 只保留一个宿主视图实例；只有真正 attach 到窗口的副本才置 true，离屏/预取/缓存里的
-   * 副本置 false，避免多个副本同时持有同一宿主视图互相摘走。
-   */
-  private var hostViewsEnabled: Boolean = true
-
   private val gridDotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
     color = 0x55FFFFFF
     style = Paint.Style.FILL
@@ -179,12 +170,11 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
     }
   }
 
-  fun bind(page: WidgetPanelPage, hostContext: Context, hostViewsEnabled: Boolean = true) {
+  fun bind(page: WidgetPanelPage, hostContext: Context) {
     WidgetPanelProbe.canvasRebind(page.id, page.items.size)
     canvasHostContext = hostContext
     canvasPage = page
     pageColumnCount = page.columnCount
-    this.hostViewsEnabled = hostViewsEnabled
     syncDynamicRowCount()
     lastBindKey = WidgetCanvasLayoutGeometry.bindKeyFor(page)
 
@@ -195,18 +185,6 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
     postRefreshAllWidgetLayouts()
     requestLayout()
     invalidate()
-  }
-
-  /**
-   * 切换本画布是否持有宿主视图（见 [hostViewsEnabled]）。
-   * 关闭时把宿主视图从卡片里摘下但保留在会话缓存中，重新开启时原样挂回，不重建。
-   */
-  fun setHostViewsEnabled(enabled: Boolean) {
-    if (hostViewsEnabled == enabled) return
-    hostViewsEnabled = enabled
-    for (i in 0 until childCount) {
-      (getChildAt(i) as? WidgetCardContainer)?.setHostViewsEnabled(enabled)
-    }
   }
 
   fun bindIfNeeded(page: WidgetPanelPage, hostContext: Context) {
@@ -231,11 +209,10 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
   }
 
   fun addWidgetCard(hostContext: Context, item: WidgetPanelItem): WidgetCardContainer {
-    val allowHostView = hostViewsEnabled
-    val hostView = if (item.itemType == ITEM_TYPE_WIDGET && allowHostView) {
+    val hostView = if (item.itemType == ITEM_TYPE_WIDGET) {
       WidgetPopupHost.obtainHostView(hostContext, item.appWidgetId)
     } else null
-    val container = WidgetCardContainer(context, item, hostView, allowHostView).apply {
+    val container = WidgetCardContainer(context, item, hostView).apply {
       onDelete = {
         val widgetId = this.item.appWidgetId
         removeWidgetCard(widgetId)

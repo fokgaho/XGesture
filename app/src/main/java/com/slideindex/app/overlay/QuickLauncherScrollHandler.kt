@@ -257,9 +257,12 @@ internal class QuickLauncherScrollHandler(
          *
          * 绘制时当前页平移 [dragOffset]，相邻页再相对当前页偏移 ±[panelWidth]，
          * 所以触摸点相对当前页的层号 raw = floor((touchX - panelLeft - dragOffset) / panelWidth)，
-         * 层号 0 是当前页、-1 是上一页、+1 是下一页。环形分页下相邻页是取模绕回的，
-         * 必须用 `wrapPageIndex(currentPageIndex + raw, pageCount)` 才是真正的逻辑页号
-         * （只对 raw 取模会在 currentPageIndex != 0 时整体错位）。
+         * 层号 0 是当前页、-1 是左侧层、+1 是右侧层。
+         *
+         * 页号换算必须同时考虑环形取模和排版侧别（与 [adjacentPagesForDrag] 的绘制方向保持一致）：
+         * - LEFT 排版：层号 +1（右侧）是下一页，-1（左侧）是上一页 → 页号 = current + raw；
+         * - RIGHT 排版（镜像）：层号 +1（右侧）是上一页，-1（左侧）是下一页 → 页号 = current - raw。
+         * 最后再按 pageCount 取模绕回。
          */
         internal fun resolvePagedHit(
             touchX: Float,
@@ -267,13 +270,18 @@ internal class QuickLauncherScrollHandler(
             panelWidth: Float,
             dragOffset: Float,
             currentPageIndex: Int,
-            pageCount: Int
+            pageCount: Int,
+            side: PanelSide = PanelSide.LEFT
         ): PagedHit {
             val safeWidth = panelWidth.coerceAtLeast(1f)
             val relativeX = touchX - panelLeft - dragOffset
             val rawPageIdx = kotlin.math.floor((relativeX / safeWidth).toDouble()).toInt()
+            val pageDelta = when (side) {
+                PanelSide.RIGHT -> -rawPageIdx
+                else -> rawPageIdx
+            }
             return PagedHit(
-                pageIndex = wrapPageIndex(currentPageIndex + rawPageIdx, pageCount),
+                pageIndex = wrapPageIndex(currentPageIndex + pageDelta, pageCount),
                 xInPage = panelLeft + relativeX - rawPageIdx * safeWidth
             )
         }

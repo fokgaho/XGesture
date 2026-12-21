@@ -43,7 +43,6 @@ class WidgetCardContainer(
   context: Context,
   initialItem: WidgetPanelItem,
   hostView: AppWidgetHostView?,
-  hostViewsEnabled: Boolean = true,
 ) : FrameLayout(context) {
 
   var item: WidgetPanelItem = initialItem
@@ -66,11 +65,6 @@ class WidgetCardContainer(
   private var previewingResize = false
   private var resizeSnapAnimator: ValueAnimator? = null
   private var hostEverBound = false
-  /**
-   * 是否允许本卡片持有宿主视图。环形分页的离屏副本会被置 false（见 [setHostViewsEnabled]），
-   * 只有 attach 到窗口的副本才真正占用 [WidgetPopupHost] 里那唯一一份 AppWidgetHostView。
-   */
-  private var hostViewsEnabled: Boolean = hostViewsEnabled
   private var pendingHostLayoutCommit: Runnable? = null
   private var lastDebouncedCommitSpanX = -1
   private var lastDebouncedCommitSpanY = -1
@@ -463,10 +457,6 @@ class WidgetCardContainer(
       scalableFrame.bindWidget(hostView, item.appWidgetId, item.spanX, item.spanY)
       loadingPlaceholder.visibility = GONE
       hostEverBound = true
-    } else if (!hostViewsEnabled) {
-      // 环形分页的离屏/预取副本：先不占用宿主视图，等真正 attach 到窗口时再由画布统一挂载，
-      // 否则同页多个副本会把同一个 AppWidgetHostView 从对方容器里摘走。
-      loadingPlaceholder.visibility = VISIBLE
     } else {
       // 单进程后宿主视图与编辑器同进程：调用方没传视图时自己取一次，
       // 否则编辑器永远停在占位卡（以前只有 :overlay 进程能创建宿主视图）。
@@ -748,52 +738,12 @@ class WidgetCardContainer(
   }
 
   private fun ensureHostViewAttached() {
-    if (!hostViewsEnabled) return
     if (scalableFrame.isNotEmpty()) return
     if (!hostEverBound) return
     val hostView = WidgetPopupHost.obtainHostView(context, item.appWidgetId) ?: return
     loadingPlaceholder.visibility = GONE
     scalableFrame.visibility = VISIBLE
     scalableFrame.bindWidget(hostView, item.appWidgetId, layoutSpanX(), layoutSpanY())
-    updateHostLongClickHandling(editModeEnabled)
-    updateScalableTargetFromContainer()
-    scalableFrame.commitHostLayout(force = true)
-  }
-
-  /**
-   * 切换是否持有宿主视图（环形分页副本用）。
-   *
-   * 关闭时把 AppWidgetHostView 从 [scalableFrame] 摘下——它仍留在 [WidgetPopupHost] 的会话
-   * 缓存里，其它副本/下次 attach 可以原样挂回，不重建、不丢 RemoteViews 状态。先置标志再摘，
-   * 摘除触发的 onLayout 里 [ensureHostViewAttached] 会直接返回，不会立刻抢回来。
-   */
-  fun setHostViewsEnabled(enabled: Boolean) {
-    if (item.itemType != ITEM_TYPE_WIDGET) return
-    if (hostViewsEnabled == enabled) return
-    hostViewsEnabled = enabled
-    if (!enabled) {
-      cancelPendingHostLayoutCommit()
-      if (scalableFrame.isNotEmpty()) {
-        scalableFrame.removeAllViews()
-      }
-    } else {
-      attachHostViewFromPool()
-    }
-  }
-
-  /** 从会话缓存重新挂上宿主视图（不要求之前绑定过，离屏副本首次 attach 时走这里）。 */
-  private fun attachHostViewFromPool() {
-    if (!hostViewsEnabled) return
-    if (item.itemType != ITEM_TYPE_WIDGET) return
-    if (scalableFrame.isNotEmpty()) return
-    val hostView = runCatching {
-      WidgetPopupHost.startListening(context)
-      WidgetPopupHost.obtainHostView(context, item.appWidgetId)
-    }.getOrNull() ?: return
-    loadingPlaceholder.visibility = GONE
-    scalableFrame.visibility = VISIBLE
-    scalableFrame.bindWidget(hostView, item.appWidgetId, layoutSpanX(), layoutSpanY())
-    hostEverBound = true
     updateHostLongClickHandling(editModeEnabled)
     updateScalableTargetFromContainer()
     scalableFrame.commitHostLayout(force = true)
