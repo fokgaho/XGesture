@@ -1019,6 +1019,7 @@ class OverlaySettingsMutator @Inject constructor(
                 QuickLauncherDisplaySettings.MIN_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP,
                 QuickLauncherDisplaySettings.MAX_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP,
             )
+        prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_CYCLIC_PAGING] = settings.cyclicPaging
     }
 
     suspend fun setAppCarouselSwitcherSettings(settings: AppCarouselSwitcherSettings) = editor.edit { prefs ->
@@ -1066,9 +1067,14 @@ class OverlaySettingsMutator @Inject constructor(
         prefs[SettingsPreferenceKeys.SHELL_COMMANDS] = ShellCommandCodec.encodeAll(items)
     }
 
-    suspend fun setActivityShortcuts(items: List<com.slideindex.app.activity.ActivityShortcut>) = editor.edit { prefs ->
-        prefs[SettingsPreferenceKeys.ACTIVITY_SHORTCUTS] = ActivityShortcutCodec.encodeAll(items)
-    }
+    suspend fun setActivityShortcuts(items: List<com.slideindex.app.activity.ActivityShortcut>) =
+        editor.edit { prefs ->
+            val previous = ActivityShortcutCodec.decodeAll(
+                prefs[SettingsPreferenceKeys.ACTIVITY_SHORTCUTS] ?: emptySet(),
+            )
+            prefs[SettingsPreferenceKeys.ACTIVITY_SHORTCUTS] = ActivityShortcutCodec.encodeAll(items)
+            syncQuickLauncherImageUris(prefs, previous, items)
+        }
 
     suspend fun setWidgetPanelPages(
         pages: List<com.slideindex.app.widget.WidgetPanelPage>,

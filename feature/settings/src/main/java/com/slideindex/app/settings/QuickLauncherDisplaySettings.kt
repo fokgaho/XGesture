@@ -77,6 +77,13 @@ data class QuickLauncherDisplaySettings(
     val volumeBrightnessBarsSensitivityFollowBar: Boolean = true,
     /** 方案 B（固定距离）下滑完 0→100% 需要的手指位移（dp）。 */
     val volumeBrightnessBarDragFullRangeDp: Int = DEFAULT_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP,
+    /**
+     * 多页时是否首尾相接循环翻页。
+     *
+     * 默认开启；关掉后恢复边界行为：第一页/最后一页继续向边界外拖会带边缘阻尼，
+     * 松手也不会绕回另一端。
+     */
+    val cyclicPaging: Boolean = true,
 ) {
     companion object {
         const val MIN_BACKGROUND_OPACITY_PERCENT = 0
@@ -228,6 +235,7 @@ data class QuickLauncherDisplaySettings(
                             MIN_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP,
                             MAX_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP,
                         ),
+                cyclicPaging = prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_CYCLIC_PAGING] ?: true,
             )
         }
     }
