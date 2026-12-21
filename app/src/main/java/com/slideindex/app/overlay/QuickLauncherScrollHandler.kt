@@ -111,14 +111,8 @@ internal class QuickLauncherScrollHandler(
     private fun updatePageDragOffset(deltaX: Float) {
         cancelPageSnapAnimation()
         val panelWidth = ctrl.quickLauncherPanelWidthForPaging()
-        val offset = applyPageDragResistance(
-            offset = deltaX,
-            pageIndex = ctrl.quickLauncherPageIndex,
-            pageCount = ctrl.quickLauncherPageCount,
-            side = ctrl.quickLauncherLayoutSide(),
-            resistance = PAGE_EDGE_RESISTANCE
-        )
-        ctrl.quickLauncherPageDragOffset = offset.coerceIn(-panelWidth, panelWidth)
+        // 环形分页：任何一页都有相邻页可露出来，不再有边缘阻尼，拖动偏移原样生效。
+        ctrl.quickLauncherPageDragOffset = deltaX.coerceIn(-panelWidth, panelWidth)
         ctrl.invalidateQuickLauncherPanel()
     }
 
@@ -203,12 +197,17 @@ internal class QuickLauncherScrollHandler(
     companion object {
         private const val PAGE_SWIPE_DIRECTION_LOCK_DP = 8f
         private const val PAGE_COMMIT_FRACTION = 0.22f
-        private const val PAGE_EDGE_RESISTANCE = 0.35f
         internal const val EDGE_AUTO_PAGE_THRESHOLD_DP = 14f
 
         internal data class AdjacentPageLayer(
             val pageIndex: Int,
             val translateX: Float
+        )
+
+        /** 分页命中结果：逻辑页号 + 该页坐标系下的 x（与 [panelRect].left 同一参考系）。 */
+        internal data class PagedHit(
+            val pageIndex: Int,
+            val xInPage: Float
         )
 
         internal fun pageCommitOffsetCompensation(
@@ -253,15 +252,51 @@ internal class QuickLauncherScrollHandler(
             }
         }
 
-        internal fun applyPageDragResistance(
-            offset: Float,
-            pageIndex: Int,
-            pageCount: Int,
-            side: PanelSide,
-            resistance: Float
-        ): Float {
-            // 环形分页：任何一页都有相邻页可露出来，不再有边缘阻尼。
-            return offset
+        /**
+         * 分页进行中的命中解析：把屏幕 x 映射成 (逻辑页号, 页内 x)。
+         *
+         * 绘制时当前页平移 [dragOffset]，相邻页再相对当前页偏移 ±[panelWidth]，
+         * 所以触摸点相对当前页的层号 raw = floor((touchX - panelLeft - dragOffset) / panelWidth)，
+         * 层号 0 是当前页、-1 是上一页、+1 是下一页。环形分页下相邻页是取模绕回的，
+         * 必须用 `wrapPageIndex(currentPageIndex + raw, pageCount)` 才是真正的逻辑页号
+         * （只对 raw 取模会在 currentPageIndex != 0 时整体错位）。
+         */
+        internal fun resolvePagedHit(
+            touchX: Float,
+            panelLeft: Float,
+            panelWidth: Float,
+            dragOffset: Float,
+            currentPageIndex: Int,
+            pageCount: Int
+        ): PagedHit {
+            val safeWidth = panelWidth.coerceAtLeast(1f)
+            val relativeX = touchX - panelLeft - dragOffset
+            val rawPageIdx = kotlin.math.floor((relativeX / safeWidth).toDouble()).toInt()
+            return PagedHit(
+                pageIndex = wrapPageIndex(currentPageIndex + rawPageIdx, pageCount),
+                xInPage = panelLeft + relativeX - rawPageIdx * safeWidth
+            )
+        }
+
+        /**
+         * 后台取图顺序：当前页 → 下一页 → 上一页 → 其余。
+         * 相邻页按环形取模：最后一页的下一页是第一页，第一页的上一页是最后一页。
+         */
+        internal fun prewarmPageOrder(currentPageIndex: Int, pageCount: Int): List<Int> {
+            if (pageCount <= 0) return emptyList()
+            val current = wrapPageIndex(currentPageIndex, pageCount)
+            if (pageCount == 1) return listOf(current)
+            val next = wrapPageIndex(current + 1, pageCount)
+            val prev = wrapPageIndex(current - 1, pageCount)
+            val ordered = buildList {
+                add(current)
+                add(next)
+                if (prev != next) add(prev)
+                for (i in 0 until pageCount) {
+                    if (i != current && i != next && i != prev) add(i)
+                }
+            }
+            return ordered
         }
 
         internal fun adjacentPagesForDrag(

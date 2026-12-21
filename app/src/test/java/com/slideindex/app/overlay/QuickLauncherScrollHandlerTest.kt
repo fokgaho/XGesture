@@ -163,24 +163,105 @@ class QuickLauncherScrollHandlerTest {
     }
 
     @Test
-    fun applyPageDragResistance_hasNoEdgeDamping() {
-        val start = QuickLauncherScrollHandler.applyPageDragResistance(
-            offset = 80f,
-            pageIndex = 0,
+    fun resolvePagedHit_currentPageIsSecond_pageDoesNotShiftBackToFirst() {
+        // 评审反例：3 页、当前第 1 页、LEFT 侧、dragOffset=-50、panelWidth=200，
+        // 手指在当前页中心（left+100）→ relativeX=150 → 层号 0，应命中当前第 1 页。
+        val hit = QuickLauncherScrollHandler.resolvePagedHit(
+            touchX = 100f,
+            panelLeft = 0f,
+            panelWidth = 200f,
+            dragOffset = -50f,
+            currentPageIndex = 1,
             pageCount = 3,
-            side = PanelSide.LEFT,
-            resistance = 0.35f,
-        )
-        val end = QuickLauncherScrollHandler.applyPageDragResistance(
-            offset = -80f,
-            pageIndex = 2,
-            pageCount = 3,
-            side = PanelSide.LEFT,
-            resistance = 0.35f,
         )
 
-        assertEquals(80f, start, 0.01f)
-        assertEquals(-80f, end, 0.01f)
+        assertEquals(1, hit.pageIndex)
+        assertEquals(150f, hit.xInPage, 0.01f)
+    }
+
+    @Test
+    fun resolvePagedHit_previousPageWrapsFromFirstToLast() {
+        // 当前第 0 页向右拖（offset=+50），触摸落在上一页（层号 -1）→ 环形绕回最后一页。
+        val hit = QuickLauncherScrollHandler.resolvePagedHit(
+            touchX = 10f,
+            panelLeft = 0f,
+            panelWidth = 200f,
+            dragOffset = 50f,
+            currentPageIndex = 0,
+            pageCount = 3,
+        )
+
+        assertEquals(2, hit.pageIndex)
+        assertEquals(160f, hit.xInPage, 0.01f)
+    }
+
+    @Test
+    fun resolvePagedHit_nextPageWrapsFromLastToFirst() {
+        // 当前第 2 页向左拖（offset=-50），触摸落在下一页（层号 +1）→ 环形绕回第 0 页。
+        val hit = QuickLauncherScrollHandler.resolvePagedHit(
+            touchX = 150f,
+            panelLeft = 0f,
+            panelWidth = 200f,
+            dragOffset = -50f,
+            currentPageIndex = 2,
+            pageCount = 3,
+        )
+
+        assertEquals(0, hit.pageIndex)
+        assertEquals(200f, hit.xInPage, 0.01f)
+    }
+
+    @Test
+    fun resolvePagedHit_coversCurrentPagesZeroOneTwoInBothDirections() {
+        val panelWidth = 200f
+        val pageCount = 3
+        for (current in 0 until pageCount) {
+            for (raw in -1..1) {
+                val dragOffset = -raw * 50f
+                // 落在第 raw 层的正中：层中心相对当前页 = raw*200 + 100，抵消 dragOffset 得触摸点。
+                val touchX = raw * panelWidth + 100f + dragOffset
+                val hit = QuickLauncherScrollHandler.resolvePagedHit(
+                    touchX = touchX,
+                    panelLeft = 0f,
+                    panelWidth = panelWidth,
+                    dragOffset = dragOffset,
+                    currentPageIndex = current,
+                    pageCount = pageCount,
+                )
+                assertEquals(
+                    "current=$current raw=$raw",
+                    QuickLauncherScrollHandler.wrapPageIndex(current + raw, pageCount),
+                    hit.pageIndex,
+                )
+                assertEquals("current=$current raw=$raw", 100f, hit.xInPage, 0.01f)
+            }
+        }
+    }
+
+    @Test
+    fun resolvePagedHit_rawEqualsPageCountStillWrapsToCurrentPage() {
+        // 极端情况下层号等于页数（等价于绕回一整圈）：应回到当前页，页内 x 正确。
+        val hit = QuickLauncherScrollHandler.resolvePagedHit(
+            touchX = 449f,
+            panelLeft = 0f,
+            panelWidth = 200f,
+            dragOffset = -50f,
+            currentPageIndex = 2,
+            pageCount = 3,
+        )
+
+        assertEquals(1, hit.pageIndex)
+        assertEquals(49f, hit.xInPage, 0.01f)
+    }
+
+    @Test
+    fun prewarmPageOrder_wrapsNeighboursAtBothEnds() {
+        assertEquals(listOf(0, 1, 2), QuickLauncherScrollHandler.prewarmPageOrder(0, 3))
+        assertEquals(listOf(2, 0, 1), QuickLauncherScrollHandler.prewarmPageOrder(2, 3))
+        // 两页时下一页与上一页是同一页，不应重复出现。
+        assertEquals(listOf(0, 1), QuickLauncherScrollHandler.prewarmPageOrder(0, 2))
+        assertEquals(listOf(0), QuickLauncherScrollHandler.prewarmPageOrder(5, 1))
+        assertEquals(emptyList<Int>(), QuickLauncherScrollHandler.prewarmPageOrder(0, 0))
     }
 
     @Test

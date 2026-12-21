@@ -546,14 +546,8 @@ internal class QuickLauncherFolderHandler(
     private fun updatePageDragOffset(deltaX: Float, folderLayout: FolderLayout) {
         pageSnapMotion.cancel()
         val folderWidth = folderLayout.folderWidth.coerceAtLeast(1f)
-        val offset = QuickLauncherScrollHandler.applyPageDragResistance(
-            offset = deltaX,
-            pageIndex = pageIndex,
-            pageCount = pageCount,
-            side = ctrl.quickLauncherLayoutSide(),
-            resistance = PAGE_EDGE_RESISTANCE
-        )
-        pageDragOffset = offset.coerceIn(-folderWidth, folderWidth)
+        // 环形分页：不再有边缘阻尼，拖动偏移原样生效。
+        pageDragOffset = deltaX.coerceIn(-folderWidth, folderWidth)
     }
 
     private fun finishPageDrag(folderLayout: FolderLayout) {
@@ -653,7 +647,6 @@ internal class QuickLauncherFolderHandler(
 
     companion object {
         private const val PAGE_SWIPE_DIRECTION_LOCK_DP = 8f
-        private const val PAGE_EDGE_RESISTANCE = 0.35f
         private const val EDGE_AUTO_PAGE_THRESHOLD_DP = 14f
     }
 }
