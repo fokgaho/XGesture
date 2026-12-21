@@ -199,8 +199,15 @@ class WidgetPanelPager(context: Context) : ViewGroup(context) {
                 val cardX = canvasX - card.left - card.translationX
                 val cardY = canvasY - card.top - card.translationY
                 if (card.canContentScrollAtPoint(cardX, cardY, 1, dx)) return false
-                // 编辑态下画布自己接管卡片拖动时让位（画布稍后会用横向 slop 接管）。
-                if (canvas.editMode) return false
+                // 编辑态下：画布正在准备/进行卡片拖动（长按计时中或已拖起）时让位；
+                // 其余横向滑动仍走翻页（与原 RecyclerView 版本行为一致）。
+                if (canvas.editMode &&
+                    (canvas.draggingChild != null ||
+                        canvas.pendingDragChild != null ||
+                        canvas.pendingDragLongPress != null)
+                ) {
+                    return false
+                }
                 // 拦截前先给被按压的卡片补一次取消，停掉其内部长按/按压状态。
                 card.cancelPressedContent()
                 return true
@@ -230,20 +237,26 @@ class WidgetPanelPager(context: Context) : ViewGroup(context) {
             }
             MotionEvent.ACTION_MOVE -> {
                 velocityTracker.addMovement(event)
+                val dx = event.x - downX
+                val dy = event.y - downY
                 if (!dragging) {
+                    // 容器直接接到 DOWN（空白区域，子视图不消费）时，MOVE 也要过
+                    // slop 与方向判断：横向占优才翻页，纵向滚动让位给页面内 NestedScrollView。
+                    if (abs(dx) <= touchSlop) return false
+                    if (abs(dx) <= abs(dy)) return false
                     dragging = true
-                    downSign = sign(event.x - downX)
-                    applyNeighborFix(if (event.x < downX) 1 else -1)
+                    downSign = sign(dx)
+                    applyNeighborFix(if (dx < 0f) 1 else -1)
                 } else {
                     // 两页特例：拖动中折返。另一页当前在已拖动一侧，折返时先归零
                     // （该视图此刻在屏幕外，回位不可见）再按新方向修正。
-                    if (pageCount == 2 && otherSideApplied && sign(event.x - downX) != downSign) {
+                    if (pageCount == 2 && otherSideApplied && sign(dx) != downSign) {
                         dragOffset = 0f
-                        downSign = sign(event.x - downX)
-                        applyNeighborFix(if (event.x < downX) 1 else -1)
+                        downSign = sign(dx)
+                        applyNeighborFix(if (dx < 0f) 1 else -1)
                     }
                 }
-                dragOffset = (event.x - downX).coerceIn(-pageWidthPx, pageWidthPx)
+                dragOffset = dx.coerceIn(-pageWidthPx, pageWidthPx)
                 requestLayout()
                 return true
             }
