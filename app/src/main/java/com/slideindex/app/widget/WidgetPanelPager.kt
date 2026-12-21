@@ -266,7 +266,7 @@ class WidgetPanelPager(context: Context) : ViewGroup(context) {
     private fun findPageAt(x: Float, y: Float): WidgetPanelNestedScrollView? {
         for (i in pageViews.size - 1 downTo 0) {
             val view = pageViews[i]
-            if (x in view.left..view.right && y in view.top..view.bottom) {
+            if (x >= view.left && x <= view.right && y >= view.top && y <= view.bottom) {
                 return view
             }
         }
