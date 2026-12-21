@@ -37,6 +37,8 @@ import top.yukonga.miuix.kmp.basic.SmallTitle
 import com.slideindex.app.ui.quicklauncher.QuickLauncherPanelManagementSection
 import com.slideindex.app.ui.quicklauncher.quickLauncherAppearanceCardItems
 import com.slideindex.app.ui.quicklauncher.quickLauncherAppearanceSettingsSection
+import com.slideindex.app.ui.quicklauncher.quickLauncherVolumeBrightnessCardItems
+import com.slideindex.app.ui.quicklauncher.quickLauncherVolumeBrightnessSection
 import com.slideindex.app.ui.settings.components.SettingsLazyScreenScaffold
 import com.slideindex.app.ui.settings.components.settingsLazySmallTitle
 import com.slideindex.app.ui.viewmodel.QuickLauncherEditorUiState
@@ -170,7 +172,13 @@ fun QuickLauncherEditorContent(
     onAdd: (folderIndex: Int) -> Unit,
 ) {
     val appearanceSectionTitle = stringResource(R.string.quick_launcher_appearance_section)
+    val volumeBrightnessSectionTitle = stringResource(R.string.quick_launcher_volume_brightness_section)
     val appearanceItems = quickLauncherAppearanceCardItems(
+        display = uiState.displaySettings,
+        enabled = true,
+        onDisplayChange = onDisplayChange,
+    )
+    val volumeBrightnessItems = quickLauncherVolumeBrightnessCardItems(
         display = uiState.displaySettings,
         enabled = true,
         onDisplayChange = onDisplayChange,
@@ -188,6 +196,13 @@ fun QuickLauncherEditorContent(
         )
         quickLauncherAppearanceSettingsSection(
             appearanceItems = appearanceItems,
+        )
+        settingsLazySmallTitle(
+            key = "quick-launcher-volume-brightness",
+            title = volumeBrightnessSectionTitle,
+        )
+        quickLauncherVolumeBrightnessSection(
+            items = volumeBrightnessItems,
         )
         item(key = "panel_and_grid") {
             Column(modifier = Modifier.fillMaxWidth()) {

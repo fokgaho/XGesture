@@ -3589,6 +3589,7 @@
     <string name="action_icon_text_title">Text icon</string>
     <string name="action_icon_text_hint">1-4 characters</string>
     <string name="quick_launcher_appearance_section">Appearance</string>
+    <string name="quick_launcher_volume_brightness_section">Volume / brightness panel</string>
     <string name="quick_launcher_icon_size">Icon size</string>
     <string name="quick_launcher_icon_size_value">%1$d dp</string>
     <string name="quick_launcher_icon_shape_section">Icon shape</string>

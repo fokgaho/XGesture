@@ -2260,6 +2260,7 @@
     <string name="action_icon_text_title">文字图标</string>
     <string name="action_icon_text_hint">输入 1~4 个字</string>
     <string name="quick_launcher_appearance_section">外观</string>
+    <string name="quick_launcher_volume_brightness_section">音量/亮度面板</string>
     <string name="quick_launcher_icon_size">图标大小</string>
     <string name="quick_launcher_icon_size_value">%1$d dp</string>
     <string name="quick_launcher_icon_shape_section">图标形状</string>

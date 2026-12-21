@@ -46,6 +46,83 @@ fun quickLauncherAppearanceCardItems(
                 )
             },
         )
+        val panelShapes = listOf(
+            PanelIconShape.FOLLOW_GLOBAL,
+            PanelIconShape.SQUIRCLE,
+            PanelIconShape.CIRCLE,
+            PanelIconShape.ROUNDED_RECT,
+            PanelIconShape.ORIGINAL,
+        )
+        add(
+            settingsCardScopeItem("icon-shape") {
+                SettingDropdownRow(
+                    title = stringResource(R.string.quick_launcher_icon_shape_section),
+                    items = listOf(
+                        stringResource(R.string.icon_shape_follow_global),
+                        stringResource(R.string.fv_icon_shape_squircle),
+                        stringResource(R.string.fv_icon_shape_circle),
+                        stringResource(R.string.fv_icon_shape_rounded_rect),
+                        stringResource(R.string.fv_icon_shape_original),
+                    ),
+                    selectedIndex = panelShapes.indexOf(display.panelIconShape).coerceAtLeast(0),
+                    enabled = enabled,
+                    onSelectedIndexChange = { index ->
+                        val selected = panelShapes[index]
+                        onDisplayChange(display.copy(panelIconShape = selected))
+                    },
+                )
+            },
+        )
+        add(
+            settingsCardScopeItem("icon-size") {
+                SettingsSliderRow(
+                    title = stringResource(R.string.quick_launcher_icon_size),
+                    value = display.iconSizeDp.toFloat(),
+                    valueRange = QuickLauncherDisplaySettings.MIN_ICON_SIZE_DP.toFloat()..
+                        QuickLauncherDisplaySettings.MAX_ICON_SIZE_DP.toFloat(),
+                    steps = QuickLauncherDisplaySettings.MAX_ICON_SIZE_DP -
+                        QuickLauncherDisplaySettings.MIN_ICON_SIZE_DP - 1,
+                    enabled = enabled,
+                    label = stringResource(
+                        R.string.quick_launcher_icon_size_value,
+                        display.iconSizeDp,
+                    ),
+                    formatLabel = { "${it.roundToInt()} dp" },
+                    onValueChange = { value ->
+                        onDisplayChange(display.copy(iconSizeDp = value.roundToInt()))
+                    },
+                )
+            },
+        )
+        add(
+            settingsCardScopeItem("show-icon-labels") {
+                MiuixSwitchRow(
+                    title = stringResource(R.string.quick_launcher_show_labels),
+                    summary = stringResource(R.string.quick_launcher_show_labels_desc),
+                    checked = display.showLabels,
+                    enabled = enabled,
+                    onCheckedChange = { checked ->
+                        onDisplayChange(display.copy(showLabels = checked))
+                    },
+                )
+            },
+        )
+    }
+}
+
+/**
+ * 本地定制的「音量 / 亮度条面板」设置，独立成格，放在作者原有外观设置的下方。
+ *
+ * 条面板位于快速启动器面板上方，是独立于启动面板本体的一块内容，所以它的设置
+ * 不并入启动面板的设置里。
+ */
+@Composable
+fun quickLauncherVolumeBrightnessCardItems(
+    display: QuickLauncherDisplaySettings,
+    enabled: Boolean,
+    onDisplayChange: (QuickLauncherDisplaySettings) -> Unit,
+): List<CardItem> {
+    return buildList {
         add(
             settingsCardScopeItem("volume-brightness-bars") {
                 MiuixSwitchRow(
@@ -260,67 +337,6 @@ fun quickLauncherAppearanceCardItems(
                 )
             },
         )
-        val panelShapes = listOf(
-            PanelIconShape.FOLLOW_GLOBAL,
-            PanelIconShape.SQUIRCLE,
-            PanelIconShape.CIRCLE,
-            PanelIconShape.ROUNDED_RECT,
-            PanelIconShape.ORIGINAL,
-        )
-        add(
-            settingsCardScopeItem("icon-shape") {
-                SettingDropdownRow(
-                    title = stringResource(R.string.quick_launcher_icon_shape_section),
-                    items = listOf(
-                        stringResource(R.string.icon_shape_follow_global),
-                        stringResource(R.string.fv_icon_shape_squircle),
-                        stringResource(R.string.fv_icon_shape_circle),
-                        stringResource(R.string.fv_icon_shape_rounded_rect),
-                        stringResource(R.string.fv_icon_shape_original),
-                    ),
-                    selectedIndex = panelShapes.indexOf(display.panelIconShape).coerceAtLeast(0),
-                    enabled = enabled,
-                    onSelectedIndexChange = { index ->
-                        val selected = panelShapes[index]
-                        onDisplayChange(display.copy(panelIconShape = selected))
-                    },
-                )
-            },
-        )
-        add(
-            settingsCardScopeItem("icon-size") {
-                SettingsSliderRow(
-                    title = stringResource(R.string.quick_launcher_icon_size),
-                    value = display.iconSizeDp.toFloat(),
-                    valueRange = QuickLauncherDisplaySettings.MIN_ICON_SIZE_DP.toFloat()..
-                        QuickLauncherDisplaySettings.MAX_ICON_SIZE_DP.toFloat(),
-                    steps = QuickLauncherDisplaySettings.MAX_ICON_SIZE_DP -
-                        QuickLauncherDisplaySettings.MIN_ICON_SIZE_DP - 1,
-                    enabled = enabled,
-                    label = stringResource(
-                        R.string.quick_launcher_icon_size_value,
-                        display.iconSizeDp,
-                    ),
-                    formatLabel = { "${it.roundToInt()} dp" },
-                    onValueChange = { value ->
-                        onDisplayChange(display.copy(iconSizeDp = value.roundToInt()))
-                    },
-                )
-            },
-        )
-        add(
-            settingsCardScopeItem("show-icon-labels") {
-                MiuixSwitchRow(
-                    title = stringResource(R.string.quick_launcher_show_labels),
-                    summary = stringResource(R.string.quick_launcher_show_labels_desc),
-                    checked = display.showLabels,
-                    enabled = enabled,
-                    onCheckedChange = { checked ->
-                        onDisplayChange(display.copy(showLabels = checked))
-                    },
-                )
-            },
-        )
     }
 }
 
@@ -328,4 +344,11 @@ fun androidx.compose.foundation.lazy.LazyListScope.quickLauncherAppearanceSettin
     appearanceItems: List<CardItem>,
 ) {
     groupedCardItems("quick-launcher-appearance", appearanceItems)
+}
+
+/** 「音量 / 亮度条面板」分区（本地定制）。 */
+fun androidx.compose.foundation.lazy.LazyListScope.quickLauncherVolumeBrightnessSection(
+    items: List<CardItem>,
+) {
+    groupedCardItems("quick-launcher-volume-brightness", items)
 }
