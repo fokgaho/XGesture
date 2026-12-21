@@ -3,12 +3,11 @@ package com.slideindex.app.widget
 /**
  * 小组件面板环形分页的纯数学（不依赖 View，可直接单测）。
  *
- * 分页模型：每个逻辑页只有一份页面视图，视图的横向位置由「基准偏移 [baseX] + 拖动偏移 [dragOffset]」
- * 决定。环形循环通过维护基准偏移实现：
- * - 提交翻页时，所有页的基准偏移整体平移一个页宽，保证新当前页落在 0 位置、
- *   旧当前页落到 -页宽（向左滑出），相邻页在 ±页宽（正好可被拖入视口）；
- * - 拖动开始时，把要露出的那一侧邻居的基准偏移修正到 ±页宽，保证它紧贴当前页
- *   （这个修正只发生在该视图处于屏幕外时，跳变不可见）。
+ * 分页模型：每个逻辑页只有一份页面视图，视图的横向位置由「基准偏移（页宽单位）+ 全局拖动偏移（px）」
+ * 决定。环形循环只移动视图位置：
+ * - 规范形态下基准偏移为：当前页 0、下一页 +1、上一页 -1，更远的页按环距离落位；
+ * - 拖动开始时把要露出的那一侧邻居的基准修正到 ±1（仅两页特例需要，且只发生在屏幕外）；
+ * - 提交翻页时只动画全局偏移，结束后按新的当前页重新归一化基准（视觉等价，g 归 0）。
  * 这样永远不会出现两个副本争抢同一个 AppWidgetHostView，也不需要摘挂宿主视图。
  */
 internal object WidgetPanelPagerMath {
@@ -19,12 +18,12 @@ internal object WidgetPanelPagerMath {
         return ((index % pageCount) + pageCount) % pageCount
     }
 
-    /** 拖动偏移 → 提交翻页方向：超过半页就翻，否则回弹。 */
+    /** 拖动偏移 → 提交翻页方向：超过半页就翻，否则回弹（正好半页不翻）。 */
     fun commitDelta(dragOffset: Float, pageWidth: Float): Int {
         val width = pageWidth.coerceAtLeast(1f)
         return when {
-            dragOffset <= -width / 2f -> 1
-            dragOffset >= width / 2f -> -1
+            dragOffset < -width / 2f -> 1
+            dragOffset > width / 2f -> -1
             else -> 0
         }
     }
@@ -41,10 +40,6 @@ internal object WidgetPanelPagerMath {
         return if (direction > 0) next to 1 else prev to -1
     }
 
-    /** 提交翻页后所有页的基准偏移整体平移（负方向 = 向左移动一个页宽）。 */
-    fun shiftBases(bases: List<Int>, delta: Int, pageWidth: Int): List<Int> =
-        bases.map { it - delta * pageWidth }
-
     /**
      * 初始基准（页宽单位）：当前页在 0，其余按环序排布——下一页在 +1、上一页在 -1，
      * 更远的页按环距离落位（页号绕回时取最近代表，保证相邻页始终紧贴）。
@@ -60,7 +55,4 @@ internal object WidgetPanelPagerMath {
             if (rel > pageCount / 2) rel - pageCount else rel
         }
     }
-
-    /** 页面视图渲染 x = 基准偏移 + 拖动偏移（单位与页宽一致，调用方乘页宽）。 */
-    fun renderOffset(base: Int, dragOffset: Float): Float = base + dragOffset
 }

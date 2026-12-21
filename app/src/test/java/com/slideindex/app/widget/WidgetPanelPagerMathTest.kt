@@ -20,8 +20,9 @@ class WidgetPanelPagerMathTest {
         assertEquals(1, WidgetPanelPagerMath.commitDelta(-101f, 200f))
         assertEquals(0, WidgetPanelPagerMath.commitDelta(100f, 200f))
         assertEquals(-1, WidgetPanelPagerMath.commitDelta(101f, 200f))
-        // 极窄页宽也不抛异常。
-        assertEquals(0, WidgetPanelPagerMath.commitDelta(-50f, 1f))
+        // 极窄页宽也不抛异常：按 1px 页宽算，超过半页翻、不足半页不翻。
+        assertEquals(0, WidgetPanelPagerMath.commitDelta(-0.4f, 1f))
+        assertEquals(1, WidgetPanelPagerMath.commitDelta(-0.6f, 1f))
     }
 
     @Test
@@ -53,20 +54,5 @@ class WidgetPanelPagerMathTest {
         assertEquals(listOf(0), WidgetPanelPagerMath.initialBases(1, 0))
         // 越界页号先取模。
         assertEquals(listOf(-1, 0, 1), WidgetPanelPagerMath.initialBases(3, 4))
-    }
-
-    @Test
-    fun shiftBases_translatesAllByOnePageWidth() {
-        val bases = listOf(-1, 0, 1)
-        assertEquals(listOf(-2, -1, 0), WidgetPanelPagerMath.shiftBases(bases, 1, 1))
-        assertEquals(listOf(0, 1, 2), WidgetPanelPagerMath.shiftBases(bases, -1, 1))
-    }
-
-    @Test
-    fun renderOffset_basePlusGlobalOffset() {
-        assertEquals(0f, WidgetPanelPagerMath.renderOffset(0, -50f), 0.01f)
-        assertEquals(100f, WidgetPanelPagerMath.renderOffset(1, -50f), 0.01f)
-        assertEquals(-150f, WidgetPanelPagerMath.renderOffset(-1, -50f), 0.01f)
-        assertEquals(200f, WidgetPanelPagerMath.renderOffset(1, 0f), 0.01f)
     }
 }
