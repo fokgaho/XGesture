@@ -66,6 +66,11 @@ object QuickLauncherPanelLayoutEngine {
          *   而不是被拉回触钮条的纵向范围（真机表现是"最高只到屏幕中间"）。
          */
         clampAnchorToTrigger: Boolean = true,
+        /**
+         * 触发点在面板中的垂直位置比例（0f=面板顶端对齐触发点，0.5f=居中，1f=面板底端对齐触发点）。
+         * 默认 0.5 保持历史「以触摸点为中间弹出」行为。取值会 clamp 到 [0f, 1f]。
+         */
+        anchorRatio: Float = 0.5f,
     ): RectF {
         val trigger = triggerRectOverride ?: host.activeTriggerZoneRect()
         val anchorY = if (clampAnchorToTrigger) {
@@ -82,7 +87,8 @@ object QuickLauncherPanelLayoutEngine {
         val top = if (host.side() == PanelSide.TOP) {
             (trigger.bottom + gap).coerceSafe(host.dp(16f), host.viewHeight() - contentHeight - bottomMargin)
         } else {
-            (anchorY - contentHeight / 2f).coerceSafe(host.dp(16f), host.viewHeight() - contentHeight - bottomMargin)
+            (anchorY - contentHeight * anchorRatio.coerceIn(0f, 1f))
+                .coerceSafe(host.dp(16f), host.viewHeight() - contentHeight - bottomMargin)
         }
         return RectF(left, top, left + panelWidth, top + contentHeight)
     }
@@ -143,6 +149,8 @@ object QuickLauncherPanelLayoutEngine {
         triggerRectOverride: RectF? = null,
         /** 是否把锚点夹进触发带；见 [anchoredPanelRect]。外部触发传 `false`。 */
         clampAnchorToTrigger: Boolean = true,
+        /** 触发点在面板中的垂直位置比例；见 [anchoredPanelRect]。 */
+        anchorRatio: Float = 0.5f,
     ): RectF {
         val layout = gridLayoutInfo(columnsPerPage, rowsPerPage, cellWidth, gridPadding)
         val height = contentHeight(layout.rows, cellHeight, gridPadding, headerHeight)
@@ -153,6 +161,7 @@ object QuickLauncherPanelLayoutEngine {
             anchorLocalY = anchorLocalY,
             triggerRectOverride = triggerRectOverride,
             clampAnchorToTrigger = clampAnchorToTrigger,
+            anchorRatio = anchorRatio,
         )
         return offsetForToolbar(host, base, toolbarReserveWidth)
     }

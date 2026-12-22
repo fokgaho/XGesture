@@ -1567,6 +1567,8 @@ internal class QuickLauncherOverlayController(
             // 外部触发（全局触控 / 角轮盘 / 悬浮球）：不把面板拉回触钮条的纵向范围，
             // 手指在哪个高度呼出就出现在哪个高度；触钮自己触发的路径保持贴条行为。
             clampAnchorToTrigger = !quickLauncherExternalAnchor,
+            // 触发点在面板中的垂直位置比例：50% 居中（历史行为），越小面板整体越往下移。
+            anchorRatio = host.settings().quickLauncherDisplay.quickLauncherAnchorRatioPercent / 100f,
         )
         if (panelDragOffsetX != 0f) {
             val screenW = host.viewWidth().toFloat()
@@ -1574,8 +1576,9 @@ internal class QuickLauncherOverlayController(
             val newLeft = (rect.left + panelDragOffsetX).coerceIn(host.dp(8f), screenW - panelW - host.dp(8f))
             rect.offsetTo(newLeft, rect.top)
         }
-        // 快速启动器与屏幕边缘的距离：**整体平移**面板向屏幕中部挪（保持面板宽度不变，
-        // 不能只挪一条边，否则会把网格内边距压缩掉）。默认 0 = 贴边，维持原行为。
+        // 快速启动器与屏幕左右边缘的距离：只做横向平移，向屏幕中部挪（保持面板宽度不变，
+        // 不能只挪一条边，否则会把网格内边距压缩掉）。纵向位置由 anchorRatio 单独调节，
+        // 两者互不干扰。默认 0 = 贴边，维持原行为。
         val screenGap = host.dp(host.settings().quickLauncherDisplay.quickLauncherScreenGapDp.toFloat())
         if (screenGap > 0f) {
             val dx = when (host.side()) {
@@ -1583,17 +1586,13 @@ internal class QuickLauncherOverlayController(
                 PanelSide.RIGHT -> -screenGap
                 else -> 0f
             }
-            val dy = when (host.side()) {
-                PanelSide.TOP -> screenGap
-                PanelSide.BOTTOM -> -screenGap
-                else -> 0f
+            if (dx != 0f) {
+                val screenW = host.viewWidth().toFloat()
+                rect.offsetTo(
+                    (rect.left + dx).coerceIn(0f, screenW - rect.width()),
+                    rect.top,
+                )
             }
-            val screenW = host.viewWidth().toFloat()
-            val screenH = host.viewHeight().toFloat()
-            rect.offsetTo(
-                (rect.left + dx).coerceIn(0f, screenW - rect.width()),
-                (rect.top + dy).coerceIn(0f, screenH - rect.height()),
-            )
         }
         // 真机排查「面板自己挪位置」：面板矩形一变就记一笔，附上触发带与状态。
         if (rect != lastLoggedPanelRect) {
@@ -1667,6 +1666,7 @@ internal class QuickLauncherOverlayController(
             contentHeight = quickLauncherPanelContentHeight(rows),
             anchorLocalY = quickLauncherAnchorLocalY(),
             clampAnchorToTrigger = !quickLauncherExternalAnchor,
+            anchorRatio = host.settings().quickLauncherDisplay.quickLauncherAnchorRatioPercent / 100f,
         )
 
     private fun offsetQuickLauncherPanelForToolbar(panelRect: RectF): RectF =

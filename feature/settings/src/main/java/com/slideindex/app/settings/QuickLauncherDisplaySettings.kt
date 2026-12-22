@@ -56,6 +56,11 @@ data class QuickLauncherDisplaySettings(
      * 不再贴着屏幕边。
      */
     val quickLauncherScreenGapDp: Int = DEFAULT_QUICK_LAUNCHER_SCREEN_GAP_DP,
+    /**
+     * 触发点在快速启动器面板中的垂直位置百分比（0–100）。
+     * 50 = 面板垂直居中对齐触摸点（历史行为）；越小触摸点越靠面板顶端（面板整体下移）。
+     */
+    val quickLauncherAnchorRatioPercent: Int = DEFAULT_QUICK_LAUNCHER_ANCHOR_RATIO_PERCENT,
     /** 条面板不透明度（0–100%）。 */
     val volumeBrightnessBarOpacityPercent: Int = DEFAULT_VOLUME_BRIGHTNESS_BAR_OPACITY_PERCENT,
     /**
@@ -144,6 +149,13 @@ data class QuickLauncherDisplaySettings(
         /** 默认快速启动器屏幕边距 4dp。 */
         const val DEFAULT_QUICK_LAUNCHER_SCREEN_GAP_DP = 4
 
+        /** 触发点在面板中垂直位置百分比下限（0=面板顶端对齐触发点）。 */
+        const val MIN_QUICK_LAUNCHER_ANCHOR_RATIO_PERCENT = 0
+        /** 触发点在面板中垂直位置百分比上限（100=面板底端对齐触发点）。 */
+        const val MAX_QUICK_LAUNCHER_ANCHOR_RATIO_PERCENT = 100
+        /** 默认 50%：面板垂直居中对齐触摸点，与历史行为一致。 */
+        const val DEFAULT_QUICK_LAUNCHER_ANCHOR_RATIO_PERCENT = 50
+
         /** 条面板不透明度下限（%）。 */
         const val MIN_VOLUME_BRIGHTNESS_BAR_OPACITY_PERCENT = 20
         /** 条面板不透明度上限（%）。 */
@@ -218,6 +230,13 @@ data class QuickLauncherDisplaySettings(
                     (prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_SCREEN_GAP_DP]
                         ?: DEFAULT_QUICK_LAUNCHER_SCREEN_GAP_DP)
                         .coerceIn(MIN_QUICK_LAUNCHER_SCREEN_GAP_DP, MAX_QUICK_LAUNCHER_SCREEN_GAP_DP),
+                quickLauncherAnchorRatioPercent =
+                    (prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_ANCHOR_RATIO_PERCENT]
+                        ?: DEFAULT_QUICK_LAUNCHER_ANCHOR_RATIO_PERCENT)
+                        .coerceIn(
+                            MIN_QUICK_LAUNCHER_ANCHOR_RATIO_PERCENT,
+                            MAX_QUICK_LAUNCHER_ANCHOR_RATIO_PERCENT,
+                        ),
                 volumeBrightnessBarOpacityPercent =
                     (prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BAR_OPACITY_PERCENT]
                         ?: DEFAULT_VOLUME_BRIGHTNESS_BAR_OPACITY_PERCENT)

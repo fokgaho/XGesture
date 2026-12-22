@@ -170,6 +170,34 @@ class QuickLauncherPanelLayoutEngineTest {
         assertEquals(1056f - host.dp(8f) - 300f, free.left, 0.01f)
     }
 
+    /**
+     * 触发点在面板中的垂直位置比例：0=面板顶端对齐触发点（面板整体下移），
+     * 0.5=居中（历史行为），1=面板底端对齐触发点（面板整体上移）。
+     */
+    @Test
+    fun anchoredPanelRect_anchorRatioControlsVerticalPosition() {
+        val host = fakeHost(
+            side = LEFT,
+            viewHeight = 1920,
+            trigger = RectF(0f, 400f, 24f, 800f),
+        )
+        fun topFor(ratio: Float) = QuickLauncherPanelLayoutEngine.anchoredPanelRect(
+            host = host,
+            panelWidth = 300f,
+            contentHeight = 400f,
+            anchorLocalY = 1000f,
+            clampAnchorToTrigger = false,
+            anchorRatio = ratio,
+        ).top
+
+        assertEquals(1000f, topFor(0f), 0.01f)     // 顶端对齐触发点，面板整体下移
+        assertEquals(900f, topFor(0.25f), 0.01f)
+        assertEquals(800f, topFor(0.5f), 0.01f)    // 历史居中行为
+        assertEquals(600f, topFor(1f), 0.01f)      // 底端对齐触发点，面板整体上移
+        assertEquals(1000f, topFor(-1f), 0.01f)    // clamp 到 [0,1]
+        assertEquals(600f, topFor(2f), 0.01f)
+    }
+
     private fun fakeHost(
         side: PanelSide,
         viewWidth: Int = 1080,

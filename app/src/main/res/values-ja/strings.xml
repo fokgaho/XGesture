@@ -7125,8 +7125,10 @@
     <string name="circle_to_search_spoof_brand">ブランド</string>
     <string name="circle_to_search_spoof_model">モデル</string>
     <string name="circle_to_search_spoof_device">デバイス</string>
-    <string name="quick_launcher_screen_gap">クイックランチャーと画面端の間隔</string>
+    <string name="quick_launcher_screen_gap">クイックランチャーと画面左右端の間隔</string>
     <string name="quick_launcher_screen_gap_value">%1$d dp</string>
+    <string name="quick_launcher_anchor_ratio">パネル内でのトリガー位置（縦方向）</string>
+    <string name="quick_launcher_anchor_ratio_value">%1$d%%</string>
     <string name="quick_launcher_volume_brightness_bar_corner_radius">バーパネルの角丸</string>
     <string name="quick_launcher_volume_brightness_bar_corner_radius_value">%1$d dp</string>
     <string name="quick_launcher_volume_brightness_bar_drag_full_range">フルレンジのドラッグ距離</string>

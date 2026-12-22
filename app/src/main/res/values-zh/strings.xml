@@ -2287,8 +2287,10 @@
     <string name="quick_launcher_volume_brightness_bar_corner_radius_value">%1$d dp</string>
     <string name="quick_launcher_volume_brightness_bar_gap">条面板与快速启动器间距</string>
     <string name="quick_launcher_volume_brightness_bar_gap_value">%1$d dp</string>
-    <string name="quick_launcher_screen_gap">快速启动器与屏幕边缘距离</string>
+    <string name="quick_launcher_screen_gap">快速启动器与屏幕左右边缘距离</string>
     <string name="quick_launcher_screen_gap_value">%1$d dp</string>
+    <string name="quick_launcher_anchor_ratio">触发点在面板中的垂直位置</string>
+    <string name="quick_launcher_anchor_ratio_value">%1$d%%</string>
     <string name="quick_launcher_volume_brightness_bar_opacity">条面板不透明度</string>
     <string name="quick_launcher_volume_brightness_bar_opacity_value">%1$d%%</string>
     <string name="quick_launcher_volume_brightness_bars_swapped">音量亮度上下互换</string>

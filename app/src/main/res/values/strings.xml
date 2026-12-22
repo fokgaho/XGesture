@@ -3616,8 +3616,10 @@
     <string name="quick_launcher_volume_brightness_bar_corner_radius_value">%1$d dp</string>
     <string name="quick_launcher_volume_brightness_bar_gap">Bar panel gap from quick launcher</string>
     <string name="quick_launcher_volume_brightness_bar_gap_value">%1$d dp</string>
-    <string name="quick_launcher_screen_gap">Quick launcher gap from screen edge</string>
+    <string name="quick_launcher_screen_gap">Quick launcher gap from left/right screen edge</string>
     <string name="quick_launcher_screen_gap_value">%1$d dp</string>
+    <string name="quick_launcher_anchor_ratio">Trigger position in panel (vertical)</string>
+    <string name="quick_launcher_anchor_ratio_value">%1$d%%</string>
     <string name="quick_launcher_volume_brightness_bar_opacity">Bar panel opacity</string>
     <string name="quick_launcher_volume_brightness_bar_opacity_value">%1$d%%</string>
     <string name="quick_launcher_volume_brightness_bars_swapped">Swap volume and brightness</string>

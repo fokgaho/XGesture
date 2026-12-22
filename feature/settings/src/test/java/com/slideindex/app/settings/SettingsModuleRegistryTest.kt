@@ -197,7 +197,8 @@ class SettingsModuleRegistryTest {
         // 864 = 852 + 12：「即圈即搜」动作的 MiCTS 设置项（全部无专用前缀，落 GENERAL）。
         // 876 = 864 + 1（循环翻页 `quick_launcher_cyclic_paging`，QUICK_LAUNCHER）
         //            + 11（本地定制条面板设置键，QUICK_LAUNCHER）。
-        const val EXPECTED_TOTAL_KEYS = 876
+        // 877 = 876 + 1（触发点垂直位置比例 `quick_launcher_anchor_ratio_percent`，QUICK_LAUNCHER）。
+        const val EXPECTED_TOTAL_KEYS = 877
 
         val EXPECTED_COUNTS: Map<SettingsModule, Int> = mapOf(
             SettingsModule.EDGE_GESTURE to 86,
@@ -206,7 +207,7 @@ class SettingsModuleRegistryTest {
             SettingsModule.FLOAT_BALL to 83,
             SettingsModule.FLOATING_POINTER to 78,
             SettingsModule.FINGERTIP_RING to 13,
-            SettingsModule.QUICK_LAUNCHER to 123,
+            SettingsModule.QUICK_LAUNCHER to 124,
             SettingsModule.WIDGET_PANEL to 12,
             SettingsModule.MESSAGE to 81,
             SettingsModule.OTP to 24,

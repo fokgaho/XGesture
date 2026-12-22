@@ -1003,6 +1003,11 @@ class OverlaySettingsMutator @Inject constructor(
                 QuickLauncherDisplaySettings.MIN_QUICK_LAUNCHER_SCREEN_GAP_DP,
                 QuickLauncherDisplaySettings.MAX_QUICK_LAUNCHER_SCREEN_GAP_DP,
             )
+        prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_ANCHOR_RATIO_PERCENT] =
+            settings.quickLauncherAnchorRatioPercent.coerceIn(
+                QuickLauncherDisplaySettings.MIN_QUICK_LAUNCHER_ANCHOR_RATIO_PERCENT,
+                QuickLauncherDisplaySettings.MAX_QUICK_LAUNCHER_ANCHOR_RATIO_PERCENT,
+            )
         prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BAR_OPACITY_PERCENT] =
             settings.volumeBrightnessBarOpacityPercent.coerceIn(
                 QuickLauncherDisplaySettings.MIN_VOLUME_BRIGHTNESS_BAR_OPACITY_PERCENT,

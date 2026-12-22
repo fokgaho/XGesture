@@ -220,6 +220,8 @@ internal object SettingsPreferenceKeys {
         intPreferencesKey("quick_launcher_volume_brightness_bar_gap_dp")
     /** 快速启动器面板与屏幕边缘之间的距离（dp，见 [QuickLauncherDisplaySettings.quickLauncherScreenGapDp]）。 */
     val QUICK_LAUNCHER_SCREEN_GAP_DP = intPreferencesKey("quick_launcher_screen_gap_dp")
+    /** 触发点在快速启动器面板中的垂直位置百分比（0-100，见 [QuickLauncherDisplaySettings.quickLauncherAnchorRatioPercent]）。 */
+    val QUICK_LAUNCHER_ANCHOR_RATIO_PERCENT = intPreferencesKey("quick_launcher_anchor_ratio_percent")
     /** 条面板不透明度（%，见 [QuickLauncherDisplaySettings.volumeBrightnessBarOpacityPercent]）。 */
     val QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BAR_OPACITY_PERCENT =
         intPreferencesKey("quick_launcher_volume_brightness_bar_opacity_percent")

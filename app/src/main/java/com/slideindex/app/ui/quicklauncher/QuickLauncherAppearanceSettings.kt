@@ -136,7 +136,7 @@ fun quickLauncherVolumeBrightnessCardItems(
     onDisplayChange: (QuickLauncherDisplaySettings) -> Unit,
 ): List<CardItem> {
     return buildList {
-        // 顺序：屏幕边缘距离 → 条面板开关 → 上下互换 → 靠内侧 → 其余（按原顺序）。
+        // 顺序：左右边缘距离 → 触发点垂直位置 → 条面板开关 → 上下互换 → 靠内侧 → 其余（按原顺序）。
         add(
             settingsCardScopeItem("quick-launcher-screen-gap") {
                 SettingsSliderRow(
@@ -155,6 +155,29 @@ fun quickLauncherVolumeBrightnessCardItems(
                     onValueChange = { value ->
                         onDisplayChange(
                             display.copy(quickLauncherScreenGapDp = value.roundToInt())
+                        )
+                    },
+                )
+            },
+        )
+        add(
+            settingsCardScopeItem("quick-launcher-anchor-ratio") {
+                SettingsSliderRow(
+                    title = stringResource(R.string.quick_launcher_anchor_ratio),
+                    value = display.quickLauncherAnchorRatioPercent.toFloat(),
+                    valueRange = QuickLauncherDisplaySettings.MIN_QUICK_LAUNCHER_ANCHOR_RATIO_PERCENT.toFloat()..
+                        QuickLauncherDisplaySettings.MAX_QUICK_LAUNCHER_ANCHOR_RATIO_PERCENT.toFloat(),
+                    steps = QuickLauncherDisplaySettings.MAX_QUICK_LAUNCHER_ANCHOR_RATIO_PERCENT -
+                        QuickLauncherDisplaySettings.MIN_QUICK_LAUNCHER_ANCHOR_RATIO_PERCENT - 1,
+                    enabled = enabled,
+                    label = stringResource(
+                        R.string.quick_launcher_anchor_ratio_value,
+                        display.quickLauncherAnchorRatioPercent,
+                    ),
+                    formatLabel = { "${it.roundToInt()}%" },
+                    onValueChange = { value ->
+                        onDisplayChange(
+                            display.copy(quickLauncherAnchorRatioPercent = value.roundToInt())
                         )
                     },
                 )
