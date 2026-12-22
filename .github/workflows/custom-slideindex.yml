@@ -52,18 +52,18 @@ jobs:
           keyPassword=${RELEASE_KEY_PASSWORD}
           EOF
 
-      - name: Build Lite Debug APK (no R8)
-        run: ./gradlew :app:assembleLiteDebug --build-cache
+      - name: Build Lite Release APK (R8)
+        run: ./gradlew :app:assembleLiteRelease --build-cache
 
       - name: Read version
         id: version
         run: |
-          VERSION=$(python3 -c "import json; print(json.load(open('app/build/outputs/apk/lite/debug/output-metadata.json'))['elements'][0]['versionName'])")
+          VERSION=$(python3 -c "import json; print(json.load(open('app/build/outputs/apk/lite/release/output-metadata.json'))['elements'][0]['versionName'])")
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Rename APK
         run: |
-          SRC=$(ls app/build/outputs/apk/lite/debug/*.apk | head -n 1)
+          SRC=$(ls app/build/outputs/apk/lite/release/xgesture-*-lite.apk | head -n 1)
           DST="xgesture-${{ steps.version.outputs.version }}-custom.apk"
           cp "$SRC" "$DST"
           ls -la "$DST"
@@ -82,7 +82,7 @@ jobs:
           name: 自定义版 v${{ steps.version.outputs.version }}
           prerelease: true
           body: |
-            由 custom/slideindex 分支自动构建（debug 无 R8 测试包；组合动作小窗修复）。
+            由 custom/slideindex 分支自动构建（R8 压缩；循环翻页 + 条面板等本地定制）。
             构建提交：${{ github.sha }}
           files: xgesture-${{ steps.version.outputs.version }}-custom.apk
           fail_on_unmatched_files: true
