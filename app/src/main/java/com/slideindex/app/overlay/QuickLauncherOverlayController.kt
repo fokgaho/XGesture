@@ -35,7 +35,6 @@ import com.slideindex.app.service.CreateShortcutTrampoline
 import com.slideindex.app.service.QuickLauncherAddTrampoline
 import com.slideindex.app.service.SlideIndexAccessibilityService
 import com.slideindex.app.settings.AppSettings
-import com.slideindex.app.util.PredictiveBackHelper
 import com.slideindex.app.settings.effectiveLongPressDurationMs
 import com.slideindex.app.settings.resolvedLaunchPolicy
 import kotlinx.coroutines.CoroutineScope
@@ -1338,25 +1337,25 @@ internal class QuickLauncherOverlayController(
     }
 
     /**
-     * 让浮层窗口在需要收系统 Back 时持有 `FLAG_FOCUSABLE | FLAG_ALT_FOCUSABLE_IM`
+     * 只要快速启动器面板还在屏上，就让浮层窗口持有 `FLAG_FOCUSABLE | FLAG_ALT_FOCUSABLE_IM`
      * （见 [SideOverlayWindowManager.setPresentationFocusable]：可聚焦但不抢底层输入法）。
      *
-     * 两条路径都要浮层可聚焦，否则系统把 Back 派给下层 Activity（真机"返回把底下界面退了"）：
-     * - 旧版注入 KEYCODE_BACK：非钉住的常规面板，保持原逻辑；
-     * - [钉住态][com.slideindex.app.gesture.GestureSession.quickLauncherPinned]：过去无条件失焦，
-     *   连 OnBackInvoked 也拿不到焦点窗口 → 返回漏给下层。现在钉住态也拿到焦点，把返回锁在面板。
+     * 为什么不分钉住/非钉住、不分路由：两种 Back 路线（旧版注入 KEYCODE_BACK、OnBackInvoked）
+     * 都要求浮层是焦点窗口才能拿到系统返回派发。窗口一旦 `FLAG_NOT_FOCUSABLE`，系统就把 Back
+     * 派给下层 Activity —— 真机表现"返回把底下界面退了"（`OverlaySidePanelHost` 的同款事故）。
+     * 钉住态过去无条件失焦，正是这个坑；非钉住 + OnBackInvoked 实际上也踩在同一条判据上。
+     * 所以改为统一口径：面板在屏上就锁焦点，把返回锁在面板这一层，绝不影响下层 App。
      *
-     * 非钉住 + OnBackInvoked 维持原状（非获焦，不打断底层 EditText 的 IME / 撤销重做）。
-     * 连续选择、移动时间动作锁定、新增条目 Activity 在前时一律不抢焦点。
+     * ALT_FOCUSABLE_IM 保证窗口可聚焦但不与输入法交互，底层 EditText 的 IME / 撤销重做不受影响。
+     * 只有连续选择、移动时间动作锁定、新增条目 Activity 在前时才不抢焦点（那些场景焦点另有归属）。
      */
     internal fun syncLegacyBackFocusIfNeeded() {
-        val legacyKeyRoute = PredictiveBackHelper.resolveAppBackDispatch(host.context) !=
-            PredictiveBackHelper.AppBackDispatch.ON_BACK_INVOKED
-        val pinned = host.gestureSession().quickLauncherPinned()
+        val panelPresent = host.gestureSession().panelMode() == OverlayPanelMode.QUICK_LAUNCHER ||
+            quickLauncherExiting || pinnedIdlePanelRect != null
         val canFocus = !host.gestureSession().quickLauncherContinuousPickActive() &&
             !host.gestureSession().isMoveTimeActionLocked() &&
             !QuickLauncherAddTrampoline.isAddPageInFront()
-        if (canFocus && (pinned || legacyKeyRoute)) host.setPanelPresentationFocus(true)
+        if (panelPresent && canFocus) host.setPanelPresentationFocus(true)
     }
 
     internal fun quickLauncherColumnsPerPage(): Int =
