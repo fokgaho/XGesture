@@ -260,18 +260,17 @@ object VolumeControlHelper {
     }
 
     /**
-     * 分层写入音量（**一次调用最多推进一个档位预算内的步数，且绝不反向、绝不越界**）：
+     * 分层写入音量（**一次调用最多推进一个档位预算内的步数，且绝不反向**）：
      *
      * 1. 先用 [AudioManager.setStreamVolume] 做绝对设置 —— 正常 ROM 一次到位；
      * 2. 立即回读校验：ColorOS 等 ROM 对非前台应用会**静默忽略**绝对设置（不抛异常、值不变），
      *    因此是否生效只能靠回读判断，不能靠 try/catch；被拒后 [ABSOLUTE_REJECT_BACKOFF_MS]
      *    内不再重试，避免每条 MOVE 白打一次 binder；
      * 3. 未生效则改用相对步进 [AudioManager.adjustStreamVolume]：
-     *    - 目标就是滑条请求的精确等级，**不做步长网格吸附**（吸附会把目标挪走半档~一档，
-     *      导致滑条位置与实际音量对不上）；
+     *    - 目标先**吸附到档位网格**（本机媒体音量 160 级 / 每档 10 级，69 这种值永远不可达）；
      *    - 每档走完立即回读，**测出真实步长**并缓存，后续不再靠猜；
-     *    - 步进前判断"再走一步会不会越过目标"，越过就停 —— 单调逼近、**永不越界**，
-     *      偏差最多只剩目标等级不可被步长整除时的半档；
+     *    - 单调推进：已经越过目标就停，绝不在同一次调用里反向（旧实现在 60↔70 之间来回跳，
+     *      一条 MOVE 能打十几次 adjust，把主线程和系统音量条一起打爆）；
      *    - 有总预算 [STEP_BUDGET_MS]，保证一次调用是一帧内的事。
      *
      * @return 实际生效的音量级数
@@ -306,18 +305,13 @@ object VolumeControlHelper {
             Log.i(TAG, "absolute set rejected stream=$stream want=$want actual=$actual; stepping")
         }
 
-        // ② 单调步进到滑条请求的**精确目标**（不再吸附到步长网格：
-        // 吸附会把目标挪走半档~一档，正是滑条位置与实际音量对不上的根因）。
-        // 步进前先判断"再走一步会不会越过目标"，越过就停 —— **永不越界**，
-        // 偏差最多只剩"目标等级不可被步长整除时差半档"，不会再出现越过目标的错位。
+        // ② 单调步进到「吸附后的目标」
         val deadline = SystemClock.uptimeMillis() + STEP_BUDGET_MS
         while (adjusts < MAX_STEPS_PER_CALL && SystemClock.uptimeMillis() <= deadline) {
             val step = stepCache[stream] ?: 1
-            if (actual == want) break
-            val raising = want > actual
-            // 再走一步就会越过目标 → 停，不越界（不再靠"抬到 >= 目标才停"的越界逻辑）。
-            if (raising && actual + step > want) break
-            if (!raising && actual - step < want) break
+            val snapped = snapToGrid(want, min, max, step)
+            if (actual == snapped) break
+            val raising = snapped > actual
             try {
                 manager.adjustStreamVolume(
                     stream,
@@ -334,6 +328,8 @@ object VolumeControlHelper {
             if (measured > 0) stepCache[stream] = measured
             adjusts++
             actual = next
+            // 越过目标就停：宁可差半档，也不许反向震荡
+            if ((raising && actual >= want) || (!raising && actual <= want)) break
         }
 
         VolumeStepStats.record(
@@ -346,6 +342,13 @@ object VolumeControlHelper {
             costMs = SystemClock.uptimeMillis() - startedAt,
         )
         return actual
+    }
+
+    /** 把目标吸附到档位网格：步长为 1 时等于不做处理。 */
+    private fun snapToGrid(want: Int, min: Int, max: Int, step: Int): Int {
+        if (step <= 1) return want
+        val offset = ((want - min).toFloat() / step).roundToInt() * step + min
+        return offset.coerceIn(min, max)
     }
 
     /** 诊断用：当前缓存的量程 / 步长 / 绝对设置退避状态。 */
