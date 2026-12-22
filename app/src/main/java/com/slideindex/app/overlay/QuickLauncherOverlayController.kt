@@ -35,6 +35,7 @@ import com.slideindex.app.service.CreateShortcutTrampoline
 import com.slideindex.app.service.QuickLauncherAddTrampoline
 import com.slideindex.app.service.SlideIndexAccessibilityService
 import com.slideindex.app.settings.AppSettings
+import com.slideindex.app.util.PredictiveBackHelper
 import com.slideindex.app.settings.effectiveLongPressDurationMs
 import com.slideindex.app.settings.resolvedLaunchPolicy
 import kotlinx.coroutines.CoroutineScope
@@ -1172,23 +1173,8 @@ internal class QuickLauncherOverlayController(
         scheduleForegroundPolling()
     }
 
-    /**
-     * 快速启动器面板当前是否仍在屏上呈现。
-     *
-     * 方案 A（返回只关面板、不漏下层）：返回键的守卫不能只看 [OverlayPanelMode.QUICK_LAUNCHER]。
-     * 面板视觉上还在、但 session 的 `panelMode()` 已提前归 NONE 的窗口确实存在 ——
-     * 退场动画进行中（[quickLauncherExiting]）、或钉住空闲落位已冻结（[pinnedIdlePanelRect]）
-     * 就是典型。这些窗口里若 `handleBackPress` 返回 false，`EdgeGestureOverlayView.setOnKeyListener`
-     * 和手势 Back 的 `GLOBAL_ACTION_BACK` 就会把这一次返回漏给下层 App（真机"返回把底下界面退了"）。
-     * 只要面板还在呈现，就由本方法认领返回、只收起面板，绝不让它穿透到下层。
-     */
-    private fun isQuickLauncherPanelPresent(): Boolean =
-        host.gestureSession().panelMode() == OverlayPanelMode.QUICK_LAUNCHER ||
-            quickLauncherExiting ||
-            pinnedIdlePanelRect != null
-
     fun handleBackPress(): Boolean {
-        if (!isQuickLauncherPanelPresent()) return false
+        if (host.gestureSession().panelMode() != OverlayPanelMode.QUICK_LAUNCHER) return false
         if (quickLauncherOverlayDialogHost.isShowing) {
             quickLauncherOverlayDialogHost.dismiss()
             return true
@@ -1309,12 +1295,11 @@ internal class QuickLauncherOverlayController(
         host.gestureSession().setQuickLauncherPinned(nextPinned)
         if (nextPinned) {
             pinnedIdleAnchorLocalY = quickLauncherAnchorLocalY()
-            // 钉住态也必须让浮层窗口收得到系统 Back，否则 NOT_FOCUSABLE 会把返回漏给下层 App
-            // （真机"返回把底下界面退了"）。用 ALT_FOCUSABLE_IM 可聚焦但不抢底层输入法。
+            host.setPanelPresentationFocus(false)
         } else {
             pinnedIdleAnchorLocalY = null
+            syncLegacyBackFocusIfNeeded()
         }
-        syncLegacyBackFocusIfNeeded()
         host.hapticTick()
         host.notifyPresentationTouchRequirementChanged()
         host.invalidate()
@@ -1337,32 +1322,18 @@ internal class QuickLauncherOverlayController(
     }
 
     /**
-     * 只要快速启动器面板还在屏上，就让浮层窗口持有 `FLAG_FOCUSABLE | FLAG_ALT_FOCUSABLE_IM`
-     * （见 [SideOverlayWindowManager.setPresentationFocusable]：可聚焦但不抢底层输入法）。
-     *
-     * 为什么不分钉住/非钉住、不分路由：两种 Back 路线（旧版注入 KEYCODE_BACK、OnBackInvoked）
-     * 都要求浮层是焦点窗口才能拿到系统返回派发。窗口一旦 `FLAG_NOT_FOCUSABLE`，系统就把 Back
-     * 派给下层 Activity —— 真机表现"返回把底下界面退了"（`OverlaySidePanelHost` 的同款事故）。
-     * 钉住态过去无条件失焦，正是这个坑；非钉住 + OnBackInvoked 实际上也踩在同一条判据上。
-     * 所以改为统一口径：面板在屏上就锁焦点，把返回锁在面板这一层，绝不影响下层 App。
-     *
-     * ALT_FOCUSABLE_IM 保证窗口可聚焦但不与输入法交互，底层 EditText 的 IME / 撤销重做不受影响。
-     * 只有连续选择、移动时间动作锁定、新增条目 Activity 在前时才不抢焦点（那些场景焦点另有归属）。
+     * 系统走 OnBackInvoked 时整个会话保持非获焦；只有旧版注入 KEYCODE_BACK 才临时可聚焦，
+     * 并靠 SideOverlayWindowManager 的 ALT_FOCUSABLE_IM 保证不抢输入法。
+     * 钉住态、连续选择与新增条目 Activity 在前面时不能获焦（它们需要底层继续接收输入）。
      */
     internal fun syncLegacyBackFocusIfNeeded() {
-        val panelPresent = host.gestureSession().panelMode() == OverlayPanelMode.QUICK_LAUNCHER ||
-            quickLauncherExiting || pinnedIdlePanelRect != null
-        val canFocus = !host.gestureSession().quickLauncherContinuousPickActive() &&
+        val legacyKeyRoute = PredictiveBackHelper.resolveAppBackDispatch(host.context) !=
+            PredictiveBackHelper.AppBackDispatch.ON_BACK_INVOKED
+        val canFocus = !host.gestureSession().quickLauncherPinned() &&
+            !host.gestureSession().quickLauncherContinuousPickActive() &&
             !host.gestureSession().isMoveTimeActionLocked() &&
             !QuickLauncherAddTrampoline.isAddPageInFront()
-        if (panelPresent && canFocus) {
-            host.setPanelPresentationFocus(true)
-            // 关键：onSessionStart 是在窗口失焦时 attach 返回 handler 的，OnBackInvoked 回调那时
-            // 拿不到 dispatcher 会注册失败。现在窗口聚焦了，必须按最新焦点重新注册回调
-            // （OverlayViewBackHandler.refresh 的注释就是这个用途）。否则系统返回手势被派给下层
-            // Activity，而浮层只靠 setOnKeyListener 关面板 → 真机"关面板 + 下层 app 也返回"双份。
-            overlayBackHandler?.refresh()
-        }
+        if (legacyKeyRoute && canFocus) host.setPanelPresentationFocus(true)
     }
 
     internal fun quickLauncherColumnsPerPage(): Int =
