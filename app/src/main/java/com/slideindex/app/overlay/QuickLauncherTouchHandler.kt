@@ -16,13 +16,6 @@ internal class QuickLauncherTouchHandler(
 
     fun handleTouch(event: MotionEvent, localX: Float, localY: Float): Boolean {
         if (ctrl.quickLauncherExiting) return true
-        // 手指抬起 / 手势取消：立刻结束按压态。之后任何延迟到达的长按计时器都不得再武装长按
-        // （早退分支不一定会走到 performUpAction → cancelLongPress）。
-        if (event.actionMasked == MotionEvent.ACTION_UP ||
-            event.actionMasked == MotionEvent.ACTION_CANCEL
-        ) {
-            ctrl.quickLauncherPressActive = false
-        }
         val panelRect = ctrl.quickLauncherPanelRect()
         val contentRect = ctrl.quickLauncherPanelController.combinedContentRect(panelRect)
         val touchX = host.panelEnterAdjustedX(localX, contentRect)

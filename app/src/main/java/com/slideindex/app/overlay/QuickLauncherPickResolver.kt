@@ -198,22 +198,18 @@ internal class QuickLauncherPickResolver(
         }
     }
 
-    /**
-     * 同步当前按压格子的长按计时。
-     *
-     * ⚠️ 每次都先 [cancelLongPress] 再按需重新计时：
-     * 旧实现只在「格子下标变了」时才重排计时器、且同一下标时不清理上一手势遗留的计时器，
-     * 导致上一手势没收尾的计时器到点把 [ctrl.quickLauncherLongPressArmed] 置 true，
-     * 下一次轻点同一格就被误判成长按（应用被当成小窗/全屏长按启动）。
-     */
     fun syncPressTracking(eventTime: Long) {
         val index = host.panelGridSession().highlightedIndex
-        cancelLongPress()
-        ctrl.quickLauncherPressIndex = index
-        ctrl.quickLauncherPressDownTime = if (index >= 0) eventTime else 0L
         if (index >= 0) {
-            ctrl.quickLauncherPressActive = true
-            scheduleLongPress(index)
+            if (index != ctrl.quickLauncherPressIndex) {
+                scheduleLongPress(index)
+            }
+            ctrl.quickLauncherPressIndex = index
+            ctrl.quickLauncherPressDownTime = eventTime
+        } else {
+            cancelLongPress()
+            ctrl.quickLauncherPressIndex = -1
+            ctrl.quickLauncherPressDownTime = 0L
         }
     }
 
@@ -222,18 +218,15 @@ internal class QuickLauncherPickResolver(
         ctrl.quickLauncherLongPressRunnable = null
         ctrl.quickLauncherLongPressIndex = -1
         ctrl.quickLauncherLongPressArmed = false
-        ctrl.quickLauncherPressActive = false
     }
 
     private fun scheduleLongPress(index: Int) {
+        cancelLongPress()
         if (!longPressEligible()) return
         ctrl.quickLauncherLongPressIndex = index
         val runnable = Runnable {
-            // 只有手指仍按在同一个格子上（本次按压仍有效）才武装长按；
-            // 抬指后延迟到达的遗留计时器一律作废。
-            if (ctrl.quickLauncherPressActive &&
-                ctrl.quickLauncherLongPressIndex >= 0 &&
-                host.panelGridSession().highlightedIndex == ctrl.quickLauncherLongPressIndex
+            if (host.panelGridSession().highlightedIndex == ctrl.quickLauncherLongPressIndex &&
+                ctrl.quickLauncherLongPressIndex >= 0
             ) {
                 ctrl.quickLauncherLongPressArmed = true
                 host.hapticLongThreshold()
@@ -251,8 +244,10 @@ internal class QuickLauncherPickResolver(
     }
 
     internal fun longPressTriggered(event: MotionEvent): Boolean {
-        if (!longPressEligible()) return false
         if (ctrl.quickLauncherLongPressArmed) return true
+        if (!longPressEligible()) {
+            return false
+        }
         if (ctrl.quickLauncherPressIndex < 0 ||
             ctrl.quickLauncherPressIndex != host.panelGridSession().highlightedIndex
         ) {
