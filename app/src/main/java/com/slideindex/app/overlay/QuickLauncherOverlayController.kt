@@ -1355,7 +1355,14 @@ internal class QuickLauncherOverlayController(
         val canFocus = !host.gestureSession().quickLauncherContinuousPickActive() &&
             !host.gestureSession().isMoveTimeActionLocked() &&
             !QuickLauncherAddTrampoline.isAddPageInFront()
-        if (panelPresent && canFocus) host.setPanelPresentationFocus(true)
+        if (panelPresent && canFocus) {
+            host.setPanelPresentationFocus(true)
+            // 关键：onSessionStart 是在窗口失焦时 attach 返回 handler 的，OnBackInvoked 回调那时
+            // 拿不到 dispatcher 会注册失败。现在窗口聚焦了，必须按最新焦点重新注册回调
+            // （OverlayViewBackHandler.refresh 的注释就是这个用途）。否则系统返回手势被派给下层
+            // Activity，而浮层只靠 setOnKeyListener 关面板 → 真机"关面板 + 下层 app 也返回"双份。
+            overlayBackHandler?.refresh()
+        }
     }
 
     internal fun quickLauncherColumnsPerPage(): Int =
