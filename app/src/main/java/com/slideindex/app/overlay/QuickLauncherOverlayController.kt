@@ -1173,8 +1173,23 @@ internal class QuickLauncherOverlayController(
         scheduleForegroundPolling()
     }
 
+    /**
+     * 快速启动器面板当前是否仍在屏上呈现。
+     *
+     * 方案 A（返回只关面板、不漏下层）：返回键的守卫不能只看 [OverlayPanelMode.QUICK_LAUNCHER]。
+     * 面板视觉上还在、但 session 的 `panelMode()` 已提前归 NONE 的窗口确实存在 ——
+     * 退场动画进行中（[quickLauncherExiting]）、或钉住空闲落位已冻结（[pinnedIdlePanelRect]）
+     * 就是典型。这些窗口里若 `handleBackPress` 返回 false，`EdgeGestureOverlayView.setOnKeyListener`
+     * 和手势 Back 的 `GLOBAL_ACTION_BACK` 就会把这一次返回漏给下层 App（真机"返回把底下界面退了"）。
+     * 只要面板还在呈现，就由本方法认领返回、只收起面板，绝不让它穿透到下层。
+     */
+    private fun isQuickLauncherPanelPresent(): Boolean =
+        host.gestureSession().panelMode() == OverlayPanelMode.QUICK_LAUNCHER ||
+            quickLauncherExiting ||
+            pinnedIdlePanelRect != null
+
     fun handleBackPress(): Boolean {
-        if (host.gestureSession().panelMode() != OverlayPanelMode.QUICK_LAUNCHER) return false
+        if (!isQuickLauncherPanelPresent()) return false
         if (quickLauncherOverlayDialogHost.isShowing) {
             quickLauncherOverlayDialogHost.dismiss()
             return true
