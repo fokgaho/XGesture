@@ -50,6 +50,9 @@ class WidgetCardContainer(
   var onDelete: (() -> Unit)? = null
   var onResize: ((spanX: Int, spanY: Int) -> Unit)? = null
   var onConfigure: (() -> Unit)? = null
+  var onEditItem: (() -> Unit)? = null
+  var onStackManage: ((stackId: String) -> Unit)? = null
+  var onCycleStack: (() -> Unit)? = null
   var onInteractionActiveChange: ((Boolean) -> Unit)? = null
 
   private val scalableFrame: ScalableFrameLayout
@@ -57,6 +60,17 @@ class WidgetCardContainer(
   private val deleteButton: View
   private val resizeHandle: ResizeHandleView
   private val configureButton: View
+  private val editPencilButton: View
+  private val editPencilDrawable by lazy {
+    androidx.core.content.ContextCompat.getDrawable(context, com.slideindex.app.R.drawable.ic_iconoir_edit_pencil)
+      ?.mutate()
+      ?.apply { setTint(Color.WHITE) }
+  }
+  private val stackManageButton: View
+  private val stackIndexButton: android.widget.TextView
+  private var stackCount: Int = 1
+  private var stackActiveIndex: Int = 0
+  private var stackTargetHighlighted: Boolean = false
   private var editModeEnabled = false
   private var previewSpanX = item.spanX
   private var previewSpanY = item.spanY
@@ -81,10 +95,31 @@ class WidgetCardContainer(
 
   private val density = resources.displayMetrics.density
   private val cardCornerRadiusPx = 16f * density
+  private val editFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    color = 0x1AFFFFFF // 白色 10% 底色
+    style = Paint.Style.FILL
+  }
   private val editOutlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-    color = 0x66FFFFFF
+    color = 0x40FFFFFF // 白色 25% 描边
     style = Paint.Style.STROKE
-    strokeWidth = 1.2f * density
+    strokeWidth = 1f * density
+  }
+  private val stackHighlightFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    color = 0x3DFACC15 // 黄色强调底色 ~24%
+    style = Paint.Style.FILL
+  }
+  private val stackHighlightStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    color = 0xFFFACC15.toInt() // 黄色 2dp 边框
+    style = Paint.Style.STROKE
+    strokeWidth = 2f * density
+  }
+  private val stackActiveDotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    color = 0xC7FFFFFF.toInt() // 白色 78%
+    style = Paint.Style.FILL
+  }
+  private val stackInactiveDotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    color = 0x4DFFFFFF // 白色 30%
+    style = Paint.Style.FILL
   }
 
   init {
@@ -368,7 +403,8 @@ class WidgetCardContainer(
             1f * density,
             if (isDark) 0x99000000.toInt() else 0x33FFFFFF.toInt()
           )
-          setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 11f)
+          includeFontPadding = false
+          setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 8f)
           gravity = Gravity.CENTER
           maxLines = 1
           ellipsize = android.text.TextUtils.TruncateAt.END
@@ -389,6 +425,11 @@ class WidgetCardContainer(
       })
       appView.setOnClickListener {
         if (!editModeEnabled) {
+          if (item.clickActionPayload.isNotBlank() &&
+            executeConfiguredAction(item.clickActionPayload, item.clickLaunchMode)
+          ) {
+            return@setOnClickListener
+          }
           if (item.itemType == ITEM_TYPE_ACTION) {
             val action = com.slideindex.app.launcher.QuickLauncherItemCodec.parseActionPayload(item.intentUri)
             if (action != null) {
@@ -426,7 +467,15 @@ class WidgetCardContainer(
             }
           } else if (item.packageName.isNotEmpty()) {
             com.slideindex.app.overlay.WidgetPopupOverlayWindow.dismiss()
-            if (item.cloneUserId > 0) {
+            if (item.clickLaunchMode == WidgetPanelItem.LAUNCH_MODE_FREEFORM && item.cloneUserId <= 0) {
+              val settings = com.slideindex.app.overlay.panels.PanelRuntimeHooks.settingsSnapshot?.invoke(context)
+                ?: com.slideindex.app.settings.AppSettings()
+              com.slideindex.app.util.FreeWindowLauncher.launchPackageInFreeWindow(
+                context = context,
+                packageName = item.packageName,
+                settings = settings,
+              )
+            } else if (item.cloneUserId > 0) {
               // 应用分身：那是另一个 user 下的实例，必须跨 user 启动
               // （有特权走 shell，没有特权走透明跳板），不能按主实例的 launch intent 起。
               runCatching {
@@ -546,6 +595,8 @@ class WidgetCardContainer(
             )
           BuiltinComponentCatalog.TYPE_BRIGHTNESS_VOLUME ->
             com.slideindex.app.widget.component.brightnessvolume.BrightnessVolumeCard()
+          BuiltinComponentCatalog.TYPE_CARRIER_USAGE ->
+            com.slideindex.app.widget.component.carrier.CarrierUsageCard()
           BuiltinComponentCatalog.TYPE_AI_TRANSLATION ->
             com.slideindex.app.widget.component.aitranslate.AiTranslationCard(
               onInputFocusChanged = { active ->
@@ -559,6 +610,11 @@ class WidgetCardContainer(
                   com.slideindex.app.overlay.WidgetPopupOverlayWindow.dismiss()
                 }
               },
+            )
+          BuiltinComponentCatalog.TYPE_CUSTOM_WIDGET ->
+            com.slideindex.app.widget.component.CustomWidgetComponentCard(
+              settings = com.slideindex.app.overlay.panels.PanelRuntimeHooks.settingsSnapshot?.invoke(context)
+                ?: com.slideindex.app.settings.AppSettings(),
             )
           else -> HotNewsCard(
             componentType = item.componentType,
@@ -592,16 +648,23 @@ class WidgetCardContainer(
       attachHostWhenReady(hostView)
     }
 
+    val hitBtnSize = (28 * density).roundToInt()
+    val visibleCircleSize = (14 * density).roundToInt()
+    val circleInset = (hitBtnSize - visibleCircleSize) / 2
     val chromeBtnSize = (20 * density).roundToInt()
     val chromeMargin = (2 * density).roundToInt()
     deleteButton = View(context).apply {
-      background = GradientDrawable().apply {
-        shape = GradientDrawable.OVAL
-        setColor(0xFFE53935.toInt())
-      }
+      background = android.graphics.drawable.InsetDrawable(
+        GradientDrawable().apply {
+          shape = GradientDrawable.OVAL
+          setColor(0xFFFF0000.toInt())
+        },
+        circleInset,
+      )
+      contentDescription = "Delete"
       val crossPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
-        strokeWidth = 1.6f * density
+        strokeWidth = 1.4f * density
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
       }
@@ -611,10 +674,8 @@ class WidgetCardContainer(
     }
     addView(
       deleteButton,
-      LayoutParams(chromeBtnSize, chromeBtnSize).apply {
+      LayoutParams(hitBtnSize, hitBtnSize).apply {
         gravity = Gravity.TOP or Gravity.END
-        topMargin = chromeMargin
-        marginEnd = chromeMargin
       },
     )
 
@@ -622,13 +683,10 @@ class WidgetCardContainer(
       @SuppressLint("ClickableViewAccessibility") // Resize drag handle; not a click target
       setOnTouchListener(ResizeTouchListener())
     }
-    val handleSize = chromeBtnSize
     addView(
       resizeHandle,
-      LayoutParams(handleSize, handleSize).apply {
+      LayoutParams(hitBtnSize, hitBtnSize).apply {
         gravity = Gravity.BOTTOM or Gravity.END
-        bottomMargin = chromeMargin
-        marginEnd = chromeMargin
       },
     )
 
@@ -649,6 +707,79 @@ class WidgetCardContainer(
       },
     )
 
+    // 12.3 中央铅笔编辑钮：24dp 可见黑 60% 圆 + 12dp ic_iconoir_edit_pencil，短按打开配置、长按仍可拖动。
+    val pencilSize = (24 * density).roundToInt()
+    editPencilButton = View(context).apply {
+      background = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        setColor(0x99000000.toInt())
+      }
+      contentDescription = "编辑"
+      isClickable = false
+      isFocusable = false
+    }
+    addView(
+      editPencilButton,
+      LayoutParams(pencilSize, pencilSize).apply {
+        gravity = Gravity.CENTER
+      },
+    )
+
+    // 12.7 堆叠管理蓝色胶囊钮（层叠图标 + 数量）：编辑态且当前槽位已堆叠（count > 1）时显示于左上角。
+    val stackPillW = (44 * density).roundToInt()
+    val stackPillH = (26 * density).roundToInt()
+    val stackPillVertInset = (3 * density).roundToInt()
+    val stackPillHorzInset = (2 * density).roundToInt()
+    stackManageButton = View(context).apply {
+      background = android.graphics.drawable.InsetDrawable(
+        GradientDrawable().apply {
+          shape = GradientDrawable.RECTANGLE
+          cornerRadius = 11f * density
+          setColor(0xFF2563EB.toInt())
+        },
+        stackPillHorzInset,
+        stackPillVertInset,
+        stackPillHorzInset,
+        stackPillVertInset,
+      )
+      contentDescription = "管理堆叠"
+      setWillNotDraw(false)
+      setOnClickListener {
+        if (item.isStacked) onStackManage?.invoke(item.stackId)
+      }
+    }
+    addView(
+      stackManageButton,
+      LayoutParams(stackPillW, stackPillH).apply {
+        gravity = Gravity.TOP or Gravity.START
+        topMargin = (2 * density).roundToInt()
+        marginStart = (2 * density).roundToInt()
+      },
+    )
+
+    // 12.7 编辑态中下部「1/2」圆形指示钮：点击可切换查看堆叠内下一张组件。
+    val indexBtnSize = (28 * density).roundToInt()
+    stackIndexButton = android.widget.TextView(context).apply {
+      background = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        setColor(0xBF000000.toInt())
+      }
+      setTextColor(Color.WHITE)
+      setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 10f)
+      typeface = android.graphics.Typeface.DEFAULT_BOLD
+      gravity = Gravity.CENTER
+      includeFontPadding = false
+      contentDescription = "切换堆叠组件"
+      setOnClickListener { onCycleStack?.invoke() }
+    }
+    addView(
+      stackIndexButton,
+      LayoutParams(indexBtnSize, indexBtnSize).apply {
+        gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        bottomMargin = (10 * density).roundToInt()
+      },
+    )
+
     setEditMode(false)
   }
 
@@ -660,16 +791,20 @@ class WidgetCardContainer(
   }
 
   override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-    // 必须在测量子视图之前算好：格子是正方形，图标 + 4dp 间距 + 一行 11sp 名称
-    // 需要 63~64dp；格子更小时名称会被下一行图标裁掉（用户反馈的「名字被挡住」）。
-    // 这里按实测行高缩小图标；缩到下限仍放不下就只画图标。
-    applyAppCellSizing(
-      cardWidthPx = MeasureSpec.getSize(widthMeasureSpec),
-      cardHeightPx = MeasureSpec.getSize(heightMeasureSpec),
-    )
+    // 必须在测量子视图之前算好格内尺寸与留白（对齐一墨 e62.java 10.1 / 10.3）。
+    val w = MeasureSpec.getSize(widthMeasureSpec)
+    val h = MeasureSpec.getSize(heightMeasureSpec)
+    applyAppCellSizing(cardWidthPx = w, cardHeightPx = h)
+    applyBuiltinCardPadding(cardWidthPx = w, cardHeightPx = h)
     super.onMeasure(widthMeasureSpec, heightMeasureSpec)
   }
 
+  /**
+   * 对齐一墨 `e62.java` 10.1：
+   * 以 60dp 单元格为基准算缩放系数 `scale`：
+   * - 有标签：图标 `35×scale`、间距 `6×scale`、横向 padding `8×scale`、纵向 0、标签约 `-4×scale` 上移；
+   * - 无标签：图标 `48×scale`、四边 padding `6×scale`。
+   */
   private fun applyAppCellSizing(cardWidthPx: Int, cardHeightPx: Int) {
     val icon = appIconView ?: return
     val label = appLabelView ?: return
@@ -678,34 +813,60 @@ class WidgetCardContainer(
 
     val spanX = item.spanX.coerceAtLeast(1)
     val cellWidthPx = (cardWidthPx / spanX).coerceAtLeast(1)
-    val gapPx = (4 * density).roundToInt()
-    val maxIconPx = minOf(
-      (44 * density).roundToInt(),
-      (cellWidthPx - (2 * density).roundToInt()).coerceAtLeast(1),
-    )
-    val minIconPx = (20 * density).roundToInt().coerceAtMost(maxIconPx)
+    // 12.6：图标缩放跟随 min(spanX, spanY) * min(cellW, cellH) / 60dp，
+    // 直接使用卡片短边而非单格宽，使 2×2 等大跨格 App/动作图标自动等比放大。
+    val scale = (minOf(cardWidthPx, cardHeightPx) / (60f * density)).coerceAtLeast(0.4f)
 
+    val labelWithGapHorizontalPad = (8f * scale * density).roundToInt()
+    val maxLabelWidthPx = (cardWidthPx - labelWithGapHorizontalPad * 2).coerceAtLeast(1)
+    // 对齐一墨 e62.java:4956 k16.u(f10 * 8.0f)：标签字号按 8sp × scale 计算，必须在 measure 前更新。
+    label.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 8f * scale)
     label.measure(
-      MeasureSpec.makeMeasureSpec(cellWidthPx, MeasureSpec.AT_MOST),
+      MeasureSpec.makeMeasureSpec(maxLabelWidthPx, MeasureSpec.AT_MOST),
       MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED),
     )
     val labelHeightPx = label.measuredHeight
     var showLabel = showAppLabels && label.text.isNotEmpty() && labelHeightPx > 0
-    var iconSizePx = maxIconPx
+    // 原先 6dp×scale 占位再 translationY=-4dp×scale 只改绘制不改占位，导致视觉整体偏上；
+    // 直接使用真实视觉间距 2dp×scale 并将 translationY 归零，保证上下对称居中。
+    val gapPx = (2f * scale * density).roundToInt()
+    val minIconPx = (20 * density).roundToInt()
+    var iconSizePx = (35f * scale * density).roundToInt().coerceAtLeast(1)
+
     if (showLabel) {
       val fitPx = cardHeightPx - gapPx - labelHeightPx
-      if (fitPx >= minIconPx) {
-        iconSizePx = minOf(fitPx, maxIconPx)
-      } else {
-        // 显示开关开着但格子确实放不下：宁可只画图标，也不让文字被裁。
+      if (fitPx < minIconPx) {
+        // 格子确实放不下标签：宁可只画图标，也不让文字被裁。
         showLabel = false
+      } else {
+        iconSizePx = minOf(iconSizePx, fitPx, maxLabelWidthPx).coerceAtLeast(1)
       }
     }
     if (!showLabel) {
-      iconSizePx = minOf(
-        maxIconPx,
-        (cardHeightPx - (4 * density).roundToInt()).coerceAtLeast(1),
-      ).coerceAtLeast(minIconPx)
+      val noLabelPad = (6f * scale * density).roundToInt()
+      val maxNoLabelIcon = minOf(
+        (cardWidthPx - noLabelPad * 2).coerceAtLeast(1),
+        (cardHeightPx - noLabelPad * 2).coerceAtLeast(1),
+      )
+      iconSizePx = minOf((48f * scale * density).roundToInt(), maxNoLabelIcon).coerceAtLeast(1)
+      if (content.paddingLeft != noLabelPad || content.paddingTop != noLabelPad ||
+        content.paddingRight != noLabelPad || content.paddingBottom != noLabelPad
+      ) {
+        content.setPadding(noLabelPad, noLabelPad, noLabelPad, noLabelPad)
+      }
+      label.translationY = 0f
+    } else {
+      if (content.paddingLeft != labelWithGapHorizontalPad || content.paddingTop != 0 ||
+        content.paddingRight != labelWithGapHorizontalPad || content.paddingBottom != 0
+      ) {
+        content.setPadding(labelWithGapHorizontalPad, 0, labelWithGapHorizontalPad, 0)
+      }
+      val labelLp = label.layoutParams as? android.widget.LinearLayout.LayoutParams
+      if (labelLp != null && labelLp.topMargin != gapPx) {
+        labelLp.topMargin = gapPx
+        label.layoutParams = labelLp
+      }
+      label.translationY = 0f
     }
 
     val params = icon.layoutParams
@@ -719,6 +880,29 @@ class WidgetCardContainer(
     // 隐藏文字后，名称改由容器朗读（否则无障碍只剩一个无名图标）。
     val description = if (showLabel) null else item.label.ifBlank { null }
     if (content.contentDescription != description) content.contentDescription = description
+  }
+
+  /**
+   * 对齐一墨 `e62.java` 10.3（内置 Compose 卡片分支）：
+   * `fMax = 8dp / max(spanX * 90dp / availW, spanY * 90dp / availH, 1)`，四边统一留白。
+   * 系统 AppWidget（`scalableFrame`）按 10.2 保持 0 内缩铺满 span。
+   */
+  private fun applyBuiltinCardPadding(cardWidthPx: Int, cardHeightPx: Int) {
+    val compose = componentComposeView ?: return
+    if (cardWidthPx <= 0 || cardHeightPx <= 0) return
+    val availWidthDp = (cardWidthPx / density).coerceAtLeast(1f)
+    val availHeightDp = (cardHeightPx / density).coerceAtLeast(1f)
+    val denom = maxOf(
+      (item.spanX.coerceAtLeast(1) * 90f) / availWidthDp,
+      (item.spanY.coerceAtLeast(1) * 90f) / availHeightDp,
+      1f,
+    )
+    val padPx = ((8f / denom) * density).roundToInt().coerceAtLeast(0)
+    if (compose.paddingLeft != padPx || compose.paddingTop != padPx ||
+      compose.paddingRight != padPx || compose.paddingBottom != padPx
+    ) {
+      compose.setPadding(padPx, padPx, padPx, padPx)
+    }
   }
 
   fun syncItem(newItem: WidgetPanelItem) {
@@ -761,20 +945,51 @@ class WidgetCardContainer(
 
   fun setEditMode(enabled: Boolean) {
     editModeEnabled = enabled
-    if (!enabled) clearResizePreview()
+    if (!enabled) {
+      clearResizePreview()
+      stackTargetHighlighted = false
+    }
     deleteButton.visibility = if (enabled) VISIBLE else GONE
-    if (item.itemType == ITEM_TYPE_APP || item.itemType == ITEM_TYPE_SHORTCUT || item.itemType == ITEM_TYPE_ACTION) {
-      resizeHandle.visibility = GONE
+    resizeHandle.visibility = if (enabled) VISIBLE else GONE
+    val isAppLike = item.itemType == ITEM_TYPE_APP ||
+      item.itemType == ITEM_TYPE_SHORTCUT ||
+      item.itemType == ITEM_TYPE_ACTION
+    editPencilButton.visibility = if (enabled && isAppLike) VISIBLE else GONE
+    val showStackChrome = enabled && stackCount > 1 && item.isStacked
+    stackManageButton.visibility = if (showStackChrome) VISIBLE else GONE
+    stackIndexButton.visibility = if (showStackChrome) VISIBLE else GONE
+    if (showStackChrome) {
+      stackIndexButton.text = "${stackActiveIndex + 1}/$stackCount"
+    }
+    if (isAppLike) {
       configureButton.visibility = GONE
     } else {
-      resizeHandle.visibility = if (enabled) VISIBLE else GONE
       scalableFrame.setWidgetTouchEnabled(true)
       updateHostLongClickHandling(enabled)
 
       val info = WidgetPopupHost.providerInfo(context, item.appWidgetId)
       val hasConfigure = info?.configure != null
-      configureButton.visibility = if (enabled && hasConfigure) VISIBLE else GONE
+      configureButton.visibility = if (enabled && hasConfigure && stackCount <= 1) VISIBLE else GONE
     }
+    invalidate()
+  }
+
+  fun setStackIndicator(activeIndex: Int, count: Int) {
+    val changed = stackActiveIndex != activeIndex || stackCount != count
+    stackActiveIndex = activeIndex.coerceAtLeast(0)
+    stackCount = count.coerceAtLeast(1)
+    val showStackChrome = editModeEnabled && stackCount > 1 && item.isStacked
+    stackManageButton.visibility = if (showStackChrome) VISIBLE else GONE
+    stackIndexButton.visibility = if (showStackChrome) VISIBLE else GONE
+    if (showStackChrome) {
+      stackIndexButton.text = "${stackActiveIndex + 1}/$stackCount"
+    }
+    if (changed) invalidate()
+  }
+
+  fun setStackTargetHighlighted(highlighted: Boolean) {
+    if (stackTargetHighlighted == highlighted) return
+    stackTargetHighlighted = highlighted
     invalidate()
   }
 
@@ -788,8 +1003,16 @@ class WidgetCardContainer(
   }
 
   private fun drawEditOutline(canvas: Canvas) {
+    if (stackTargetHighlighted) {
+      val half = stackHighlightStrokePaint.strokeWidth / 2f
+      val rect = RectF(half, half, width - half, height - half)
+      canvas.drawRoundRect(rect, cardCornerRadiusPx, cardCornerRadiusPx, stackHighlightFillPaint)
+      canvas.drawRoundRect(rect, cardCornerRadiusPx, cardCornerRadiusPx, stackHighlightStrokePaint)
+      return
+    }
     val half = editOutlinePaint.strokeWidth / 2f
     val rect = RectF(half, half, width - half, height - half)
+    canvas.drawRoundRect(rect, cardCornerRadiusPx, cardCornerRadiusPx, editFillPaint)
     canvas.drawRoundRect(rect, cardCornerRadiusPx, cardCornerRadiusPx, editOutlinePaint)
   }
 
@@ -881,10 +1104,97 @@ class WidgetCardContainer(
   }
 
   fun isTouchOnChrome(localX: Float, localY: Float): Boolean {
+    // 1×1 格子里中央铅笔钮可能与右上删除/右下缩放的热区重叠；命中铅笔钮时优先走编辑/长按拖动。
+    if (isTouchOnEditPencil(localX, localY)) return false
     if (deleteButton.isVisible && isPointInView(deleteButton, localX, localY)) return true
     if (resizeHandle.isVisible && isPointInView(resizeHandle, localX, localY)) return true
     if (configureButton.isVisible && isPointInView(configureButton, localX, localY)) return true
+    if (stackManageButton.isVisible && isPointInView(stackManageButton, localX, localY)) return true
+    if (stackIndexButton.isVisible && isPointInView(stackIndexButton, localX, localY)) return true
     return false
+  }
+
+  /** 中央铅笔钮不拦截长按拖动，仅用于判断短按抬手是否打开格子配置页。 */
+  fun isTouchOnEditPencil(localX: Float, localY: Float): Boolean {
+    if (!editModeEnabled || !editPencilButton.isVisible) return false
+    return localX >= editPencilButton.left &&
+      localX <= editPencilButton.right &&
+      localY >= editPencilButton.top &&
+      localY <= editPencilButton.bottom
+  }
+
+  fun performEditPencilClick() {
+    onEditItem?.invoke()
+  }
+
+  /**
+   * 浏览态长按触发格子配置的 `longPressActionPayload`。
+   * 返回 `true` 表示已消费本次长按（不进入编辑模式）；未配置或解析失败则返回 `false`。
+   */
+  fun performLongPressAction(): Boolean {
+    if (editModeEnabled || item.longPressActionPayload.isBlank()) return false
+    return executeConfiguredAction(
+      rawPayload = item.longPressActionPayload,
+      launchMode = item.longPressLaunchMode,
+      isLongPress = true,
+    )
+  }
+
+  private fun executeConfiguredAction(
+    rawPayload: String,
+    launchMode: Int,
+    isLongPress: Boolean = false,
+  ): Boolean {
+    val parsedAction = com.slideindex.app.launcher.QuickLauncherItemCodec.parseActionPayload(rawPayload)
+      ?: rawPayload.toIntOrNull()?.let { id ->
+        runCatching {
+          com.slideindex.app.gesture.GestureAction.from(
+            com.slideindex.app.gesture.GestureActionType.fromId(id),
+            "",
+          )
+        }.getOrNull()
+      }
+      ?: return false
+    val action = if (parsedAction is com.slideindex.app.gesture.GestureAction.LaunchApp) {
+      when (launchMode) {
+        WidgetPanelItem.LAUNCH_MODE_FULLSCREEN ->
+          parsedAction.copy(windowMode = com.slideindex.app.gesture.LaunchWindowMode.ALWAYS_FULLSCREEN)
+        WidgetPanelItem.LAUNCH_MODE_FREEFORM ->
+          parsedAction.copy(windowMode = com.slideindex.app.gesture.LaunchWindowMode.ALWAYS_FREE_WINDOW)
+        else -> parsedAction
+      }
+    } else {
+      parsedAction
+    }
+    com.slideindex.app.overlay.WidgetPopupOverlayWindow.dismiss()
+    val settings = com.slideindex.app.overlay.panels.PanelRuntimeHooks.settingsSnapshot?.invoke(context)
+      ?: com.slideindex.app.settings.AppSettings()
+    if (action is com.slideindex.app.gesture.GestureAction.LaunchApp &&
+      launchMode == WidgetPanelItem.LAUNCH_MODE_FREEFORM &&
+      action.cloneUserId <= 0
+    ) {
+      com.slideindex.app.util.FreeWindowLauncher.launchPackageInFreeWindow(
+        context = context,
+        packageName = action.packageName,
+        settings = settings,
+      )
+      return true
+    }
+    val runner = com.slideindex.app.overlay.panels.PanelRuntimeHooks.gestureActionRunner
+    val effectiveLongPressArmed = if (launchMode == WidgetPanelItem.LAUNCH_MODE_FULLSCREEN) false else isLongPress
+    if (runner != null) {
+      runner.run(
+        action = action,
+        settings = settings,
+        longPressArmed = effectiveLongPressArmed,
+        anchorRawX = null,
+        anchorRawY = null,
+        panelSide = null,
+      )
+    } else {
+      com.slideindex.app.service.SlideIndexAccessibilityService.perform(action)
+    }
+    return true
   }
 
   private fun isPointInView(view: View, localX: Float, localY: Float): Boolean {
@@ -1122,7 +1432,7 @@ class WidgetCardContainer(
       val paint = deleteButton.tag as? Paint ?: return
       val cx = deleteButton.left + deleteButton.width / 2f
       val cy = deleteButton.top + deleteButton.height / 2f
-      val r = deleteButton.width * 0.16f
+      val r = 3f * density // 14dp 红圆内精致白叉（斜线半边约 3dp）
       canvas.drawLine(cx - r, cy - r, cx + r, cy + r, paint)
       canvas.drawLine(cx + r, cy - r, cx - r, cy + r, paint)
     }
@@ -1133,6 +1443,95 @@ class WidgetCardContainer(
         configureButton.top + configureButton.height / 2f,
         configureButton.width * 0.28f,
       )
+    }
+    if (editModeEnabled && editPencilButton.isVisible) {
+      val drawable = editPencilDrawable
+      if (drawable != null) {
+        val iconPx = (12f * density).roundToInt()
+        val cx = editPencilButton.left + editPencilButton.width / 2
+        val cy = editPencilButton.top + editPencilButton.height / 2
+        drawable.setBounds(cx - iconPx / 2, cy - iconPx / 2, cx + iconPx / 2, cy + iconPx / 2)
+        drawable.draw(canvas)
+      }
+    }
+    if (editModeEnabled && stackManageButton.isVisible) {
+      drawStackBadgeIcon(
+        canvas,
+        stackManageButton.left + stackManageButton.width / 2f,
+        stackManageButton.top + stackManageButton.height / 2f,
+        5f * density,
+      )
+    }
+    if (stackCount > 1 && item.isStacked) {
+      drawStackIndicatorDots(canvas)
+    }
+  }
+
+  private fun drawStackBadgeIcon(canvas: Canvas, cx: Float, cy: Float, r: Float) {
+    val iconCx = cx - 7f * density
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = Color.WHITE
+      style = Paint.Style.STROKE
+      strokeWidth = 1.25f * density
+      strokeCap = Paint.Cap.ROUND
+      strokeJoin = Paint.Join.ROUND
+    }
+    canvas.drawRoundRect(
+      iconCx - r * 0.85f,
+      cy - r * 0.85f,
+      iconCx + r * 0.35f,
+      cy + r * 0.35f,
+      1.4f * density,
+      1.4f * density,
+      paint,
+    )
+    canvas.drawRoundRect(
+      iconCx - r * 0.25f,
+      cy - r * 0.25f,
+      iconCx + r * 0.85f,
+      cy + r * 0.85f,
+      1.4f * density,
+      1.4f * density,
+      paint,
+    )
+    val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = Color.WHITE
+      textSize = 10.5f * density
+      typeface = android.graphics.Typeface.DEFAULT_BOLD
+      textAlign = Paint.Align.CENTER
+    }
+    val fm = textPaint.fontMetrics
+    val baseline = cy - (fm.ascent + fm.descent) / 2f
+    canvas.drawText(stackCount.toString(), cx + 7f * density, baseline, textPaint)
+  }
+
+  /** 12.7：最多 7 个指示点，当前点 9×3dp 白 78%，其余 3×3dp 白 30%，距底边约 6dp。 */
+  private fun drawStackIndicatorDots(canvas: Canvas) {
+    val total = stackCount.coerceAtLeast(2)
+    val maxDots = 7
+    val dotCount = minOf(total, maxDots)
+    val activeDot = if (total <= maxDots) {
+      stackActiveIndex.coerceIn(0, dotCount - 1)
+    } else {
+      ((stackActiveIndex.toFloat() / (total - 1).coerceAtLeast(1)) * (dotCount - 1))
+        .roundToInt()
+        .coerceIn(0, dotCount - 1)
+    }
+    val activeW = 9f * density
+    val inactiveW = 3f * density
+    val h = 3f * density
+    val gap = 3f * density
+    val totalW = activeW + (dotCount - 1) * inactiveW + (dotCount - 1) * gap
+    var x = (width - totalW) / 2f
+    val bottom = height - 4.5f * density
+    val top = bottom - h
+    val r = h / 2f
+    for (i in 0 until dotCount) {
+      val isActive = i == activeDot
+      val w = if (isActive) activeW else inactiveW
+      val paint = if (isActive) stackActiveDotPaint else stackInactiveDotPaint
+      canvas.drawRoundRect(x, top, x + w, bottom, r, r, paint)
+      x += w + gap
     }
   }
 
@@ -1200,9 +1599,6 @@ class WidgetCardContainer(
         }
         MotionEvent.ACTION_MOVE -> {
           val rawDy = event.rawY - startRawY
-          val rawH = (startHeightPx + rawDy).roundToInt().coerceAtLeast(step)
-          val candidateSpanYRaw = ((rawH + step - 1) / step).coerceAtLeast(1)
-          parent.ensureBufferRowsBelow(item.y + candidateSpanYRaw)
           val maxSpanX = parent.pageColumnCount - item.x
           val maxSpanY = (parent.pageRowCount - item.y).coerceAtLeast(1)
           val maxW = maxSpanX * step
@@ -1214,12 +1610,13 @@ class WidgetCardContainer(
           val candidateSpanY = ((newH + step - 1) / step).coerceIn(1, maxSpanY)
           val page = parent.currentPage ?: return true
           if (WidgetPanelGridLogic.isAreaFree(
-              page,
-              item.x,
-              item.y,
-              candidateSpanX,
-              candidateSpanY,
-              item.appWidgetId,
+              page = page,
+              x = item.x,
+              y = item.y,
+              spanX = candidateSpanX,
+              spanY = candidateSpanY,
+              ignoreWidgetId = item.appWidgetId,
+              ignoreStackId = item.stackId.takeIf { it.isNotBlank() },
             )
           ) {
             previewSpanX = candidateSpanX
@@ -1244,18 +1641,18 @@ class WidgetCardContainer(
 
   private class ResizeHandleView(context: Context) : View(context) {
     private val density = context.resources.displayMetrics.density
-    private val armPx = 8f * density
-    private val outlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-      color = 0xCC1A1A1A.toInt()
-      strokeWidth = 2.8f * density
-      style = Paint.Style.STROKE
-      strokeCap = Paint.Cap.ROUND
+    private val circleRadiusPx = 9f * density // 18dp 可见圆
+    private val iconBoxPx = 10f * density     // 圆内 10dp 自绘 L 角标
+    private val circlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = 0xCCFFFFFF.toInt() // 白色 80%
+      style = Paint.Style.FILL
     }
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-      color = Color.WHITE
-      strokeWidth = 1.8f * density
+    private val cornerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = 0x99000000.toInt() // 黑色 60%
+      strokeWidth = 1.5f * density
       style = Paint.Style.STROKE
       strokeCap = Paint.Cap.ROUND
+      strokeJoin = Paint.Join.ROUND
     }
 
     init {
@@ -1264,14 +1661,17 @@ class WidgetCardContainer(
 
     override fun onDraw(canvas: Canvas) {
       super.onDraw(canvas)
-      val right = width - 1.5f * density
-      val bottom = height - 1.5f * density
-      val top = bottom - armPx
-      val left = right - armPx
-      canvas.drawLine(right, top, right, bottom, outlinePaint)
-      canvas.drawLine(left, bottom, right, bottom, outlinePaint)
-      canvas.drawLine(right, top, right, bottom, paint)
-      canvas.drawLine(left, bottom, right, bottom, paint)
+      val cx = width / 2f
+      val cy = height / 2f
+      canvas.drawCircle(cx, cy, circleRadiusPx, circlePaint)
+      val left = cx - iconBoxPx / 2f
+      val top = cy - iconBoxPx / 2f
+      val x0 = left + iconBoxPx * 0.2f
+      val y0 = top + iconBoxPx * 0.2f
+      val x1 = left + iconBoxPx * 0.8f
+      val y1 = top + iconBoxPx * 0.8f
+      canvas.drawLine(x0, y1, x1, y1, cornerPaint)
+      canvas.drawLine(x1, y0, x1, y1, cornerPaint)
     }
   }
 }

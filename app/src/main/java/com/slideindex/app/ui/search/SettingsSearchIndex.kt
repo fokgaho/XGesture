@@ -111,6 +111,11 @@ internal object SettingsSearchIndex {
             MainBottomNavDestination.Library,
             AppNavKey.BuiltinComponentDetail(BuiltinComponentCatalog.TYPE_BRIGHTNESS_VOLUME),
         )
+        page(
+            R.string.carrier_usage_title,
+            MainBottomNavDestination.Library,
+            AppNavKey.BuiltinComponentDetail(BuiltinComponentCatalog.TYPE_CARRIER_USAGE),
+        )
         page(R.string.multitouch_title, MainBottomNavDestination.Home, AppNavKey.ExtensionMultiTouchGesture)
         page(R.string.float_ball_settings_title, MainBottomNavDestination.Home, AppNavKey.FloatBall)
         page(R.string.float_ball_appearance_settings_title, MainBottomNavDestination.Home, AppNavKey.FloatBallAppearance, parent = AppNavKey.FloatBall)
@@ -147,6 +152,7 @@ internal object SettingsSearchIndex {
         page(R.string.gesture_app_profiles_title, MainBottomNavDestination.Home, AppNavKey.HomeGestureAppProfiles)
         page(R.string.haptic_settings_title, MainBottomNavDestination.Home, AppNavKey.HomeHapticSettings, parent = AppNavKey.HomeInteractionAppearance)
         page(R.string.interaction_appearance_settings_title, MainBottomNavDestination.Home, AppNavKey.HomeInteractionAppearance)
+        page(R.string.interface_theme_title, MainBottomNavDestination.Home, AppNavKey.HomeInterfaceTheme, parent = AppNavKey.HomeInteractionAppearance)
         page(R.string.app_name, MainBottomNavDestination.Home, AppNavKey.HomeMain)
         page(R.string.overlay_advanced_shimmer_title, MainBottomNavDestination.Home, AppNavKey.HomeOverlayAdvancedShimmer, parent = AppNavKey.HomeOverlayMaterial)
         page(R.string.overlay_material_settings_title, MainBottomNavDestination.Home, AppNavKey.HomeOverlayMaterial, parent = AppNavKey.HomeInteractionAppearance)

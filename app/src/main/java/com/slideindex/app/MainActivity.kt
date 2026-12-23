@@ -478,6 +478,10 @@ open class MainActivity : ComponentActivity() {
 
         /** 库/微件组件详情页：`component_detail:<BuiltinComponentCatalog 类型>`。 */
         const val NAV_ROUTE_COMPONENT_DETAIL_PREFIX = "component_detail:"
+        /** 小组件面板单页设置：`widget_panel_edit:<pageId>`。 */
+        const val NAV_ROUTE_WIDGET_PANEL_EDIT_PREFIX = "widget_panel_edit:"
+        /** 小组件面板单格双槽配置：`widget_panel_item_edit:<pageId>:<appWidgetId>`。 */
+        const val NAV_ROUTE_WIDGET_PANEL_ITEM_EDIT_PREFIX = "widget_panel_item_edit:"
         const val FREEZER_TAB_FROZEN = "frozen"
 
         /** Gaps after resume; first tick is relative to scheduling (see [schedulePermissionRefreshRetries]). */

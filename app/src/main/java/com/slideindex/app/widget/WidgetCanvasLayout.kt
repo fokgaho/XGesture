@@ -28,9 +28,27 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
       if (!value) {
         touchHandler.resetTouchInteractionState()
       }
-      setWillNotDraw(!value)
+      setWillNotDraw(!value || suppressGridDots)
       refreshEditChrome()
       syncDynamicRowCount()
+      invalidate()
+    }
+
+  /** 调整布局态下由全屏 [WidgetLayoutGuideView] 负责整屏挖空点阵，画布自身停画旧点阵。 */
+  var suppressGridDots: Boolean = false
+    set(value) {
+      if (field == value) return
+      field = value
+      setWillNotDraw(!editMode || value)
+      invalidate()
+    }
+
+  /** 双指缩放过程中的无级预览单元宽度（dp）；null 表示使用页面持久化的几何。 */
+  var previewCellWidthDpOverride: Float? = null
+    set(value) {
+      if (field == value) return
+      field = value
+      requestLayout()
       invalidate()
     }
 
@@ -40,8 +58,16 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
   var onPageCommitted: ((WidgetPanelPage) -> Unit)? = null
   var onItemRemoved: ((Int) -> Unit)? = null
   var onConfigureWidget: ((Int) -> Unit)? = null
+  var onItemEditRequested: ((WidgetPanelItem) -> Unit)? = null
+  var onStackManageRequested: ((stackId: String) -> Unit)? = null
+  var onStackRemoveRequested: ((stackId: String, item: WidgetPanelItem, count: Int) -> Unit)? = null
+  var onStackHintChanged: ((String?) -> Unit)? = null
   var onAddWidgetRequested: (() -> Unit)? = null
   var onInteractionActiveChange: ((Boolean) -> Unit)? = null
+  private val activeStackIndexMap = mutableMapOf<String, Int>()
+  private val animatingStackViews = mutableSetOf<Int>()
+  private val lastLiveTargetTranslations = mutableMapOf<Int, Pair<Float, Float>>()
+  internal var dragStackTargetId: Int? = null
 
   var pageColumnCount: Int = 4
   var pageRowCount: Int = 26
@@ -93,6 +119,17 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
   }
   private val previewRect = RectF()
   private val dragPreviewRect = RectF()
+  private val stackBoundsFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    color = 0x1AFFFFFF
+    style = Paint.Style.FILL
+  }
+  private val stackBoundsStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    color = 0x66FFFFFF
+    style = Paint.Style.STROKE
+    strokeWidth = 1.2f * resources.displayMetrics.density
+    pathEffect = DashPathEffect(floatArrayOf(10f, 6f), 0f)
+  }
+  private val stackBoundsRect = RectF()
 
   internal var draggingChild: WidgetCardContainer? = null
   internal var draggingItem: WidgetPanelItem? = null
@@ -148,11 +185,7 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
 
   fun syncDynamicRowCount() {
     val page = canvasPage ?: return
-    val targetRows = if (editMode) {
-      WidgetPanelGridLogic.computeEditRowCount(page, EDIT_MODE_BUFFER_ROWS)
-    } else {
-      WidgetPanelGridLogic.computeContentRowCount(page)
-    }
+    val targetRows = maxOf(page.rowCount, page.visibleRowCount).coerceAtLeast(1)
     if (pageRowCount != targetRows) {
       pageRowCount = targetRows
       requestLayout()
@@ -208,17 +241,246 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
     invalidate()
   }
 
+  fun activeStackIndex(stackId: String): Int {
+    val page = canvasPage ?: return 0
+    val group = WidgetPanelStackLogic.stackItems(page, stackId)
+    if (group.size <= 1) return 0
+    return (activeStackIndexMap[stackId] ?: 0).coerceIn(0, group.lastIndex)
+  }
+
+  fun setActiveStackIndex(stackId: String, targetIndex: Int): Boolean {
+    val page = canvasPage ?: return false
+    val group = WidgetPanelStackLogic.stackItems(page, stackId)
+    if (group.size <= 1) return false
+    val current = (activeStackIndexMap[stackId] ?: 0).coerceIn(0, group.lastIndex)
+    val clamped = targetIndex.coerceIn(0, group.lastIndex)
+    if (clamped == current) return false
+    return switchStackWithAnimation(stackId, group, current, clamped, if (clamped > current) 1 else -1)
+  }
+
+  fun cycleStack(stackId: String, delta: Int): Boolean {
+    val page = canvasPage ?: return false
+    val group = WidgetPanelStackLogic.stackItems(page, stackId)
+    if (group.size <= 1) return false
+    val current = (activeStackIndexMap[stackId] ?: 0).coerceIn(0, group.lastIndex)
+    val next = WidgetPanelStackLogic.nextIndex(
+      currentIndex = current,
+      delta = delta,
+      count = group.size,
+      loopDisabled = group.first().stackLoopDisabled,
+    )
+    if (next == current) return false
+    return switchStackWithAnimation(stackId, group, current, next, if (delta >= 0) 1 else -1)
+  }
+
+  private fun switchStackWithAnimation(
+    stackId: String,
+    group: List<WidgetPanelItem>,
+    currentIndex: Int,
+    nextIndex: Int,
+    direction: Int,
+  ): Boolean {
+    val outgoingView = findChildByWidgetId(group[currentIndex].appWidgetId)
+    val incomingView = findChildByWidgetId(group[nextIndex].appWidgetId)
+    activeStackIndexMap[stackId] = nextIndex
+
+    if (outgoingView == null || incomingView == null || outgoingView == incomingView) {
+      requestLayout()
+      invalidate()
+      return true
+    }
+
+    val slideDist = (outgoingView.width.takeIf { it > 0 } ?: currentGridStepPx.coerceAtLeast(100)) * 0.35f
+    val interp = android.view.animation.DecelerateInterpolator()
+    val durationMs = 200L
+
+    animatingStackViews.add(outgoingView.item.appWidgetId)
+    animatingStackViews.add(incomingView.item.appWidgetId)
+
+    outgoingView.animate().cancel()
+    incomingView.animate().cancel()
+
+    incomingView.visibility = View.VISIBLE
+    incomingView.setStackIndicator(nextIndex, group.size)
+    if (currentGridStepPx > 0) {
+      val incomingItem = incomingView.item
+      val childW = incomingView.previewLayoutWidthPx(currentGridStepPx)
+      val childH = incomingView.previewLayoutHeightPx(currentGridStepPx)
+      incomingView.measure(
+        MeasureSpec.makeMeasureSpec(childW, MeasureSpec.EXACTLY),
+        MeasureSpec.makeMeasureSpec(childH, MeasureSpec.EXACTLY),
+      )
+      val left = paddingLeft + incomingItem.x * currentGridStepPx
+      val top = paddingTop + incomingItem.y * currentGridStepPx
+      incomingView.layout(left, top, left + childW, top + childH)
+    }
+    incomingView.translationX = direction * slideDist
+    incomingView.alpha = 0f
+    incomingView.bringToFront()
+    incomingView.animate()
+      .translationX(0f)
+      .alpha(1f)
+      .setDuration(durationMs)
+      .setInterpolator(interp)
+      .withEndAction {
+        animatingStackViews.remove(incomingView.item.appWidgetId)
+        incomingView.translationX = 0f
+        incomingView.alpha = 1f
+      }
+      .start()
+
+    outgoingView.animate()
+      .translationX(-direction * slideDist)
+      .alpha(0f)
+      .setDuration(durationMs)
+      .setInterpolator(interp)
+      .withEndAction {
+        animatingStackViews.remove(outgoingView.item.appWidgetId)
+        outgoingView.translationX = 0f
+        outgoingView.alpha = 1f
+        val nowActive = activeStackIndexMap[stackId]
+        if (nowActive != currentIndex) {
+          outgoingView.visibility = View.GONE
+          outgoingView.setStackIndicator(0, 1)
+        }
+      }
+      .start()
+
+    invalidate()
+    return true
+  }
+
+  fun updateDragStackTargetHighlight(targetId: Int?) {
+    if (dragStackTargetId == targetId) return
+    dragStackTargetId = targetId
+    for (i in 0 until childCount) {
+      val child = getChildAt(i) as? WidgetCardContainer ?: continue
+      child.setStackTargetHighlighted(targetId != null && child.item.appWidgetId == targetId)
+    }
+    val hint = if (targetId != null) {
+      val page = canvasPage
+      val target = page?.items?.firstOrNull { it.appWidgetId == targetId }
+      if (target != null && page != null) {
+        val existingCount = if (target.isStacked) WidgetPanelStackLogic.stackItems(page, target.stackId).size else 0
+        if (existingCount > 1) {
+          "松手加入堆叠 ($existingCount→${existingCount + 1})"
+        } else {
+          "松手叠放到「${target.label.ifBlank { target.componentType.ifBlank { "组件" } }}」"
+        }
+      } else null
+    } else null
+    onStackHintChanged?.invoke(hint)
+  }
+
+  internal fun findBestStackTargetId(dragging: WidgetCardContainer): Int? {
+    val moving = WidgetPanelStackLogic.RectF(
+      left = dragging.left + dragging.translationX,
+      top = dragging.top + dragging.translationY,
+      right = dragging.right + dragging.translationX,
+      bottom = dragging.bottom + dragging.translationY,
+    )
+    var bestId: Int? = null
+    var bestRatio = 0f
+    for (i in 0 until childCount) {
+      val candidate = getChildAt(i) as? WidgetCardContainer ?: continue
+      if (candidate == dragging || candidate.visibility != View.VISIBLE) continue
+      if (dragging.item.isStacked && candidate.item.stackId == dragging.item.stackId) continue
+      val targetRect = WidgetPanelStackLogic.RectF(
+        left = candidate.left + candidate.translationX,
+        top = candidate.top + candidate.translationY,
+        right = candidate.right + candidate.translationX,
+        bottom = candidate.bottom + candidate.translationY,
+      )
+      val ratio = WidgetPanelStackLogic.computeStackOverlapRatio(moving, targetRect) ?: continue
+      if (ratio > bestRatio) {
+        bestRatio = ratio
+        bestId = candidate.item.appWidgetId
+      }
+    }
+    return bestId
+  }
+
+  fun dissolveStackAndCommit(stackId: String) {
+    val page = canvasPage ?: return
+    val updated = WidgetPanelStackLogic.dissolveStack(page, stackId)
+    if (updated != page) {
+      activeStackIndexMap.remove(stackId)
+      commitPageChange(updated)
+    }
+  }
+
+  fun deleteStackAndCommit(stackId: String) {
+    val page = canvasPage ?: return
+    val updated = WidgetPanelStackLogic.deleteStack(page, stackId)
+    if (updated != page) {
+      activeStackIndexMap.remove(stackId)
+      commitPageChange(updated)
+    }
+  }
+
+  fun toggleStackLoopAndCommit(stackId: String) {
+    val page = canvasPage ?: return
+    val group = WidgetPanelStackLogic.stackItems(page, stackId)
+    if (group.isEmpty()) return
+    val nextDisabled = !group.first().stackLoopDisabled
+    val updated = WidgetPanelStackLogic.setStackLoopDisabled(page, stackId, nextDisabled)
+    commitPageChange(updated)
+  }
+
+  fun ejectStackItemAndCommit(stackId: String, appWidgetId: Int) {
+    val page = canvasPage ?: return
+    val updated = WidgetPanelStackLogic.ejectFromStack(page, stackId, appWidgetId)
+    if (updated != page) {
+      val remaining = WidgetPanelStackLogic.stackItems(updated, stackId)
+      if (remaining.size <= 1) activeStackIndexMap.remove(stackId)
+      else activeStackIndexMap[stackId] = (activeStackIndexMap[stackId] ?: 0).coerceIn(0, remaining.lastIndex)
+      commitPageChange(updated)
+    }
+  }
+
+  fun reorderStackAndCommit(stackId: String, orderedIds: List<Int>) {
+    val page = canvasPage ?: return
+    val updated = WidgetPanelStackLogic.reorderStack(page, stackId, orderedIds)
+    if (updated != page) {
+      commitPageChange(updated)
+    }
+  }
+
+  fun removeStackSingleItemAndCommit(stackId: String, appWidgetId: Int) {
+    val page = canvasPage ?: return
+    val removedPage = WidgetPanelStackLogic.normalizeSingleItemStacks(
+      page.copy(items = page.items.filterNot { it.appWidgetId == appWidgetId }),
+    )
+    removeWidgetCard(appWidgetId)
+    val remaining = WidgetPanelStackLogic.stackItems(removedPage, stackId)
+    if (remaining.size <= 1) activeStackIndexMap.remove(stackId)
+    else activeStackIndexMap[stackId] = (activeStackIndexMap[stackId] ?: 0).coerceIn(0, remaining.lastIndex)
+    commitPageChange(removedPage)
+  }
+
   fun addWidgetCard(hostContext: Context, item: WidgetPanelItem): WidgetCardContainer {
     val hostView = if (item.itemType == ITEM_TYPE_WIDGET) {
       WidgetPopupHost.obtainHostView(hostContext, item.appWidgetId)
     } else null
     val container = WidgetCardContainer(context, item, hostView).apply {
       onDelete = {
-        val widgetId = this.item.appWidgetId
-        removeWidgetCard(widgetId)
-        onItemRemoved?.invoke(widgetId)
+        val current = this.item
+        val page = canvasPage
+        val stackCount = if (current.isStacked && page != null) {
+          WidgetPanelStackLogic.stackItems(page, current.stackId).size
+        } else 0
+        if (stackCount > 1 && onStackRemoveRequested != null) {
+          onStackRemoveRequested?.invoke(current.stackId, current, stackCount)
+        } else {
+          val widgetId = current.appWidgetId
+          removeWidgetCard(widgetId)
+          onItemRemoved?.invoke(widgetId)
+        }
       }
       onConfigure = { onConfigureWidget?.invoke(item.appWidgetId) }
+      onEditItem = { onItemEditRequested?.invoke(this.item) }
+      onStackManage = { stackId -> onStackManageRequested?.invoke(stackId) }
+      onCycleStack = { if (this.item.isStacked) cycleStack(this.item.stackId, 1) }
       onResize = { spanX, spanY ->
         commitItemChange(this.item.copy(spanX = spanX, spanY = spanY))
       }
@@ -245,12 +507,13 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
   fun commitItemChange(item: WidgetPanelItem) {
     val page = canvasPage ?: return
     if (!WidgetPanelGridLogic.isAreaFree(
-        page,
-        item.x,
-        item.y,
-        item.spanX,
-        item.spanY,
-        item.appWidgetId,
+        page = page,
+        x = item.x,
+        y = item.y,
+        spanX = item.spanX,
+        spanY = item.spanY,
+        ignoreWidgetId = item.appWidgetId,
+        ignoreStackId = item.stackId.takeIf { it.isNotBlank() },
       )
     ) {
       requestLayout()
@@ -270,13 +533,19 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
   }
 
   fun commitPageChange(updatedPage: WidgetPanelPage) {
-    canvasPage = updatedPage
-    lastBindKey = WidgetCanvasLayoutGeometry.bindKeyFor(updatedPage)
-    WidgetCanvasLayoutGeometry.syncItemsFromPage(this, updatedPage)
+    val neededRowCount = updatedPage.items.maxOfOrNull { it.y + it.spanY } ?: updatedPage.rowCount
+    val normalizedPage = if (neededRowCount > updatedPage.rowCount) {
+      updatedPage.copy(rowCount = neededRowCount)
+    } else {
+      updatedPage
+    }
+    canvasPage = normalizedPage
+    lastBindKey = WidgetCanvasLayoutGeometry.bindKeyFor(normalizedPage)
+    WidgetCanvasLayoutGeometry.syncItemsFromPage(this, normalizedPage)
     syncDynamicRowCount()
     requestLayout()
     invalidate()
-    onPageCommitted?.invoke(updatedPage)
+    onPageCommitted?.invoke(normalizedPage)
   }
 
   fun applyDragLiveReorderPreview() {
@@ -299,17 +568,54 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
       val targetTop = paddingTop + targetItem.y * step
       val targetTransX = (targetLeft - child.left).toFloat()
       val targetTransY = (targetTop - child.top).toFloat()
+      val prev = lastLiveTargetTranslations[child.item.appWidgetId]
+      if (prev != null && kotlin.math.abs(prev.first - targetTransX) < 0.5f && kotlin.math.abs(prev.second - targetTransY) < 0.5f) {
+        continue
+      }
+      lastLiveTargetTranslations[child.item.appWidgetId] = targetTransX to targetTransY
 
+      val distPx = kotlin.math.hypot(
+        (targetTransX - child.translationX).toDouble(),
+        (targetTransY - child.translationY).toDouble(),
+      )
+      val adaptiveDuration = (distPx / 2.2).toLong().coerceIn(280L, 480L)
+      child.animate().cancel()
       child.animate()
         .translationX(targetTransX)
         .translationY(targetTransY)
-        .setDuration(160)
-        .setInterpolator(android.view.animation.DecelerateInterpolator())
+        .setDuration(adaptiveDuration)
+        .setInterpolator(android.view.animation.PathInterpolator(0.35f, 0f, 0.25f, 1f))
+        .start()
+    }
+  }
+
+  /** 松手时把其余卡片平滑过渡到最终目标页的格位，避免先硬切归零再跳位。 */
+  fun animateAllChildrenToPage(
+    targetPage: WidgetPanelPage,
+    excluded: WidgetCardContainer,
+    durationMs: Long,
+  ) {
+    val step = currentGridStepPx
+    if (step <= 0) return
+    val interp = android.view.animation.PathInterpolator(0.35f, 0f, 0.25f, 1f)
+    for (i in 0 until childCount) {
+      val child = getChildAt(i) as? WidgetCardContainer ?: continue
+      if (child == excluded) continue
+      val targetItem = targetPage.items.find { it.appWidgetId == child.item.appWidgetId } ?: child.item
+      val targetTransX = (paddingLeft + targetItem.x * step - child.left).toFloat()
+      val targetTransY = (paddingTop + targetItem.y * step - child.top).toFloat()
+      child.animate().cancel()
+      child.animate()
+        .translationX(targetTransX)
+        .translationY(targetTransY)
+        .setDuration(durationMs)
+        .setInterpolator(interp)
         .start()
     }
   }
 
   fun resetAllChildrenLiveTranslations() {
+    lastLiveTargetTranslations.clear()
     for (i in 0 until childCount) {
       val child = getChildAt(i) as? WidgetCardContainer ?: continue
       if (child != draggingChild) {
@@ -331,6 +637,7 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
   internal fun findTouchTarget(x: Float, y: Float): WidgetCardContainer? {
     for (i in childCount - 1 downTo 0) {
       val child = getChildAt(i) as? WidgetCardContainer ?: continue
+      if (child.visibility != View.VISIBLE) continue
       val localX = x - child.left - child.translationX
       val localY = y - child.top - child.translationY
       if (child.isTouchOnChrome(localX, localY)) return child
@@ -410,9 +717,23 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
       0
     }
 
-    val desiredCellPx = if ((canvasPage?.cellWidthDp ?: 0) > 0) {
-      (canvasPage!!.cellWidthDp * resources.displayMetrics.density).roundToInt()
-    } else 0
+    val desiredCellPx = previewCellWidthDpOverride?.let { smoothDp ->
+      (smoothDp * resources.displayMetrics.density).roundToInt()
+    } ?: canvasPage?.let { page ->
+      val dm = resources.displayMetrics
+      val isPortrait = resources.configuration.orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE
+      if (page.hasLayoutPercentOverrides && dm.heightPixels > 0) {
+        val resolved = WidgetPanelLayoutMath.resolveMetrics(
+          page = page,
+          screenWidthDp = dm.widthPixels / dm.density,
+          screenHeightDp = dm.heightPixels / dm.density,
+          isPortrait = isPortrait,
+        )
+        (resolved.cellWidthDp * dm.density).roundToInt()
+      } else if (page.cellWidthDp > 0) {
+        (page.cellWidthDp * dm.density).roundToInt()
+      } else 0
+    } ?: 0
 
     // 固定单元宽度只在放不下时按可用宽度收缩，避免最右一列被容器裁掉。
     currentGridStepPx = WidgetGridMetrics.resolveGridStepPx(
@@ -438,8 +759,42 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
     }
     setMeasuredDimension(measuredW, measuredH)
 
+    val visibleRowLimit = maxOf(canvasPage?.rowCount ?: pageRowCount, canvasPage?.visibleRowCount ?: 1)
+    val page = canvasPage
+    // 对齐 12.7：同一 stackId 只渲染当前激活那一张并下发指示点计数，其余同槽项设为 GONE。
+    val stackGroups = page?.items
+      ?.filter { it.isStacked }
+      ?.groupBy { it.stackId }
+      ?.mapValues { (_, list) ->
+        list.sortedWith(compareBy<WidgetPanelItem> { it.stackOrder }.thenBy { it.appWidgetId })
+      }
+      .orEmpty()
     for (i in 0 until childCount) {
       val child = getChildAt(i) as? WidgetCardContainer ?: continue
+      val inGrid = WidgetPanelLayoutMath.isItemVisibleInGrid(
+        item = child.item,
+        columnCount = pageColumnCount,
+        rowCount = visibleRowLimit,
+      )
+      val stackGroup = if (child.item.isStacked) stackGroups[child.item.stackId] else null
+      val visible = if (!inGrid) {
+        false
+      } else if (stackGroup != null && stackGroup.size > 1) {
+        val activeIdx = (activeStackIndexMap[child.item.stackId] ?: 0).coerceIn(0, stackGroup.lastIndex)
+        activeStackIndexMap[child.item.stackId] = activeIdx
+        val isActive = stackGroup[activeIdx].appWidgetId == child.item.appWidgetId
+        if (isActive) {
+          child.setStackIndicator(activeIdx, stackGroup.size)
+        } else {
+          child.setStackIndicator(0, 1)
+        }
+        isActive
+      } else {
+        child.setStackIndicator(0, 1)
+        true
+      }
+      child.visibility = if (visible || child.item.appWidgetId in animatingStackViews) View.VISIBLE else View.GONE
+      if (!visible && child.item.appWidgetId !in animatingStackViews) continue
       val childW = child.previewLayoutWidthPx(currentGridStepPx)
       val childH = child.previewLayoutHeightPx(currentGridStepPx)
       child.measure(
@@ -452,7 +807,7 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
   override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
     for (i in 0 until childCount) {
       val child = getChildAt(i) as? WidgetCardContainer ?: continue
-      if (child == draggingChild) continue
+      if (child == draggingChild || child.visibility == View.GONE) continue
       val item = child.item
       val left = paddingLeft + item.x * currentGridStepPx
       val top = paddingTop + item.y * currentGridStepPx
@@ -484,6 +839,7 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
 
   override fun onDraw(canvas: Canvas) {
     super.onDraw(canvas)
+    if (suppressGridDots) return
     if (currentGridStepPx <= 0) return
     val step = currentGridStepPx.toFloat()
     val radiusPx = (if (editMode) 2.5f else 2f) * resources.displayMetrics.density
@@ -502,6 +858,38 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
 
     if (!editMode) return
 
+    // 编辑态绘制多成员堆叠的并集包围框：当前显示的成员小于堆叠最大范围时，仍按最大占位显示外框。
+    canvasPage?.let { page ->
+      val stackedIds = page.items
+        .asSequence()
+        .filter { it.isStacked }
+        .groupBy { it.stackId }
+        .filterValues { it.size > 1 }
+        .keys
+      for (stackId in stackedIds) {
+        val bounds = WidgetPanelStackLogic.stackBounds(page, stackId) ?: continue
+        val group = WidgetPanelStackLogic.stackItems(page, stackId)
+        val activeIdx = (activeStackIndexMap[stackId] ?: 0).coerceIn(0, group.lastIndex)
+        val activeItem = group[activeIdx]
+        val matchesActive =
+          bounds.left == activeItem.x &&
+            bounds.top == activeItem.y &&
+            bounds.right == activeItem.x + activeItem.spanX &&
+            bounds.bottom == activeItem.y + activeItem.spanY
+        if (matchesActive) continue
+        val activeChild = findChildByWidgetId(activeItem.appWidgetId)
+        val offsetX = if (activeChild == draggingChild && activeChild != null) activeChild.translationX else 0f
+        val offsetY = if (activeChild == draggingChild && activeChild != null) activeChild.translationY else 0f
+        val left = paddingLeft + bounds.left * step + offsetX
+        val top = paddingTop + bounds.top * step + offsetY
+        val right = paddingLeft + bounds.right * step + offsetX
+        val bottom = paddingTop + bounds.bottom * step + offsetY
+        stackBoundsRect.set(left, top, right, bottom)
+        canvas.drawRoundRect(stackBoundsRect, cornerRadius, cornerRadius, stackBoundsFillPaint)
+        canvas.drawRoundRect(stackBoundsRect, cornerRadius, cornerRadius, stackBoundsStrokePaint)
+      }
+    }
+
     for (i in 0 until childCount) {
       val child = getChildAt(i) as? WidgetCardContainer ?: continue
       if (!child.isPreviewingResize()) continue
@@ -510,7 +898,15 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
       val spanY = child.layoutSpanY()
       val page = canvasPage
       val isFree = page == null ||
-        WidgetPanelGridLogic.isAreaFree(page, item.x, item.y, spanX, spanY, item.appWidgetId)
+        WidgetPanelGridLogic.isAreaFree(
+          page = page,
+          x = item.x,
+          y = item.y,
+          spanX = spanX,
+          spanY = spanY,
+          ignoreWidgetId = item.appWidgetId,
+          ignoreStackId = item.stackId.takeIf { it.isNotBlank() },
+        )
       val left = paddingLeft + item.x * step
       val top = paddingTop + item.y * step
       val right = left + spanX * step
@@ -525,12 +921,42 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
     if (draggingChild != null && hoverCellX >= 0 && hoverCellY >= 0) {
       val item = draggingItem!!
       val page = canvasPage ?: return
-      val isFree = WidgetPanelGridLogic.isAreaFree(page, hoverCellX, hoverCellY, item.spanX, item.spanY, item.appWidgetId)
-      dragPreviewPaint.color = if (isFree) 0x664CAF50 else 0x66F44336
-      val left = paddingLeft + hoverCellX * step
-      val top = paddingTop + hoverCellY * step
-      val right = left + item.spanX * step
-      val bottom = top + item.spanY * step
+      val unionBounds = if (item.isStacked) {
+        WidgetPanelStackLogic.stackBounds(page, item.stackId)
+      } else {
+        null
+      }
+      val previewSpanX = unionBounds?.spanX ?: item.spanX
+      val previewSpanY = unionBounds?.spanY ?: item.spanY
+      val previewLeftCell = if (unionBounds != null) {
+        (hoverCellX - (item.x - unionBounds.left)).coerceIn(0, (page.columnCount - previewSpanX).coerceAtLeast(0))
+      } else {
+        hoverCellX
+      }
+      val rowLimit = maxOf(page.rowCount, page.visibleRowCount).coerceAtLeast(1)
+      val previewTopCell = if (unionBounds != null) {
+        (hoverCellY - (item.y - unionBounds.top)).coerceIn(0, (rowLimit - previewSpanY).coerceAtLeast(0))
+      } else {
+        hoverCellY.coerceIn(0, (rowLimit - previewSpanY).coerceAtLeast(0))
+      }
+      val directlyFree = WidgetPanelGridLogic.isAreaFree(
+        page = page,
+        x = previewLeftCell,
+        y = previewTopCell,
+        spanX = previewSpanX,
+        spanY = previewSpanY,
+        ignoreWidgetId = item.appWidgetId,
+        maxRowLimit = rowLimit,
+        ignoreStackId = item.stackId.takeIf { it.isNotBlank() },
+      )
+      val canDrop = directlyFree ||
+        (previewLeftCell == (unionBounds?.left ?: item.x) && previewTopCell == (unionBounds?.top ?: item.y)) ||
+        WidgetPanelGridLogic.moveItemWithAutoSwapOrShift(page, item, hoverCellX, hoverCellY) != page
+      dragPreviewPaint.color = if (canDrop) 0x664CAF50 else 0x66F44336
+      val left = paddingLeft + previewLeftCell * step
+      val top = paddingTop + previewTopCell * step
+      val right = left + previewSpanX * step
+      val bottom = top + previewSpanY * step
       dragPreviewRect.set(left, top, right, bottom)
       canvas.drawRoundRect(dragPreviewRect, cornerRadius, cornerRadius, dragPreviewPaint)
     }

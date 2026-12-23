@@ -36,7 +36,9 @@ data class OverlaySettings(
     val iconPlateModeId: Int = IconPlateMode.SYSTEM_DARK.id,
     val globalIconShape: FvIconShape = FvIconShape.SQUIRCLE,
     val globalIconFillScale: Float = IconFillScaleLimits.DEFAULT_SCALE,
+    val hideShortcutBadge: Boolean = false,
     val themeColorArgb: Int = 0xFF6750A4.toInt(),
+    val cmfSeedArgb: Int = AppSettings.DEFAULT_CMF_SEED_COLOR,
     val dynamicColorEnabled: Boolean = true,
     val themePaletteStyleId: Int = ThemePaletteStyle.TONAL_SPOT.id,
     val themeModeId: Int = AppThemeMode.SYSTEM.id,
@@ -97,6 +99,10 @@ data class OverlaySettings(
     val floatBallPickPanelStyle: PickResultPanelStyle = PickResultPanelStyle.TAB_PAGED,
     /** 取词文本工具条来源芯片外观。 */
     val floatBallPickSourceChipStyle: PickResultSourceChipStyle = PickResultSourceChipStyle.PILL,
+    /** 取词面板顶部页签去掉胶囊底/选中白块，只留图标与文字。 */
+    val floatBallPickTabHeaderPlain: Boolean = false,
+    val floatBallPickTextSourcePreference: PickResultTextSourcePreference =
+        PickResultTextSourcePreference.AUTO,
     val floatBallPickPanelPlacement: PickResultPanelPlacement = PickResultPanelPlacement.BOTTOM_DOCKED,
     val floatBallPickPanelCustomBottomInsetDp: Float = 0f,
     val floatBallPickSearchGridDefaultState: PickResultSearchGridDefaultState = PickResultSearchGridDefaultState.REMEMBER_LAST,
@@ -189,6 +195,8 @@ data class OverlaySettings(
     val clipboardFloatAutoCloseSeconds: Int = 0,
     /** 从贴边指示条打开收纳面板时先显示哪个页签，见 [StashPanelHandleOpenTab]。 */
     val stashPanelHandleOpenTab: StashPanelHandleOpenTab = StashPanelHandleOpenTab.CLIPBOARD,
+    val customIndexJson: String = "",
+    val customWidgetPanelId: String = "",
     /** 侧拉面板宽度档位，见 [StashPanelWidthMode]。 */
     val stashPanelWidthMode: StashPanelWidthMode = StashPanelWidthMode.STANDARD,
     val stashPanelHeightMode: StashPanelHeightMode = StashPanelHeightMode.FULL,
@@ -377,7 +385,9 @@ data class OverlaySettings(
         fun from(settings: AppSettings): OverlaySettings = OverlaySettings(
             globalIconShape = settings.globalIconShape,
             globalIconFillScale = settings.globalIconFillScale,
+            hideShortcutBadge = settings.hideShortcutBadge,
             themeColorArgb = settings.themeColorArgb,
+            cmfSeedArgb = settings.cmfSeedArgb,
             dynamicColorEnabled = settings.dynamicColorEnabled,
             themePaletteStyleId = settings.themePaletteStyleId,
             themeModeId = settings.themeModeId,
@@ -433,6 +443,8 @@ data class OverlaySettings(
             floatBallPickTextFirstPanel = settings.floatBallPickTextFirstPanel,
             floatBallPickPanelStyle = settings.floatBallPickPanelStyle,
             floatBallPickSourceChipStyle = settings.floatBallPickSourceChipStyle,
+            floatBallPickTabHeaderPlain = settings.floatBallPickTabHeaderPlain,
+            floatBallPickTextSourcePreference = settings.floatBallPickTextSourcePreference,
             floatBallPickPanelPlacement = settings.floatBallPickPanelPlacement,
             floatBallPickPanelCustomBottomInsetDp = settings.floatBallPickPanelCustomBottomInsetDp,
             floatBallPickSearchGridDefaultState = settings.floatBallPickSearchGridDefaultState,
@@ -514,6 +526,8 @@ data class OverlaySettings(
             clipboardFloatAutoDimWhenUnfocused = settings.clipboardFloatAutoDimWhenUnfocused,
             clipboardFloatAutoCloseSeconds = settings.clipboardFloatAutoCloseSeconds,
             stashPanelHandleOpenTab = settings.stashPanelHandleOpenTab,
+        customIndexJson = settings.customIndexJson,
+        customWidgetPanelId = settings.customWidgetPanelId,
             stashPanelWidthMode = settings.stashPanelWidthMode,
             stashPanelHeightMode = settings.stashPanelHeightMode,
             stashPanelCustomWidthFraction = settings.stashPanelCustomWidthFraction,

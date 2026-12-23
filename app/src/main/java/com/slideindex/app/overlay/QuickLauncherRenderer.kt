@@ -603,6 +603,7 @@ internal class QuickLauncherRenderer(
                 showShortcutBadge = item.showsShortcutBadge(),
                 showShellCommandBadge = item.showsShellCommandBadge(host.settings().shellCommands),
                 showMacroBadge = item.showsMacroBadge(),
+                toggleState = toggleStateFor(item),
                 isClone = item.isCloneTarget(host.context),
                 longPressArmed = recordCells &&
                     index == host.panelGridSession().highlightedIndex &&
@@ -794,6 +795,7 @@ internal class QuickLauncherRenderer(
             showShortcutBadge = item.showsShortcutBadge(),
             showShellCommandBadge = item.showsShellCommandBadge(host.settings().shellCommands),
             showMacroBadge = item.showsMacroBadge(),
+            toggleState = toggleStateFor(item),
             isClone = item.isCloneTarget(host.context),
             iconSize = quickLauncherGridIconSize * scale,
             iconTopInset = quickLauncherGridIconTopInset * scale,
@@ -873,6 +875,7 @@ internal class QuickLauncherRenderer(
         showShortcutBadge: Boolean = false,
         showShellCommandBadge: Boolean = false,
         showMacroBadge: Boolean = false,
+        toggleState: Boolean? = null,
         isClone: Boolean = false,
         longPressArmed: Boolean = false,
         iconSize: Float = quickLauncherGridIconSize,
@@ -939,7 +942,7 @@ internal class QuickLauncherRenderer(
                 cellInitialPaint
             )
         }
-        if (showShortcutBadge) {
+        if (showShortcutBadge && !host.settings().hideShortcutBadge) {
             ShortcutBadgeRenderer.draw(
                 canvas,
                 iconCenterX,
@@ -966,6 +969,11 @@ internal class QuickLauncherRenderer(
                 iconSize,
                 1f,
                 host.dp(1f)
+            )
+        }
+        if (toggleState != null && com.slideindex.app.overlay.ToggleActionState.isDotEnabled(host.context)) {
+            com.slideindex.app.overlay.drawToggleStateDotTopLeft(
+                canvas, iconCenterX, iconCenterY, iconSize, toggleState, host.dp(1f),
             )
         }
         // 分身黄点：画在图标形状裁剪之外，圆形图标用 45° 圆内安全位
@@ -1207,6 +1215,7 @@ internal class QuickLauncherRenderer(
                 showShortcutBadge = child.showsShortcutBadge(),
                 showShellCommandBadge = child.showsShellCommandBadge(host.settings().shellCommands),
                 showMacroBadge = child.showsMacroBadge(),
+                toggleState = toggleStateFor(child),
                 isClone = child.isCloneTarget(host.context),
                 longPressArmed = childGlobalIndex == ctrl.folderHighlightLocalIndex && ctrl.folderLongPressArmed,
                 labelMaxWidth = folderLayout.cellW - gridCellInset * 2
@@ -1281,12 +1290,21 @@ internal class QuickLauncherRenderer(
             showShortcutBadge = item.showsShortcutBadge(),
             showShellCommandBadge = item.showsShellCommandBadge(host.settings().shellCommands),
             showMacroBadge = item.showsMacroBadge(),
+            toggleState = toggleStateFor(item),
             isClone = item.isCloneTarget(host.context),
             iconSize = quickLauncherGridIconSize * scale,
             iconTopInset = quickLauncherGridIconTopInset * scale,
             iconLabelGap = quickLauncherGridIconLabelGap * scale,
             labelMaxWidth = (ctrl.quickLauncherCellWidth - gridCellInset * 2) * scale
         )
+    }
+
+    /** 快速启动器/文件夹格子里的开关动作：读真实状态给渲染器画状态点。 */
+    private fun toggleStateFor(item: QuickLauncherItem): Boolean? {
+        if (item.type != QuickLauncherItemType.ACTION) return null
+        val action = QuickLauncherItemCodec.parseActionPayload(item.payload) ?: return null
+        if (!com.slideindex.app.overlay.ToggleActionState.isStateful(action)) return null
+        return com.slideindex.app.overlay.ToggleActionState.read(host.context, action)
     }
 
     private fun ellipsize(text: String, maxWidth: Float): String {

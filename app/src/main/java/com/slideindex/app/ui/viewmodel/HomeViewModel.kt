@@ -145,6 +145,10 @@ class HomeViewModel @AssistedInject constructor(
         settingsRepository.setThemeColor(color)
     }
 
+    fun setCmfSeedArgb(color: Int) = launchSettingsWrite {
+        settingsRepository.setCmfSeedArgb(color)
+    }
+
     fun setThemePaletteStyle(style: ThemePaletteStyle) = launchSettingsWrite {
         settingsRepository.setThemePaletteStyle(style)
     }
@@ -182,6 +186,11 @@ class HomeViewModel @AssistedInject constructor(
             com.slideindex.app.settings.IconFillScaleLimits.normalize(scale)
         runCatching { com.slideindex.app.overlay.ringlauncher.RingLauncherOverlayWindow.refreshFromSettings() }
         settingsRepository.setGlobalIconFillScale(scale)
+    }
+
+    /** 全局隐藏快捷方式蓝白闪电角标；仅影响绘制，不改动作/数据。 */
+    fun setHideShortcutBadge(hidden: Boolean) = launchSettingsWrite {
+        settingsRepository.setHideShortcutBadge(hidden)
     }
 
     fun setThemeColorSpec(spec: AppColorSpec) = launchSettingsWrite {
@@ -259,6 +268,22 @@ class HomeViewModel @AssistedInject constructor(
 
     fun setExpandPanelBlurMode(mode: com.slideindex.app.settings.OverlayBlurMode) = launchSettingsWrite {
         settingsRepository.setExpandPanelBlurModeId(mode.id)
+    }
+
+    fun setExpandPanelCentered(centered: Boolean) = launchSettingsWrite {
+        settingsRepository.setExpandPanelCentered(centered)
+    }
+
+    fun setExpandPanelBottomMarginDp(marginDp: Int) = launchSettingsWrite {
+        settingsRepository.setExpandPanelBottomMarginDp(marginDp)
+    }
+
+    fun setShowToggleStateDots(enabled: Boolean) = launchSettingsWrite {
+        settingsRepository.setShowToggleStateDots(enabled)
+    }
+
+    fun setShowToggleStateToast(enabled: Boolean) = launchSettingsWrite {
+        settingsRepository.setShowToggleStateToast(enabled)
     }
 
     fun setStashPanelBlurMode(mode: com.slideindex.app.settings.OverlayBlurMode) = launchSettingsWrite {

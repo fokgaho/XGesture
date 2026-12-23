@@ -9,11 +9,16 @@ sealed interface AppNavKey : NavKey {
     // Home tab
     @Serializable data object HomeMain : AppNavKey
     @Serializable data object HomeInteractionAppearance : AppNavKey
+    @Serializable data object HomeInterfaceTheme : AppNavKey
     @Serializable data object HomeOverlayMaterial : AppNavKey
     @Serializable data object HomeOverlayAdvancedShimmer : AppNavKey
     @Serializable data object HomeHapticSettings : AppNavKey
     @Serializable data object HomeBackgroundPermissions : AppNavKey
     @Serializable data object HomeLayout : AppNavKey
+    @Serializable data object HomeIndexCustomization : AppNavKey
+    @Serializable data class HomeIndexCustomizationPickAction(val editingItemId: String? = null) : AppNavKey
+    @Serializable data object HomeIndexCustomizationPickShortcut : AppNavKey
+    @Serializable data object HomeIndexCustomizationPickApp : AppNavKey
     @Serializable data object HomeHiddenApps : AppNavKey
     @Serializable data object HomePreviousAppBlacklist : AppNavKey
     @Serializable data object HomePreviousAppBlacklistPick : AppNavKey
@@ -676,6 +681,14 @@ sealed interface AppNavKey : NavKey {
     @Serializable data object WidgetPanel : AppNavKey
     /** 编辑指定小组件面板（列表页点进来）。 */
     @Serializable data class WidgetPanelEdit(val pageId: Long = 0L) : AppNavKey
+    /** 编辑指定格子的单击/长按双槽配置。 */
+    @Serializable data class WidgetPanelItemEdit(val pageId: Long, val appWidgetId: Int) : AppNavKey
+    /** 为格子单击/长按槽复用现有「选择操作类型」页面。 */
+    @Serializable data class WidgetPanelItemActionPicker(
+        val pageId: Long,
+        val appWidgetId: Int,
+        val isLongPress: Boolean,
+    ) : AppNavKey
     @Serializable data object FloatingPointer : AppNavKey
     @Serializable data object StashClipboard : AppNavKey
     @Serializable data object ClipboardMonitoringSettings : AppNavKey
@@ -788,6 +801,7 @@ sealed interface AppNavKey : NavKey {
 
     /** 「库 → 微件组件 · 运行情况」的配置页。 */
     @Serializable data object RunningStatusSettings : AppNavKey
+    @Serializable data object CustomWidgetComponentSettings : AppNavKey
     @Serializable data class CloudTranslateModelPicker(val providerId: String) : AppNavKey
     @Serializable data object FloatBallSearchEngine : AppNavKey
     @Serializable data object FloatBallSearchEnginePresetPicker : AppNavKey

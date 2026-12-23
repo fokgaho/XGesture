@@ -79,6 +79,7 @@ import com.slideindex.app.settings.withUpdatedTriggerHandleEdgeWidth
 import com.slideindex.app.settings.withUpdatedTriggerHandleEnabled
 import com.slideindex.app.ui.HapticSettingsScreen
 import com.slideindex.app.ui.InteractionAppearanceSettingsScreen
+import com.slideindex.app.ui.InterfaceThemeSettingsScreen
 import com.slideindex.app.ui.BackgroundPermissionsScreen
 import com.slideindex.app.ui.CornerGestureInteractionScreen
 import com.slideindex.app.ui.CornerGestureSettingsScreen
@@ -272,15 +273,19 @@ fun NavEntryBuilder.homeNavEntries(ctx: MainNavContext) {
                 viewModel.setKeyboardTriggerNarrowPercent(percent, isLandscape)
             },
             onBack = { ctx.navigateBackTo(AppNavKey.HomeMain) },
+            onOpenInterfaceTheme = { ctx.navigate(AppNavKey.HomeInterfaceTheme) },
             onIconPlateModeChange = viewModel::setIconPlateMode,
             onGlobalIconShapeChange = viewModel::setGlobalIconShape,
             onGlobalIconFillScaleChange = viewModel::setGlobalIconFillScale,
+            onHideShortcutBadgeChange = viewModel::setHideShortcutBadge,
+            showToggleStateDots = com.slideindex.app.overlay.rememberOverlayMaterialSpec().showToggleStateDots,
+            onShowToggleStateDotsChange = viewModel::setShowToggleStateDots,
+            showToggleStateToast = com.slideindex.app.overlay.rememberOverlayMaterialSpec().showToggleStateToast,
+            onShowToggleStateToastChange = viewModel::setShowToggleStateToast,
             iconPlateMode = com.slideindex.app.settings.IconPlateMode.fromId(settings.iconPlateModeId),
             onOpenHapticSettings = { ctx.navigate(AppNavKey.HomeHapticSettings) },
             onSwipeDismissEnabledChange = viewModel::setSwipeDismissEnabled,
             onPageTransitionStyleChange = viewModel::setPageTransitionStyle,
-            settingIconPlateEnabled = settings.settingIconPlateEnabled,
-            onSettingIconPlateEnabledChange = viewModel::setSettingIconPlateEnabled,
             onPredictiveBackEnabledChange = { enabled ->
                 viewModel.setPredictiveBackEnabled(enabled)
                 // ⚠️ 这里**只写 true、绝不写 false**：flag 写成 false 会让系统退回"兼容注入 KEYCODE_BACK"，
@@ -295,22 +300,36 @@ fun NavEntryBuilder.homeNavEntries(ctx: MainNavContext) {
                 com.slideindex.app.util.AppLocaleApplier.apply(ctx.activity, language, refreshOverlays = true)
                 ctx.activity.recreateWithoutTransition()
             },
-            onDynamicColorChange = viewModel::setDynamicColorEnabled,
-            onThemeColorChange = viewModel::setThemeColor,
-            onThemePaletteStyleChange = viewModel::setThemePaletteStyle,
+            onOpenOverlayMaterialSettings = { ctx.navigate(AppNavKey.HomeOverlayMaterial) },
+        )
+    }
+
+    hiltEntry<AppNavKey.HomeInterfaceTheme> {
+        val homeEffects = remember(ctx) { MainNavHomeEffects(ctx) }
+        val viewModel: HomeViewModel = hiltViewModel<HomeViewModel, HomeViewModel.Factory> { factory ->
+            factory.create(homeEffects)
+        }
+        val settings by viewModel.homeMainSettings.collectAsStateWithLifecycle()
+        InterfaceThemeSettingsScreen(
+            settings = settings,
+            onBack = { ctx.navigateBackTo(AppNavKey.HomeInteractionAppearance) },
             onThemeModeChange = viewModel::setThemeMode,
             onCustomColorChange = viewModel::setCustomColorEnabled,
             onDarkBackgroundStyleChange = viewModel::setDarkBackgroundStyle,
+            onDynamicColorChange = viewModel::setDynamicColorEnabled,
+            onThemeColorChange = viewModel::setThemeColor,
+            onCmfSeedColorChange = viewModel::setCmfSeedArgb,
+            onThemePaletteStyleChange = viewModel::setThemePaletteStyle,
             onThemeColorSpecChange = viewModel::setThemeColorSpec,
             onBottomNavStyleChange = viewModel::setBottomNavStyle,
             onBottomNavModeChange = viewModel::setBottomNavMode,
             onBottomNavGlassEnabledChange = viewModel::setBottomNavGlassEnabled,
+            onBottomNavBlurRadiusChange = viewModel::setBottomNavBlurRadiusDp,
             onTopAppBarBlurStyleChange = viewModel::setTopAppBarBlurStyle,
             onUiDensityScaleChange = viewModel::setUiDensityScale,
-            onBottomNavBlurRadiusChange = viewModel::setBottomNavBlurRadiusDp,
+            onSettingIconPlateEnabledChange = viewModel::setSettingIconPlateEnabled,
             onBottomNavBlurPreviewChange = ctx.onBottomNavBlurPreviewChange,
             onBottomNavBlurPreviewStop = ctx.onBottomNavBlurPreviewStop,
-            onOpenOverlayMaterialSettings = { ctx.navigate(AppNavKey.HomeOverlayMaterial) },
         )
     }
 
@@ -1976,6 +1995,7 @@ fun NavEntryBuilder.layoutSettingsNavEntries(ctx: MainNavContext) {
             onPanelOpacityChange = viewModel::setPanelOpacity,
             onHideEmptyIndexLettersChange = viewModel::setHideEmptyIndexLetters,
             onOpenHiddenAppsSettings = { ctx.navigate(AppNavKey.HomeHiddenApps) },
+            onOpenIndexCustomization = { ctx.navigate(AppNavKey.HomeIndexCustomization) },
             onLayoutPreviewStart = {
                 ctx.startLayoutPreview(LayoutPreviewContent.INDEX_ONLY)
             },
@@ -2001,6 +2021,149 @@ fun NavEntryBuilder.layoutSettingsNavEntries(ctx: MainNavContext) {
             onBack = { ctx.navigateBackTo(AppNavKey.HomeLayout) },
             onHideApp = viewModel::addHiddenApp,
             onUnhideApp = viewModel::removeHiddenApp,
+        )
+    }
+
+    hiltEntry<AppNavKey.HomeIndexCustomization> {
+        val viewModel: HomeDetailSettingsViewModel = hiltViewModel()
+        val settings by viewModel.settings.collectAsStateWithLifecycle()
+        com.slideindex.app.ui.IndexCustomizationScreen(
+            settings = settings,
+            onUpdate = viewModel::updateIndexCustomization,
+            onPickNewAction = { ctx.navigate(AppNavKey.HomeIndexCustomizationPickAction(editingItemId = null)) },
+            onRepickAction = { itemId -> ctx.navigate(AppNavKey.HomeIndexCustomizationPickAction(editingItemId = itemId)) },
+            onBack = { ctx.navigateBackTo(AppNavKey.HomeLayout) },
+        )
+    }
+
+    hiltEntry<AppNavKey.HomeIndexCustomizationPickShortcut> {
+        val viewModel: HomeDetailSettingsViewModel = hiltViewModel()
+        val settings by viewModel.settings.collectAsStateWithLifecycle()
+        val context = LocalContext.current
+        val returnKey = AppNavKey.HomeIndexCustomization
+        MyShortcutsFolderScreen(
+            activityShortcuts = settings.activityShortcuts,
+            onBack = { ctx.navigateBackTo(returnKey) },
+            onBrowseNewShortcut = { ctx.navigate(AppNavKey.HomeIndexCustomizationPickApp) },
+            currentAction = GestureAction.None,
+            onSelectRadio = { action ->
+                val autoLabel = com.slideindex.app.ui.gesturepicker
+                    .gestureActionLabelText(context, action)
+                viewModel.updateIndexCustomization { current ->
+                    current.copy(
+                        items = current.items + com.slideindex.app.settings.CustomIndexItem(
+                            id = java.util.UUID.randomUUID().toString(),
+                            label = autoLabel,
+                            actionType = action.type.name,
+                            payload = action.payload,
+                        ),
+                    )
+                }
+                ctx.navigateBackTo(returnKey)
+            },
+        )
+    }
+
+    hiltEntry<AppNavKey.HomeIndexCustomizationPickAction> { key ->
+        val viewModel: HomeDetailSettingsViewModel = hiltViewModel()
+        val settings by viewModel.settings.collectAsStateWithLifecycle()
+        val context = LocalContext.current
+        val returnKey = AppNavKey.HomeIndexCustomization
+        val existingItem = remember(settings.customIndexJson, key.editingItemId) {
+            key.editingItemId?.let { id ->
+                com.slideindex.app.settings.IndexCustomizationCodec
+                    .decode(settings.customIndexJson)
+                    .items
+                    .firstOrNull { it.id == id }
+            }
+        }
+        val currentAction = remember(existingItem) {
+            existingItem?.let { item ->
+                val type = com.slideindex.app.gesture.GestureActionType.entries.firstOrNull {
+                    it.name.equals(item.actionType, ignoreCase = true)
+                }
+                type?.let { runCatching { GestureAction.from(it, item.payload) }.getOrNull() }
+            } ?: GestureAction.None
+        }
+        GestureActionPickerScreen(
+            trigger = GestureTriggerType.SHORT_SWIPE_IN,
+            current = currentAction,
+            catalogPolicy = ActionPickerCatalogPolicy.Slot(SlotPickerKind.CornerInnerZone),
+            onDismiss = { ctx.navigateBackTo(returnKey) },
+            onSelect = { action ->
+                if (action !is GestureAction.None) {
+                    val autoLabel = com.slideindex.app.ui.gesturepicker
+                        .gestureActionLabelText(context, action)
+                    val payload = action.payload
+                    viewModel.updateIndexCustomization { current ->
+                        if (key.editingItemId == null) {
+                            current.copy(
+                                items = current.items + com.slideindex.app.settings.CustomIndexItem(
+                                    id = java.util.UUID.randomUUID().toString(),
+                                    label = autoLabel,
+                                    actionType = action.type.name,
+                                    payload = payload,
+                                ),
+                            )
+                        } else {
+                            current.copy(
+                                items = current.items.map { item ->
+                                    if (item.id == key.editingItemId) {
+                                        item.copy(
+                                            label = item.label.ifBlank { autoLabel },
+                                            actionType = action.type.name,
+                                            payload = payload,
+                                        )
+                                    } else {
+                                        item
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
+                ctx.navigateBackTo(returnKey)
+            },
+            onOpenMyShortcuts = { ctx.navigate(AppNavKey.HomeIndexCustomizationPickShortcut) },
+            onOpenPresetShortcuts = { ctx.navigateBackTo(returnKey) },
+            onOpenPickApp = { ctx.navigate(AppNavKey.HomeIndexCustomizationPickApp) },
+            onOpenExecuteShellCommand = { cmd ->
+                val action = GestureAction.ExecuteShellCommand(cmd)
+                viewModel.updateIndexCustomization { current ->
+                    val autoLabel = com.slideindex.app.ui.gesturepicker
+                        .gestureActionLabelText(context, action)
+                    current.copy(
+                        items = current.items + com.slideindex.app.settings.CustomIndexItem(
+                            id = java.util.UUID.randomUUID().toString(),
+                            label = autoLabel,
+                            actionType = action.type.name,
+                            payload = action.payload,
+                        ),
+                    )
+                }
+                ctx.navigateBackTo(returnKey)
+            },
+            pinNoneAtTop = false,
+        )
+    }
+
+    hiltEntry<AppNavKey.HomeIndexCustomizationPickApp> {
+        val viewModel: HomeDetailSettingsViewModel = hiltViewModel()
+        val returnKey = AppNavKey.HomeIndexCustomization
+        ActivityShortcutPickAppScreen(
+            onBack = { ctx.navigateBackTo(returnKey) },
+            onSelectApp = { app ->
+                viewModel.updateIndexCustomization { current ->
+                    val map = current.appOverrides.toMutableMap()
+                    val existing = map[app.packageName]
+                    map[app.packageName] = com.slideindex.app.settings.IndexAppOverride(
+                        label = existing?.label?.takeIf { it.isNotBlank() } ?: app.label,
+                        iconKey = existing?.iconKey,
+                    )
+                    current.copy(appOverrides = map)
+                }
+                ctx.navigateBackTo(returnKey)
+            },
         )
     }
 }

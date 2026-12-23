@@ -32,9 +32,27 @@ object KeyboardTriggerBoundsAdjuster {
         if (imeTop == null || behavior == KeyboardTriggerBehavior.OVERLAY || side.isVerticalEdge) {
             return bounds
         }
+        if (behavior == KeyboardTriggerBehavior.MOVE_UP) {
+            val shiftUpPx = uniformMoveUpPx(bounds, imeTop, density)
+            if (shiftUpPx <= 0) return bounds
+            // 同一侧的所有触钮统一上移同一偏移量，保持相对位置；允许顶部超出屏幕（窗口带 FLAG_LAYOUT_NO_LIMITS）。
+            return bounds.map { bound -> bound.copy(yPx = bound.yPx - shiftUpPx) }
+        }
         return bounds.map { bound ->
             adjustCollapsedBound(bound, behavior, imeTop, density, narrowScale)
         }
+    }
+
+    /** 计算“整体上移”模式的统一上移像素量：取所有触钮底边超出键盘顶边的最大溢出 + 安全间距。 */
+    fun uniformMoveUpPx(
+        bounds: List<CollapsedWindowBounds>,
+        imeTop: Int,
+        density: Float,
+    ): Int {
+        val maxBottom = bounds.maxOfOrNull { it.yPx + it.heightPx } ?: return 0
+        if (!overlapsKeyboard(maxBottom, imeTop)) return 0
+        val marginPx = (MOVE_UP_MARGIN_DP * density).roundToInt()
+        return (maxBottom - imeTop + marginPx).coerceAtLeast(0)
     }
 
     fun adjustRect(
@@ -61,10 +79,8 @@ object KeyboardTriggerBoundsAdjuster {
                 val overflow = copy.bottom - imeTop + marginPx
                 copy.top -= overflow
                 copy.bottom -= overflow
-                if (copy.top < 0) {
-                    copy.bottom -= copy.top
-                    copy.top = 0
-                }
+                // 产品语义是「整体上移」：顶部允许超出屏幕，绝不能因为 top < 0
+                // 又把它推回键盘上方。窗口带 FLAG_LAYOUT_NO_LIMITS，负 top 可直接交给系统裁。
             }
             KeyboardTriggerBehavior.NARROW -> {
                 val currentWidth = copy.right - copy.left
