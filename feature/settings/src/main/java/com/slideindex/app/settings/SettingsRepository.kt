@@ -703,6 +703,7 @@ class SettingsRepository @Inject constructor(
     suspend fun setActivityShortcuts(items: List<com.slideindex.app.activity.ActivityShortcut>) =
         overlay.setActivityShortcuts(items)
     suspend fun setWidgetPanelPages(pages: List<com.slideindex.app.widget.WidgetPanelPage>) = overlay.setWidgetPanelPages(pages)
+    suspend fun removeWidgetPanelItem(pageId: Long, appWidgetId: Int) = overlay.removeWidgetPanelItem(pageId, appWidgetId)
     suspend fun updateWidgetPanelItem(
         pageId: Long,
         appWidgetId: Int,

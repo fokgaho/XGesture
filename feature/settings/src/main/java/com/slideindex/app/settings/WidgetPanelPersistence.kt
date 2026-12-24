@@ -38,4 +38,13 @@ class WidgetPanelPersistence @Inject constructor(
             settingsRepository.setWidgetPanelPages(pages)
         }
     }
+
+    /** 事务内删除单个条目，避免浮层滞后整页快照覆盖掉其它新增条目。 */
+    fun scheduleRemoveItem(pageId: Long, appWidgetId: Int) {
+        applicationScope.launch {
+            writeMutex.withLock {
+                settingsRepository.removeWidgetPanelItem(pageId, appWidgetId)
+            }
+        }
+    }
 }

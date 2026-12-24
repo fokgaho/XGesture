@@ -1145,6 +1145,30 @@ class OverlaySettingsMutator @Inject constructor(
         )
     }
 
+    /**
+     * 事务内按 (pageId, appWidgetId) 最小删除单个条目。
+     *
+     * 浮层删除走整页 setWidgetPanelPages 时，若浮层内存 pages 滞后于 DataStore（例如刚在
+     * 选择器里新增、浮层尚未同步到的条目），整页回写会把那些新增条目一并抹掉，表现为
+     * 「进编辑模式点删除后，别的图标随机消失」。这里在事务内读当前最新 pages，只删目标
+     * 条目并规整单元素堆叠，绝不触碰其它条目。
+     */
+    suspend fun removeWidgetPanelItem(pageId: Long, appWidgetId: Int): Result<Unit> = editor.edit { prefs ->
+        val current = WidgetPanelCodec.decodeAll(
+            prefs[SettingsPreferenceKeys.WIDGET_PANEL_PAGES] ?: emptySet(),
+        )
+        val effective = com.slideindex.app.widget.WidgetPanelDefaults.effectivePages(current)
+        val pageIdx = effective.indexOfFirst { it.id == pageId }
+        if (pageIdx < 0) return@edit
+        val page = effective[pageIdx]
+        if (page.items.none { it.appWidgetId == appWidgetId }) return@edit
+        val removed = com.slideindex.app.widget.WidgetPanelGridLogic.removeItem(page, appWidgetId)
+        val normalized = com.slideindex.app.widget.WidgetPanelStackLogic.normalizeSingleItemStacks(removed)
+        val newPages = effective.toMutableList().also { it[pageIdx] = normalized }
+        logWidgetPanelPagesWrite("removeWidgetPanelItem", effective, newPages)
+        prefs[SettingsPreferenceKeys.WIDGET_PANEL_PAGES] = WidgetPanelCodec.encodeAll(newPages)
+    }
+
     suspend fun setWidgetPanelPages(
         pages: List<com.slideindex.app.widget.WidgetPanelPage>,
     ) = editor.edit { prefs ->

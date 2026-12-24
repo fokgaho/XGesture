@@ -1630,6 +1630,14 @@ class WidgetPopupCardLayout(
                 // 画布自己已经把被删的那张卡摘掉了，这里只需要持久化；
                 // 再 notifyItemChanged 会让整页重新 bind（removeAllViews + 重建所有卡），
                 // 表现为"其他小组件先消失再浮现"。
+                // 关键：走 DataStore 事务内按条目最小删除，不再用浮层内存 pages 整页回写——
+                // 浮层 pages 可能滞后于 DataStore（新加条目还没同步到浮层），整页写回会把
+                // 那些条目一并抹掉（表现为进编辑点删除后别的图标随机消失）。
+                val pageId = pages.getOrNull(position)?.id
+                if (pageId != null) {
+                    deps.widgetPanelPersistence.scheduleRemoveItem(pageId, widgetId)
+                }
+                // 仅在浮层内存里同步移除，保持 UI 与后续操作一致，不触发整页写盘。
                 val updated = WidgetPanelMutator.removeWidgetFromPage(hostContext, pages, position, widgetId).let { list ->
                     val pageNow = list.getOrNull(position) ?: return@let list
                     WidgetPanelMutator.replacePage(
@@ -1638,7 +1646,7 @@ class WidgetPopupCardLayout(
                         WidgetPanelStackLogic.normalizeSingleItemStacks(pageNow),
                     )
                 }
-                persist(updated)
+                pages = WidgetPanelDefaults.effectivePages(updated).toMutableList()
             }
             canvas.onStackHintChanged = { hint ->
                 if (hint != null) onShowStatusMessage?.invoke(hint)
