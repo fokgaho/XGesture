@@ -80,7 +80,9 @@ internal class WidgetCanvasTouchHandler(
         } else if (action == MotionEvent.ACTION_MOVE && pendingPencilChild != null) {
             val dx = event.x - pendingPencilDownX
             val dy = event.y - pendingPencilDownY
-            if (dx * dx + dy * dy > layout.touchSlop * layout.touchSlop) {
+            // 中央铅笔钮仅 24dp，手指微抖即可越过 1× touchSlop；放宽到 2× 避免误判为拖动而点不进配置页。
+            val movedSlop = layout.touchSlop * 2f
+            if (dx * dx + dy * dy > movedSlop * movedSlop) {
                 pendingPencilMoved = true
             }
         } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
@@ -461,9 +463,12 @@ internal class WidgetCanvasTouchHandler(
             val cancel = MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
             layout.deliverTouchToChild(target, cancel)
             cancel.recycle()
-            layout.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+            // 长按图标：配了长按动作就执行；没配则保持原单击动作，
+            // 绝不把「长按图标」当成「长按空白」进编辑模式（编辑模式只由长按空白触发）。
             if (!target.performLongPressAction()) {
-                layout.onLongPressBlank?.invoke()
+                target.performClickAction()
+            } else {
+                layout.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
             }
         }
         layout.postDelayed(layout.pendingBrowseLongPress!!, layout.longPressTimeout)
@@ -1021,8 +1026,8 @@ internal class WidgetCanvasTouchHandler(
         /** 拖动停留超过该时长才触发普通让位预览，避免拖向目标卡片准备叠放时对方瞬间逃跑。 */
         const val LIVE_REORDER_DWELL_MS = 80L
         const val EDGE_AUTO_SCROLL_INTERVAL_MS = 16L
-        /** 编辑态下铅笔按钮短按判定上限，避免长按接近阈值松手时误开配置页。 */
-        const val EDIT_TAP_MAX_MS = 280L
+        /** 编辑态下铅笔按钮短按判定上限；与拖动阈值对齐，消除 280~300ms 既非短按又未拖动的死区。 */
+        const val EDIT_TAP_MAX_MS = 300L
         /** 编辑态下长按拖动触发时长（略快于系统默认 400~500ms，手感更跟手）。 */
         const val EDIT_DRAG_HOLD_MS = 300L
     }

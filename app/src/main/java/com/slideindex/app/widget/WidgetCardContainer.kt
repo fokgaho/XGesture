@@ -449,93 +449,7 @@ class WidgetCardContainer(
           false
         }
       }
-      appView.setOnClickListener {
-        if (!editModeEnabled) {
-          if (item.clickActionPayload.isNotBlank() &&
-            executeConfiguredAction(item.clickActionPayload, item.clickLaunchMode)
-          ) {
-            return@setOnClickListener
-          }
-          if (item.itemType == ITEM_TYPE_ACTION) {
-            val action = com.slideindex.app.launcher.QuickLauncherItemCodec.parseActionPayload(item.intentUri)
-              ?: item.intentUri.toIntOrNull()?.let { id ->
-                runCatching {
-                  com.slideindex.app.gesture.GestureAction.from(
-                    com.slideindex.app.gesture.GestureActionType.fromId(id),
-                    "",
-                  )
-                }.getOrNull()
-              }
-            if (action != null) {
-              com.slideindex.app.overlay.WidgetPopupOverlayWindow.dismiss()
-              val runner = com.slideindex.app.overlay.panels.PanelRuntimeHooks.gestureActionRunner
-              if (runner != null) {
-                val settings = com.slideindex.app.overlay.panels.PanelRuntimeHooks.settingsSnapshot?.invoke(context)
-                  ?: com.slideindex.app.settings.AppSettings()
-                runner.run(
-                  action = action,
-                  settings = settings,
-                  longPressArmed = false,
-                  anchorRawX = null,
-                  anchorRawY = null,
-                  panelSide = null,
-                )
-              } else {
-                com.slideindex.app.service.SlideIndexAccessibilityService.perform(action)
-              }
-            }
-          } else if (item.itemType == ITEM_TYPE_SHORTCUT) {
-            com.slideindex.app.overlay.WidgetPopupOverlayWindow.dismiss()
-            val launched = runCatching {
-              val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as? android.content.pm.LauncherApps
-              launcherApps?.startShortcut(item.packageName, item.shortcutId, null, null, android.os.Process.myUserHandle())
-              true
-            }.getOrDefault(false)
-            if (!launched && item.intentUri.isNotEmpty()) {
-              runCatching {
-                val intent = android.content.Intent.parseUri(item.intentUri, 0).apply {
-                  addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                context.startActivity(intent)
-              }
-            }
-          } else if (item.packageName.isNotEmpty()) {
-            com.slideindex.app.overlay.WidgetPopupOverlayWindow.dismiss()
-            if (item.clickLaunchMode == WidgetPanelItem.LAUNCH_MODE_FREEFORM && item.cloneUserId <= 0) {
-              val settings = com.slideindex.app.overlay.panels.PanelRuntimeHooks.settingsSnapshot?.invoke(context)
-                ?: com.slideindex.app.settings.AppSettings()
-              com.slideindex.app.util.FreeWindowLauncher.launchPackageInFreeWindow(
-                context = context,
-                packageName = item.packageName,
-                settings = settings,
-              )
-            } else if (item.cloneUserId > 0) {
-              // 应用分身：那是另一个 user 下的实例，必须跨 user 启动
-              // （有特权走 shell，没有特权走透明跳板），不能按主实例的 launch intent 起。
-              runCatching {
-                com.slideindex.app.util.CloneAppLauncher.launch(
-                  context,
-                  item.packageName,
-                  item.cloneUserId,
-                )
-              }
-            } else {
-              // 主实例也走与分身同一条链（shell / 前台跳板）；没走通再退回 launchIntent。
-              com.slideindex.app.util.CloneAppLauncher.launchMainAsync(context, item.packageName) {
-                runCatching {
-                  val pm = context.packageManager
-                  val launchIntent = pm.getLaunchIntentForPackage(item.packageName)
-                    ?: android.content.Intent().apply {
-                      component = android.content.ComponentName(item.packageName, item.className)
-                      addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                  context.startActivity(launchIntent)
-                }
-              }
-            }
-          }
-        }
-      }
+      appView.setOnClickListener { performClickAction() }
     } else if (hostView != null) {
       scalableFrame.bindWidget(hostView, item.appWidgetId, item.spanX, item.spanY)
       loadingPlaceholder.visibility = GONE
@@ -1172,9 +1086,98 @@ class WidgetCardContainer(
     onEditItem?.invoke()
   }
 
+  /** 浏览态单击动作；长按未配置长按动作时也复用此入口（保持原点击行为）。 */
+  fun performClickAction() {
+        if (!editModeEnabled) {
+          if (item.clickActionPayload.isNotBlank() &&
+            executeConfiguredAction(item.clickActionPayload, item.clickLaunchMode)
+          ) {
+            return
+          }
+          if (item.itemType == ITEM_TYPE_ACTION) {
+            val action = com.slideindex.app.launcher.QuickLauncherItemCodec.parseActionPayload(item.intentUri)
+              ?: item.intentUri.toIntOrNull()?.let { id ->
+                runCatching {
+                  com.slideindex.app.gesture.GestureAction.from(
+                    com.slideindex.app.gesture.GestureActionType.fromId(id),
+                    "",
+                  )
+                }.getOrNull()
+              }
+            if (action != null) {
+              com.slideindex.app.overlay.WidgetPopupOverlayWindow.dismiss()
+              val runner = com.slideindex.app.overlay.panels.PanelRuntimeHooks.gestureActionRunner
+              if (runner != null) {
+                val settings = com.slideindex.app.overlay.panels.PanelRuntimeHooks.settingsSnapshot?.invoke(context)
+                  ?: com.slideindex.app.settings.AppSettings()
+                runner.run(
+                  action = action,
+                  settings = settings,
+                  longPressArmed = false,
+                  anchorRawX = null,
+                  anchorRawY = null,
+                  panelSide = null,
+                )
+              } else {
+                com.slideindex.app.service.SlideIndexAccessibilityService.perform(action)
+              }
+            }
+          } else if (item.itemType == ITEM_TYPE_SHORTCUT) {
+            com.slideindex.app.overlay.WidgetPopupOverlayWindow.dismiss()
+            val launched = runCatching {
+              val launcherApps = context.getSystemService(Context.LAUNCHER_APPS_SERVICE) as? android.content.pm.LauncherApps
+              launcherApps?.startShortcut(item.packageName, item.shortcutId, null, null, android.os.Process.myUserHandle())
+              true
+            }.getOrDefault(false)
+            if (!launched && item.intentUri.isNotEmpty()) {
+              runCatching {
+                val intent = android.content.Intent.parseUri(item.intentUri, 0).apply {
+                  addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(intent)
+              }
+            }
+          } else if (item.packageName.isNotEmpty()) {
+            com.slideindex.app.overlay.WidgetPopupOverlayWindow.dismiss()
+            if (item.clickLaunchMode == WidgetPanelItem.LAUNCH_MODE_FREEFORM && item.cloneUserId <= 0) {
+              val settings = com.slideindex.app.overlay.panels.PanelRuntimeHooks.settingsSnapshot?.invoke(context)
+                ?: com.slideindex.app.settings.AppSettings()
+              com.slideindex.app.util.FreeWindowLauncher.launchPackageInFreeWindow(
+                context = context,
+                packageName = item.packageName,
+                settings = settings,
+              )
+            } else if (item.cloneUserId > 0) {
+              // 应用分身：那是另一个 user 下的实例，必须跨 user 启动
+              // （有特权走 shell，没有特权走透明跳板），不能按主实例的 launch intent 起。
+              runCatching {
+                com.slideindex.app.util.CloneAppLauncher.launch(
+                  context,
+                  item.packageName,
+                  item.cloneUserId,
+                )
+              }
+            } else {
+              // 主实例也走与分身同一条链（shell / 前台跳板）；没走通再退回 launchIntent。
+              com.slideindex.app.util.CloneAppLauncher.launchMainAsync(context, item.packageName) {
+                runCatching {
+                  val pm = context.packageManager
+                  val launchIntent = pm.getLaunchIntentForPackage(item.packageName)
+                    ?: android.content.Intent().apply {
+                      component = android.content.ComponentName(item.packageName, item.className)
+                      addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                  context.startActivity(launchIntent)
+                }
+              }
+            }
+          }
+        }
+  }
+
   /**
    * 浏览态长按触发格子配置的 `longPressActionPayload`。
-   * 返回 `true` 表示已消费本次长按（不进入编辑模式）；未配置或解析失败则返回 `false`。
+   * 返回 `true` 表示已消费本次长按；未配置或解析失败则返回 `false`。
    */
   fun performLongPressAction(): Boolean {
     if (editModeEnabled || item.longPressActionPayload.isBlank()) return false
