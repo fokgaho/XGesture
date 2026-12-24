@@ -703,6 +703,11 @@ class SettingsRepository @Inject constructor(
     suspend fun setActivityShortcuts(items: List<com.slideindex.app.activity.ActivityShortcut>) =
         overlay.setActivityShortcuts(items)
     suspend fun setWidgetPanelPages(pages: List<com.slideindex.app.widget.WidgetPanelPage>) = overlay.setWidgetPanelPages(pages)
+    suspend fun updateWidgetPanelItem(
+        pageId: Long,
+        appWidgetId: Int,
+        transform: (com.slideindex.app.widget.WidgetPanelItem) -> com.slideindex.app.widget.WidgetPanelItem,
+    ): Result<Unit> = overlay.updateWidgetPanelItem(pageId, appWidgetId, transform)
     suspend fun setWidgetPanelBlurEnabled(enabled: Boolean) = overlay.setWidgetPanelBlurEnabled(enabled)
 
     suspend fun setWidgetPanelFollowGlobalMaterial(enabled: Boolean) =

@@ -84,6 +84,15 @@ class WidgetPanelEditorViewModel @Inject constructor(
         }
     }
 
+    /** 在 DataStore 事务内按条目最小更新，避免滞后快照整页覆盖掉新增条目。 */
+    fun updateItem(
+        pageId: Long,
+        appWidgetId: Int,
+        transform: (com.slideindex.app.widget.WidgetPanelItem) -> com.slideindex.app.widget.WidgetPanelItem,
+    ) = launchSettingsWrite {
+        settingsRepository.updateWidgetPanelItem(pageId, appWidgetId, transform)
+    }
+
     fun setBlurEnabled(enabled: Boolean) {
         launchSettingsWrite {
             settingsRepository.setWidgetPanelBlurEnabled(enabled)

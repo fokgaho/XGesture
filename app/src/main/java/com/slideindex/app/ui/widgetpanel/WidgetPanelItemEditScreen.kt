@@ -71,7 +71,6 @@ import com.slideindex.app.util.GestureActionPlateShape
 import com.slideindex.app.widget.ITEM_TYPE_ACTION
 import com.slideindex.app.widget.ITEM_TYPE_APP
 import com.slideindex.app.widget.WidgetPanelItem
-import com.slideindex.app.widget.WidgetPanelMutator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Surface
@@ -123,13 +122,16 @@ fun WidgetPanelItemEditScreen(
         initialItem = initialItem,
         editKey = pageId to appWidgetId,
         onSaveItem = { updatedItem ->
-            val currentPages = uiState.pages
-            val idx = currentPages.indexOfFirst { it.id == pageId }
-            val targetPage = currentPages.getOrNull(idx) ?: return@WidgetPanelItemEditScreen
-            val updatedPage = targetPage.copy(
-                items = targetPage.items.map { if (it.appWidgetId == appWidgetId) updatedItem else it },
-            )
-            viewModel.setPages(WidgetPanelMutator.replacePage(currentPages, idx, updatedPage))
+            // 事务内按条目最小更新：不依赖可能滞后的 uiState.pages 整页写回，
+            // 否则会把浮层刚新增、ViewModel 尚未同步到的条目一并抹掉。
+            viewModel.updateItem(pageId, appWidgetId) { current ->
+                current.copy(
+                    clickActionPayload = updatedItem.clickActionPayload,
+                    longPressActionPayload = updatedItem.longPressActionPayload,
+                    clickLaunchMode = updatedItem.clickLaunchMode,
+                    longPressLaunchMode = updatedItem.longPressLaunchMode,
+                )
+            }
         },
         onPickAction = onPickAction,
         onBack = onBack,

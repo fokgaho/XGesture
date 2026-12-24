@@ -1097,6 +1097,36 @@ class OverlaySettingsMutator @Inject constructor(
             syncQuickLauncherImageUris(prefs, previous, items)
         }
 
+    /**
+     * 在 DataStore 事务内按 (pageId, appWidgetId) 只更新单个条目，不整页覆盖。
+     *
+     * 编辑页（长按编辑 / 设置页编辑）的 ViewModel 快照可能滞后于浮层刚写入的新增条目；
+     * 若用整页 setWidgetPanelPages 覆盖，会把新增条目抹掉。这里在事务内读取**当前最新**
+     * 的 pages，只替换目标条目后写回，从根上消除「下次编辑时新增条目消失」的竞态。
+     *
+     */
+    suspend fun updateWidgetPanelItem(
+        pageId: Long,
+        appWidgetId: Int,
+        transform: (com.slideindex.app.widget.WidgetPanelItem) -> com.slideindex.app.widget.WidgetPanelItem,
+    ): Result<Unit> = editor.edit { prefs ->
+        val current = WidgetPanelCodec.decodeAll(
+            prefs[SettingsPreferenceKeys.WIDGET_PANEL_PAGES] ?: emptySet(),
+        )
+        val effective = com.slideindex.app.widget.WidgetPanelDefaults.effectivePages(current)
+        val pageIdx = effective.indexOfFirst { it.id == pageId }
+        if (pageIdx < 0) return@edit
+        val page = effective[pageIdx]
+        val itemIdx = page.items.indexOfFirst { it.appWidgetId == appWidgetId }
+        if (itemIdx < 0) return@edit
+        val newItems = page.items.toMutableList().also {
+            it[itemIdx] = transform(it[itemIdx])
+        }
+        val newPage = page.copy(items = newItems)
+        val newPages = effective.toMutableList().also { it[pageIdx] = newPage }
+        prefs[SettingsPreferenceKeys.WIDGET_PANEL_PAGES] = WidgetPanelCodec.encodeAll(newPages)
+    }
+
     suspend fun setWidgetPanelPages(
         pages: List<com.slideindex.app.widget.WidgetPanelPage>,
     ) = editor.edit { prefs ->

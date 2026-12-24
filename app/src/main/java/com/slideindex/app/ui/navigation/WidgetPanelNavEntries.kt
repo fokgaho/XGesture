@@ -83,21 +83,19 @@ fun NavEntryBuilder.widgetPanelNavEntries(ctx: MainNavContext) {
             catalogPolicy = ActionPickerCatalogPolicy.Slot(SlotPickerKind.OverlayTap),
             onDismiss = { ctx.navigateBackTo(returnKey) },
             onSelect = { action ->
-                if (page != null && item != null) {
-                    val encoded = if (action == GestureAction.None) {
-                        ""
+                val encoded = if (action == GestureAction.None) {
+                    ""
+                } else {
+                    QuickLauncherItemCodec.encodeActionPayload(action)
+                }
+                val isLongPress = key.isLongPress
+                // 事务内按条目最小更新，避免滞后快照整页覆盖掉新增条目。
+                viewModel.updateItem(key.pageId, key.appWidgetId) { current ->
+                    if (isLongPress) {
+                        current.copy(longPressActionPayload = encoded)
                     } else {
-                        QuickLauncherItemCodec.encodeActionPayload(action)
+                        current.copy(clickActionPayload = encoded)
                     }
-                    val updatedItem = if (key.isLongPress) {
-                        item.copy(longPressActionPayload = encoded)
-                    } else {
-                        item.copy(clickActionPayload = encoded)
-                    }
-                    val updatedPage = page.copy(
-                        items = page.items.map { if (it.appWidgetId == key.appWidgetId) updatedItem else it },
-                    )
-                    viewModel.setPages(WidgetPanelMutator.replacePage(uiState.pages, pageIdx, updatedPage))
                 }
                 ctx.navigateBackTo(returnKey)
             },

@@ -76,8 +76,6 @@ object WidgetPopupOverlayWindow {
   private var currentAnchorRawY: Float? = null
   private var isWidgetAddFlowActive = false
 
-  @Volatile
-  private var pendingPagesToSave: List<WidgetPanelPage>? = null
   private val screenOffDismissReceiver = ScreenOffDismissReceiver { dismiss() }
   private var chromeRaiseRunnable: Runnable? = null
   private var appContext: Context? = null
@@ -596,16 +594,10 @@ object WidgetPopupOverlayWindow {
     }
   }
 
-  private fun flushPendingPages() {
-    val pending = pendingPagesToSave ?: return
-    val deps = overlayDeps ?: return
-    deps.widgetPanelPersistence.schedulePersist(pending)
-    pendingPagesToSave = null
-  }
-
   private fun savePages(pages: List<WidgetPanelPage>) {
     val deps = overlayDeps ?: return
-    pendingPagesToSave = pages
+    // 直接在 applicationScope 落盘，不在浮层 dismissal 时再回写缓存快照：
+    // 后者会用浮层关闭前的旧 pages 覆盖掉编辑页（长按/设置页）在浮层关闭后做的事务内更新。
     deps.widgetPanelPersistence.schedulePersist(pages)
   }
 
@@ -675,7 +667,6 @@ object WidgetPopupOverlayWindow {
     OverlayPerformanceMonitorBinding.onOverlayHidden(appContext)
     settingsCollectJob?.cancel()
     settingsCollectJob = null
-    flushPendingPages()
     deactivateBackHandling()
     attachment.detach()
     appContext?.let { ctx ->
@@ -704,7 +695,6 @@ object WidgetPopupOverlayWindow {
     currentSide = null
     currentAnchorRawY = null
     isWidgetAddFlowActive = false
-    pendingPagesToSave = null
     appContext = null
     overlayDeps = null
   }
