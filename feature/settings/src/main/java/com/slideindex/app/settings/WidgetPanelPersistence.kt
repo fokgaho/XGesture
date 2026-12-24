@@ -12,6 +12,14 @@ class WidgetPanelPersistence @Inject constructor(
     private val applicationScope: CoroutineScope,
 ) {
     fun schedulePersist(pages: List<WidgetPanelPage>) {
+        val stack = Throwable().stackTrace.drop(1).take(12)
+            .joinToString(" | ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" }
+        android.util.Log.w(
+            "WidgetPanelProbe",
+            "⑨ schedulePersist count=${pages.sumOf { it.items.size }} ids=" +
+                pages.flatMap { p -> p.items.map { it.appWidgetId.toString() } }.joinToString(",") +
+                "\n    caller=$stack",
+        )
         applicationScope.launch {
             settingsRepository.setWidgetPanelPages(pages)
         }

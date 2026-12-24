@@ -464,7 +464,11 @@ object WidgetPopupOverlayWindow {
   }
 
   private fun openPageSettings(context: Context, pageId: Long) {
-    val intent = Intent(context, com.slideindex.app.MainActivity::class.java).apply {
+    // 图标主题下基础 MainActivity 被禁用，须取当前启用的桌面入口子类。
+    val intent = (context.packageManager.getLaunchIntentForPackage(context.packageName)
+      ?: Intent(Intent.ACTION_MAIN)
+        .setPackage(context.packageName)
+        .addCategory(Intent.CATEGORY_LAUNCHER)).apply {
       addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
       putExtra(
         com.slideindex.app.MainActivity.EXTRA_NAV_ROUTE,

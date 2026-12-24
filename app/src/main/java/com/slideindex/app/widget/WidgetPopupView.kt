@@ -646,10 +646,13 @@ class WidgetPopupCardLayout(
     internal fun openItemEditor(pageIndex: Int, editedItem: WidgetPanelItem) {
         val page = pages.getOrNull(pageIndex) ?: return
         WidgetPanelProbe.pencilTap("OPEN", "page=${page.id} item=${editedItem.appWidgetId}:${editedItem.itemType}:${editedItem.label}")
-        val intent = android.content.Intent(
-            hostContext,
-            com.slideindex.app.MainActivity::class.java,
-        ).apply {
+        // 图标主题会把桌面入口切到 MainActivityLime/Arm/... 子类，基础 MainActivity 被
+        // PackageManager 禁用，写死它会让 startActivity 静默失败（点铅笔钮打不开配置页）。
+        // 用 getLaunchIntentForPackage 取当前启用的入口，对标 LinkRuleEditLauncher。
+        val intent = (hostContext.packageManager.getLaunchIntentForPackage(hostContext.packageName)
+            ?: android.content.Intent(android.content.Intent.ACTION_MAIN)
+                .setPackage(hostContext.packageName)
+                .addCategory(android.content.Intent.CATEGORY_LAUNCHER)).apply {
             addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
             putExtra(
                 com.slideindex.app.MainActivity.EXTRA_NAV_ROUTE,
