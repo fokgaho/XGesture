@@ -418,7 +418,7 @@ class SettingsRepository @Inject constructor(
     suspend fun setIconPlateMode(mode: IconPlateMode) = overlay.setIconPlateMode(mode)
     suspend fun setGlobalIconShape(shape: FvIconShape) = overlay.setGlobalIconShape(shape)
     suspend fun setGlobalIconFillScale(scale: Float) = overlay.setGlobalIconFillScale(scale)
-    suspend fun setHideShortcutBadge(hidden: Boolean) = overlay.setHideShortcutBadge(hidden)
+    suspend fun setShowShortcutBadge(shown: Boolean) = overlay.setShowShortcutBadge(shown)
     suspend fun setSearchPanelIconShape(shape: PanelIconShape) = overlay.setSearchPanelIconShape(shape)
     suspend fun setQuickLauncherIconShape(shape: PanelIconShape) = overlay.setQuickLauncherIconShape(shape)
     suspend fun setWidgetPanelIconShape(shape: PanelIconShape) = overlay.setWidgetPanelIconShape(shape)
@@ -654,7 +654,7 @@ class SettingsRepository @Inject constructor(
     suspend fun setAppCarouselSwitcherSettings(settings: AppCarouselSwitcherSettings) =
         overlay.setAppCarouselSwitcherSettings(settings)
     suspend fun setCustomIndexJson(json: String) = overlay.setCustomIndexJson(json)
-    suspend fun setCustomWidgetPanelId(panelId: String) = overlay.setCustomWidgetPanelId(panelId)
+    suspend fun setCustomWidgetsJson(json: String) = overlay.setCustomWidgetsJson(json)
 
     suspend fun setHolographicLauncherTimeoutSeconds(value: Int) =
         overlay.setHolographicLauncherTimeoutSeconds(value)

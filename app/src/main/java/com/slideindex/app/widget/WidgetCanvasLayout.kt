@@ -13,6 +13,7 @@ import android.view.ViewConfiguration
 import android.view.ViewGroup
 import androidx.core.view.NestedScrollingChildHelper
 import androidx.core.view.ViewCompat
+import com.slideindex.app.R
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -363,9 +364,12 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
       if (target != null && page != null) {
         val existingCount = if (target.isStacked) WidgetPanelStackLogic.stackItems(page, target.stackId).size else 0
         if (existingCount > 1) {
-          "松手加入堆叠 ($existingCount→${existingCount + 1})"
+          context.getString(R.string.widget_drag_stack_add, existingCount, existingCount + 1)
         } else {
-          "松手叠放到「${target.label.ifBlank { target.componentType.ifBlank { "组件" } }}」"
+          val targetName = target.label.ifBlank {
+            target.componentType.ifBlank { context.getString(R.string.widget_type_component) }
+          }
+          context.getString(R.string.widget_drag_stack_into, targetName)
         }
       } else null
     } else null
@@ -373,11 +377,10 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
   }
 
   internal fun findBestStackTargetId(dragging: WidgetCardContainer): Int? {
-    val moving = WidgetPanelStackLogic.RectF(
+    val moving = dragUnitRect(
+      item = dragging.item,
       left = dragging.left + dragging.translationX,
       top = dragging.top + dragging.translationY,
-      right = dragging.right + dragging.translationX,
-      bottom = dragging.bottom + dragging.translationY,
     )
     var bestId: Int? = null
     var bestRatio = 0f
@@ -385,11 +388,10 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
       val candidate = getChildAt(i) as? WidgetCardContainer ?: continue
       if (candidate == dragging || candidate.visibility != View.VISIBLE) continue
       if (dragging.item.isStacked && candidate.item.stackId == dragging.item.stackId) continue
-      val targetRect = WidgetPanelStackLogic.RectF(
+      val targetRect = dragUnitRect(
+        item = candidate.item,
         left = candidate.left + candidate.translationX,
         top = candidate.top + candidate.translationY,
-        right = candidate.right + candidate.translationX,
-        bottom = candidate.bottom + candidate.translationY,
       )
       val ratio = WidgetPanelStackLogic.computeStackOverlapRatio(moving, targetRect) ?: continue
       if (ratio > bestRatio) {
@@ -398,6 +400,39 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
       }
     }
     return bestId
+  }
+
+  /**
+   * 叠放命中判定用的矩形：堆叠按整组并集包围框，单卡就是自己的格子范围。
+   * 不能只拿堆叠当前显示的那张小卡去判定，否则大堆叠很容易被判断成没有叠到。
+   */
+  private fun dragUnitRect(
+    item: WidgetPanelItem,
+    left: Float,
+    top: Float,
+  ): WidgetPanelStackLogic.RectF {
+    val step = currentGridStepPx
+    val bounds = if (item.isStacked) {
+      canvasPage?.let { WidgetPanelStackLogic.stackBounds(it, item.stackId) }
+    } else {
+      null
+    }
+    if (bounds == null || step <= 0) {
+      return WidgetPanelStackLogic.RectF(
+        left = left,
+        top = top,
+        right = left + item.spanX * step,
+        bottom = top + item.spanY * step,
+      )
+    }
+    val unionLeft = left + (bounds.left - item.x) * step
+    val unionTop = top + (bounds.top - item.y) * step
+    return WidgetPanelStackLogic.RectF(
+      left = unionLeft,
+      top = unionTop,
+      right = unionLeft + bounds.spanX * step,
+      bottom = unionTop + bounds.spanY * step,
+    )
   }
 
   fun dissolveStackAndCommit(stackId: String) {
@@ -458,9 +493,18 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
     commitPageChange(removedPage)
   }
 
+  /** 为 true 时每次创建独立的 AppWidgetHostView，避免画廊预览/编辑器/浮窗互相抢占同一缓存视图。 */
+  var isolateHostViews: Boolean = false
+
+  /** 为 true 时彻底跳过 View 树触摸分发（用于画廊/添加页缩略预览，避免阻断父列表上下/左右滚动）。 */
+  var previewNoTouch: Boolean = false
+
+  /** 为 true 时作为内嵌只读画布：只放行子图标/小组件点击，不接管滑动、不阻止外层面板滚动/切页。 */
+  var embeddedInteractive: Boolean = false
+
   fun addWidgetCard(hostContext: Context, item: WidgetPanelItem): WidgetCardContainer {
     val hostView = if (item.itemType == ITEM_TYPE_WIDGET) {
-      WidgetPopupHost.obtainHostView(hostContext, item.appWidgetId)
+      WidgetPopupHost.obtainHostView(hostContext, item.appWidgetId, useCache = !isolateHostViews)
     } else null
     val container = WidgetCardContainer(context, item, hostView).apply {
       onDelete = {
@@ -692,6 +736,7 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
   }
 
   internal fun requestDisallowInterceptAllParents(disallow: Boolean) {
+    if (embeddedInteractive && disallow) return
     var current: android.view.ViewParent? = parent
     while (current != null) {
       current.requestDisallowInterceptTouchEvent(disallow)
@@ -717,23 +762,28 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
       0
     }
 
-    val desiredCellPx = previewCellWidthDpOverride?.let { smoothDp ->
-      (smoothDp * resources.displayMetrics.density).roundToInt()
-    } ?: canvasPage?.let { page ->
-      val dm = resources.displayMetrics
-      val isPortrait = resources.configuration.orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE
-      if (page.hasLayoutPercentOverrides && dm.heightPixels > 0) {
-        val resolved = WidgetPanelLayoutMath.resolveMetrics(
-          page = page,
-          screenWidthDp = dm.widthPixels / dm.density,
-          screenHeightDp = dm.heightPixels / dm.density,
-          isPortrait = isPortrait,
-        )
-        (resolved.cellWidthDp * dm.density).roundToInt()
-      } else if (page.cellWidthDp > 0) {
-        (page.cellWidthDp * dm.density).roundToInt()
-      } else 0
-    } ?: 0
+    val desiredCellPx = if (embeddedInteractive) {
+      // 内嵌到外层面板卡片时填满分配到的卡片宽度，避免旧 cellWidthDp 导致右侧留白/与外层点阵错位。
+      0
+    } else {
+      previewCellWidthDpOverride?.let { smoothDp ->
+        (smoothDp * resources.displayMetrics.density).roundToInt()
+      } ?: canvasPage?.let { page ->
+        val dm = resources.displayMetrics
+        val isPortrait = resources.configuration.orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        if (page.hasLayoutPercentOverrides && dm.heightPixels > 0) {
+          val resolved = WidgetPanelLayoutMath.resolveMetrics(
+            page = page,
+            screenWidthDp = dm.widthPixels / dm.density,
+            screenHeightDp = dm.heightPixels / dm.density,
+            isPortrait = isPortrait,
+          )
+          (resolved.cellWidthDp * dm.density).roundToInt()
+        } else if (page.cellWidthDp > 0) {
+          (page.cellWidthDp * dm.density).roundToInt()
+        } else 0
+      } ?: 0
+    }
 
     // 固定单元宽度只在放不下时按可用宽度收缩，避免最右一列被容器裁掉。
     currentGridStepPx = WidgetGridMetrics.resolveGridStepPx(
@@ -821,8 +871,11 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
     }
   }
 
-  override fun dispatchTouchEvent(event: MotionEvent): Boolean =
-    touchHandler.dispatchTouchEvent(event)
+  override fun dispatchTouchEvent(event: MotionEvent): Boolean = when {
+    previewNoTouch -> false
+    embeddedInteractive -> superDispatchTouchEvent(event)
+    else -> touchHandler.dispatchTouchEvent(event)
+  }
 
   override fun onDetachedFromWindow() {
     // 页被重建/摘除时，长按计时器还挂在主线程上：不撤销的话，它会把重建后的新画布直接带进编辑态。
@@ -831,11 +884,11 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
   }
 
   override fun onInterceptTouchEvent(event: MotionEvent): Boolean =
-    touchHandler.onInterceptTouchEvent(event)
+    if (embeddedInteractive) false else touchHandler.onInterceptTouchEvent(event)
 
   @SuppressLint("ClickableViewAccessibility") // Canvas drag/resize surface; not a clickable control
   override fun onTouchEvent(event: MotionEvent): Boolean =
-    touchHandler.onTouchEvent(event)
+    if (embeddedInteractive) false else touchHandler.onTouchEvent(event)
 
   override fun onDraw(canvas: Canvas) {
     super.onDraw(canvas)
@@ -949,14 +1002,40 @@ class WidgetCanvasLayout(context: Context) : ViewGroup(context) {
         maxRowLimit = rowLimit,
         ignoreStackId = item.stackId.takeIf { it.isNotBlank() },
       )
-      val canDrop = directlyFree ||
-        (previewLeftCell == (unionBounds?.left ?: item.x) && previewTopCell == (unionBounds?.top ?: item.y)) ||
-        WidgetPanelGridLogic.moveItemWithAutoSwapOrShift(page, item, hoverCellX, hoverCellY) != page
+      val samePlace = previewLeftCell == (unionBounds?.left ?: item.x) &&
+        previewTopCell == (unionBounds?.top ?: item.y)
+      val resolvedPage = if (directlyFree || samePlace) {
+        null
+      } else {
+        WidgetPanelGridLogic.moveItemWithAutoSwapOrShift(page, item, hoverCellX, hoverCellY)
+      }
+      val canDrop = directlyFree || samePlace || resolvedPage != page
+      var drawLeftCell = previewLeftCell
+      var drawTopCell = previewTopCell
+      var drawSpanX = previewSpanX
+      var drawSpanY = previewSpanY
+      if (resolvedPage != null && resolvedPage != page) {
+        // 无解兜底按插入重排时，拖动项最终可能不在悬停那一格；
+        // 预览框要画在真正会落下的位置，保证“看到哪就落到哪”。
+        val movedBounds = if (item.isStacked) {
+          WidgetPanelStackLogic.stackBounds(resolvedPage, item.stackId)
+        } else {
+          resolvedPage.items.firstOrNull { it.appWidgetId == item.appWidgetId }?.let { moved ->
+            WidgetPanelStackLogic.GridRect(moved.x, moved.y, moved.x + moved.spanX, moved.y + moved.spanY)
+          }
+        }
+        if (movedBounds != null) {
+          drawLeftCell = movedBounds.left
+          drawTopCell = movedBounds.top
+          drawSpanX = movedBounds.spanX
+          drawSpanY = movedBounds.spanY
+        }
+      }
       dragPreviewPaint.color = if (canDrop) 0x664CAF50 else 0x66F44336
-      val left = paddingLeft + previewLeftCell * step
-      val top = paddingTop + previewTopCell * step
-      val right = left + previewSpanX * step
-      val bottom = top + previewSpanY * step
+      val left = paddingLeft + drawLeftCell * step
+      val top = paddingTop + drawTopCell * step
+      val right = left + drawSpanX * step
+      val bottom = top + drawSpanY * step
       dragPreviewRect.set(left, top, right, bottom)
       canvas.drawRoundRect(dragPreviewRect, cornerRadius, cornerRadius, dragPreviewPaint)
     }

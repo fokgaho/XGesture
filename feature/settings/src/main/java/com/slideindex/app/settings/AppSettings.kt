@@ -109,7 +109,7 @@ data class AppSettings(
     val globalIconShape: FvIconShape = FvIconShape.SQUIRCLE,
     val globalIconFillScale: Float = IconFillScaleLimits.DEFAULT_SCALE,
     /** 全局隐藏所有快捷方式图标右下角的蓝白闪电角标（不是 Shell/宏角标）。 */
-    val hideShortcutBadge: Boolean = false,
+    val showShortcutBadge: Boolean = true,
     val themeColorArgb: Int = 0xFF6750A4.toInt(),
     /** CMF 配色风格的第二个种子色（仅 CMF 使用）。 */
     val cmfSeedArgb: Int = DEFAULT_CMF_SEED_COLOR,
@@ -576,7 +576,7 @@ data class AppSettings(
     val clipboardFloatAutoCloseSeconds get() = clipboard.clipboardFloatAutoCloseSeconds
     val stashPanelHandleOpenTab get() = clipboard.stashPanelHandleOpenTab
     val customIndexJson get() = launcher.customIndexJson
-    val customWidgetPanelId get() = launcher.customWidgetPanelId
+    val customWidgetsJson get() = launcher.customWidgetsJson
     val stashPanelWidthMode get() = clipboard.stashPanelWidthMode
     val stashPanelHeightMode get() = clipboard.stashPanelHeightMode
     val stashPanelCustomWidthFraction get() = clipboard.stashPanelCustomWidthFraction

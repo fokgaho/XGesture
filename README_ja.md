@@ -32,7 +32,7 @@
 画面端の多角度マルチセグメントスワイプ、片手フローティングポインター、多機能フローティングボール、端末のシェイク、伏せ置き、背面タップなどで **50 種以上のシステムアクション** を簡単に起動できます。**100% ローカルオフライン OCR**、分かち書き、逆画像検索の集約を深く統合し、任意のアプリ上に高効率なオーバーレイランチャー、アプリ凍結室、OTP 認証コード抽出、通知管理、各 OEM のフリーフォーム小窓を提供。クラウドアップロードや広告は一切なく、プライバシー最優先です。
 
 - **パッケージ名：** `com.slideindex.app`
-- **現在のバージョン：** 1.99.0（versionCode 99）
+- **現在のバージョン：** 1.99.5（versionCode 100）
 - **システム要件：** Android 12+（API 31+）
 - **ライセンス：** [AGPL-3.0 License](LICENSE)
 
@@ -46,10 +46,11 @@
 [![Download Lite APK](https://img.shields.io/badge/Lite%20版をダウンロード-軽量パッケージ-0969DA?style=for-the-badge&logo=android&logoColor=white)](https://github.com/qpst4/XGesture/releases/latest)
 [![Get on Obtainium](https://img.shields.io/badge/Obtainium-自動更新サブスク-6340E6?style=for-the-badge&logo=android&logoColor=white)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.slideindex.app%22%2C%22url%22%3A%22https%3A//github.com/qpst4/XGesture%22%2C%22author%22%3A%22qpst4%22%2C%22name%22%3A%22XGesture%22%7D)
 
-<br /><br />
-
 <a href="https://rookieenough.github.io/Orion-Data/app/?id=xgesture">
   <img src="https://raw.githubusercontent.com/RookieEnough/Orion-Store/refs/heads/main/assets/orion-badge.png" alt="Get it on Orion Store" height="55">
+</a>
+<a href="https://shizustore.com/apps/xgesture">
+  <img src="art/shizustore_badge.png" alt="Get it on ShizuStore" height="55">
 </a>
 
 </div>
@@ -64,6 +65,7 @@
 
 > [!NOTE]
 > - **Orion Store**: オープンソースでトラッカーのない Material 3 アプリストア [Orion Store](https://rookieenough.github.io/Orion-Data/app/?id=xgesture) からワンタップでインストールおよび自動更新できます。
+> - **ShizuStore**: Shizuku アプリ向けの [ShizuStore](https://shizustore.com/apps/xgesture) に掲載されています。Shizuku によるサイレントインストールと自動更新チェックに対応しています。
 > - **Obtainium による自動更新**: スマートフォンに [Obtainium](https://github.com/ImranR98/Obtainium) をインストールしている場合、上記の「Obtainium」ボタンをタップするだけで追加でき、アプリストアを介さずに GitHub Releases からシームレスに自動更新できます。
 
 ---

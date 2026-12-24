@@ -36,7 +36,7 @@ data class OverlaySettings(
     val iconPlateModeId: Int = IconPlateMode.SYSTEM_DARK.id,
     val globalIconShape: FvIconShape = FvIconShape.SQUIRCLE,
     val globalIconFillScale: Float = IconFillScaleLimits.DEFAULT_SCALE,
-    val hideShortcutBadge: Boolean = false,
+    val showShortcutBadge: Boolean = true,
     val themeColorArgb: Int = 0xFF6750A4.toInt(),
     val cmfSeedArgb: Int = AppSettings.DEFAULT_CMF_SEED_COLOR,
     val dynamicColorEnabled: Boolean = true,
@@ -196,7 +196,7 @@ data class OverlaySettings(
     /** 从贴边指示条打开收纳面板时先显示哪个页签，见 [StashPanelHandleOpenTab]。 */
     val stashPanelHandleOpenTab: StashPanelHandleOpenTab = StashPanelHandleOpenTab.CLIPBOARD,
     val customIndexJson: String = "",
-    val customWidgetPanelId: String = "",
+    val customWidgetsJson: String = "",
     /** 侧拉面板宽度档位，见 [StashPanelWidthMode]。 */
     val stashPanelWidthMode: StashPanelWidthMode = StashPanelWidthMode.STANDARD,
     val stashPanelHeightMode: StashPanelHeightMode = StashPanelHeightMode.FULL,
@@ -385,7 +385,7 @@ data class OverlaySettings(
         fun from(settings: AppSettings): OverlaySettings = OverlaySettings(
             globalIconShape = settings.globalIconShape,
             globalIconFillScale = settings.globalIconFillScale,
-            hideShortcutBadge = settings.hideShortcutBadge,
+            showShortcutBadge = settings.showShortcutBadge,
             themeColorArgb = settings.themeColorArgb,
             cmfSeedArgb = settings.cmfSeedArgb,
             dynamicColorEnabled = settings.dynamicColorEnabled,
@@ -527,7 +527,7 @@ data class OverlaySettings(
             clipboardFloatAutoCloseSeconds = settings.clipboardFloatAutoCloseSeconds,
             stashPanelHandleOpenTab = settings.stashPanelHandleOpenTab,
         customIndexJson = settings.customIndexJson,
-        customWidgetPanelId = settings.customWidgetPanelId,
+        customWidgetsJson = settings.customWidgetsJson,
             stashPanelWidthMode = settings.stashPanelWidthMode,
             stashPanelHeightMode = settings.stashPanelHeightMode,
             stashPanelCustomWidthFraction = settings.stashPanelCustomWidthFraction,
