@@ -1124,7 +1124,25 @@ class OverlaySettingsMutator @Inject constructor(
         }
         val newPage = page.copy(items = newItems)
         val newPages = effective.toMutableList().also { it[pageIdx] = newPage }
+        logWidgetPanelPagesWrite("updateWidgetPanelItem", effective, newPages)
         prefs[SettingsPreferenceKeys.WIDGET_PANEL_PAGES] = WidgetPanelCodec.encodeAll(newPages)
+    }
+
+    private fun logWidgetPanelPagesWrite(
+        source: String,
+        before: List<com.slideindex.app.widget.WidgetPanelPage>,
+        after: List<com.slideindex.app.widget.WidgetPanelPage>,
+    ) {
+        fun summary(list: List<com.slideindex.app.widget.WidgetPanelPage>) =
+            list.joinToString(";") { p ->
+                "p${p.id}[" + p.items.joinToString(",") { it.appWidgetId.toString() + ":" + it.itemType } + "]"
+            }
+        val stack = Throwable().stackTrace.drop(1).take(12)
+            .joinToString(" | ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" }
+        android.util.Log.w(
+            "WidgetPanelProbe",
+            "⑧ pages write [$source]\n    before=${summary(before)}\n    after =${summary(after)}\n    stack=$stack",
+        )
     }
 
     suspend fun setWidgetPanelPages(
@@ -1133,6 +1151,7 @@ class OverlaySettingsMutator @Inject constructor(
         val previousPages = WidgetPanelCodec.decodeAll(
             prefs[SettingsPreferenceKeys.WIDGET_PANEL_PAGES] ?: emptySet(),
         )
+        logWidgetPanelPagesWrite("setWidgetPanelPages", previousPages, pages)
         prefs[SettingsPreferenceKeys.WIDGET_PANEL_PAGES] = WidgetPanelCodec.encodeAll(pages)
         val remaining = com.slideindex.app.widget.WidgetPanelDefaults.effectivePages(pages)
         val remainingIds = remaining.map { it.id.toString() }.toSet()

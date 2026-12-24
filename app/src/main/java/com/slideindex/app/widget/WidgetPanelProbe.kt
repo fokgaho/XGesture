@@ -62,4 +62,18 @@ internal object WidgetPanelProbe {
   fun gestureDown(editMode: Boolean, foundCard: Boolean, handled: Boolean) {
     Log.w(TAG, "⑥ gesture down: editMode=$editMode foundCard=$foundCard handled=$handled")
   }
+
+  /** ⑦ 铅笔钮点击判定各条件，定位「点不进配置页」。 */
+  fun pencilTap(stage: String, detail: String) {
+    Log.w(TAG, "⑦ pencil $stage: $detail")
+  }
+
+  /** ⑧ 每次 widget_panel_pages 写入的调用栈与条目摘要，定位「抖音条目被谁覆盖」。 */
+  fun pagesWrite(source: String, summary: String) {
+    val stack = Throwable().stackTrace
+      .drop(1)
+      .take(10)
+      .joinToString(" | ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" }
+    Log.w(TAG, "⑧ pages write [$source] $summary\n    stack=$stack")
+  }
 }

@@ -70,6 +70,12 @@ internal class WidgetCanvasTouchHandler(
                 if (child != null) {
                     val localX = event.x - child.left - child.translationX
                     val localY = event.y - child.top - child.translationY
+                    WidgetPanelProbe.pencilTap(
+                        "DOWN",
+                        "item=${child.item.itemType}:${child.item.label} " +
+                            "pencilHit=${child.isTouchOnEditPencil(localX, localY)} " +
+                            "local=($localX,$localY)",
+                    )
                     if (child.isTouchOnEditPencil(localX, localY)) {
                         pendingPencilChild = child
                         pendingPencilDownX = event.x
@@ -101,6 +107,13 @@ internal class WidgetCanvasTouchHandler(
             // 先撤销长按计时器；否则 500ms 后它会在手势结束后 FIRE，用死手势的按下点写
             // dragTouchOffsetX/Y，下一次 MOVE 就会把卡片瞬移到手指下。
             cancelPendingDrag()
+            WidgetPanelProbe.pencilTap(
+                "UP",
+                "shouldOpen=$shouldOpenPencil editMode=${layout.editMode} " +
+                    "dragging=${layout.draggingChild != null} moved=$pendingPencilMoved " +
+                    "hasTarget=${pencilTarget != null} shortTap=$isShortTap " +
+                    "elapsed=${event.eventTime - gestureDownTime}",
+            )
             if (shouldOpenPencil && pencilTarget != null) {
                 pencilTarget.performEditPencilClick()
                 return true

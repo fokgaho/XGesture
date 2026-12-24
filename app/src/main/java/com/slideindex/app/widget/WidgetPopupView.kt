@@ -645,6 +645,7 @@ class WidgetPopupCardLayout(
 
     internal fun openItemEditor(pageIndex: Int, editedItem: WidgetPanelItem) {
         val page = pages.getOrNull(pageIndex) ?: return
+        WidgetPanelProbe.pencilTap("OPEN", "page=${page.id} item=${editedItem.appWidgetId}:${editedItem.itemType}:${editedItem.label}")
         val intent = android.content.Intent(
             hostContext,
             com.slideindex.app.MainActivity::class.java,
