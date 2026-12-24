@@ -52,18 +52,20 @@ jobs:
           keyPassword=${RELEASE_KEY_PASSWORD}
           EOF
 
-      - name: Build Lite Release APK (R8)
-        run: ./gradlew :app:assembleLiteRelease --build-cache
+      # 测试期用 debug 变体（不做 R8，构建快很多；有 keystore 时同样用发布签名，可直接覆盖安装）。
+      # 真机测试通过后改回 assembleLiteRelease 出正式 R8 包。
+      - name: Build Lite Debug APK (no R8)
+        run: ./gradlew :app:assembleLiteDebug --build-cache
 
       - name: Read version
         id: version
         run: |
-          VERSION=$(python3 -c "import json; print(json.load(open('app/build/outputs/apk/lite/release/output-metadata.json'))['elements'][0]['versionName'])")
+          VERSION=$(python3 -c "import json; print(json.load(open('app/build/outputs/apk/lite/debug/output-metadata.json'))['elements'][0]['versionName'])")
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Rename APK
         run: |
-          SRC=$(ls app/build/outputs/apk/lite/release/xgesture-*-lite.apk | head -n 1)
+          SRC=$(ls app/build/outputs/apk/lite/debug/*.apk | head -n 1)
           DST="xgesture-${{ steps.version.outputs.version }}-custom.apk"
           cp "$SRC" "$DST"
           ls -la "$DST"

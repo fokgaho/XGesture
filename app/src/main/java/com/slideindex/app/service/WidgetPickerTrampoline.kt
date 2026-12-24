@@ -391,6 +391,20 @@ object WidgetPickerTrampoline {
     onPagesChanged?.invoke(updated)
   }
 
+  /**
+   * 只有在没有旧版单项 add 回调时才用 onPagesChanged 同步页面。
+   *
+   * deliver*Success 在调用 persist*Add 之后还会触发 onResult / onAppResult /
+   * onShortcutResult / onActionResult 等旧回调，调用方（WidgetPopupView /
+   * CustomWidgetEditorScreen）会在旧回调里自己 add + persist + syncPageInPlace
+   * （并做堆叠合并）。若这里再触发 onPagesChanged，onPagesChanged 先把 pages
+   * 更新为含新项，旧回调基于已更新的 pages 再加一次，导致同一条目重复两份。
+   * 因此两类同步入口必须二选一：有旧回调时只走旧回调，无旧回调时才走 onPagesChanged。
+   */
+  private fun syncAddedPages(updated: List<WidgetPanelPage>, hasLegacyCallback: Boolean) {
+    if (!hasLegacyCallback) onPagesChanged?.invoke(updated)
+  }
+
   private fun persistWidgetAdd(appWidgetId: Int) {
     val ctx = panelAddContext ?: return
     val updated = WidgetPanelMutator.addWidgetToPage(
@@ -400,7 +414,7 @@ object WidgetPickerTrampoline {
       appWidgetId
     ) ?: return
     schedulePersist(ctx.appContext, updated)
-    onPagesChanged?.invoke(updated)
+    syncAddedPages(updated, onResult != null)
   }
 
   private fun persistAppAdd(packageName: String, className: String, label: String, cloneUserId: Int) {
@@ -415,7 +429,7 @@ object WidgetPickerTrampoline {
       cloneUserId,
     ) ?: return
     schedulePersist(ctx.appContext, updated)
-    onPagesChanged?.invoke(updated)
+    syncAddedPages(updated, onAppResult != null)
   }
 
   private fun persistShortcutAdd(
@@ -435,7 +449,7 @@ object WidgetPickerTrampoline {
       intentUri
     ) ?: return
     schedulePersist(ctx.appContext, updated)
-    onPagesChanged?.invoke(updated)
+    syncAddedPages(updated, onShortcutResult != null)
   }
 
   private fun persistActionAdd(actionPayload: String, label: String) {
@@ -448,7 +462,7 @@ object WidgetPickerTrampoline {
       label
     ) ?: return
     schedulePersist(ctx.appContext, updated)
-    onPagesChanged?.invoke(updated)
+    syncAddedPages(updated, onActionResult != null)
   }
 
   private fun schedulePersist(context: Context, pages: List<WidgetPanelPage>) {
