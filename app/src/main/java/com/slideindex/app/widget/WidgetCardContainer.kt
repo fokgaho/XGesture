@@ -458,6 +458,14 @@ class WidgetCardContainer(
           }
           if (item.itemType == ITEM_TYPE_ACTION) {
             val action = com.slideindex.app.launcher.QuickLauncherItemCodec.parseActionPayload(item.intentUri)
+              ?: item.intentUri.toIntOrNull()?.let { id ->
+                runCatching {
+                  com.slideindex.app.gesture.GestureAction.from(
+                    com.slideindex.app.gesture.GestureActionType.fromId(id),
+                    "",
+                  )
+                }.getOrNull()
+              }
             if (action != null) {
               com.slideindex.app.overlay.WidgetPopupOverlayWindow.dismiss()
               val runner = com.slideindex.app.overlay.panels.PanelRuntimeHooks.gestureActionRunner

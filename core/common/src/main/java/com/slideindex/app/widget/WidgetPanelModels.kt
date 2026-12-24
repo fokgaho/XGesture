@@ -252,7 +252,14 @@ object WidgetPanelCodec {
             item.itemType,
             sanitizeField(item.packageName),
             sanitizeField(item.className),
-            sanitizeField(item.intentUri),
+            // 动作卡片把 encodeActionPayload 的结果存在 intentUri，内含 \u001C 等控制分隔符；
+            // 与普通字段不同，必须可逆转义保留，否则存盘后分隔符被 sanitizeField 吞掉，
+            // 读回时 parseActionPayload 解析失败、点击无反应。
+            if (item.itemType == ITEM_TYPE_ACTION) {
+                escapeActionPayload(item.intentUri)
+            } else {
+                sanitizeField(item.intentUri)
+            },
             sanitizeField(item.shortcutId),
             item.cloneUserId.toString(),
             sanitizeField(item.componentType),
@@ -277,7 +284,11 @@ object WidgetPanelCodec {
         val itemType = parts.getOrNull(6).takeUnless { it.isNullOrEmpty() } ?: ITEM_TYPE_WIDGET
         val packageName = parts.getOrNull(7).orEmpty()
         val className = parts.getOrNull(8).orEmpty()
-        val intentUri = parts.getOrNull(9).orEmpty()
+        val intentUri = if (itemType == ITEM_TYPE_ACTION) {
+            unescapeActionPayload(parts.getOrNull(9).orEmpty())
+        } else {
+            parts.getOrNull(9).orEmpty()
+        }
         val shortcutId = parts.getOrNull(10).orEmpty()
         val cloneUserId = parts.getOrNull(11)?.toIntOrNull()?.coerceAtLeast(0) ?: 0
         val componentType = parts.getOrNull(12).orEmpty()
