@@ -118,18 +118,21 @@ object WidgetPickerTrampoline {
 
   fun deliverSuccess(appWidgetId: Int) {
     Log.d(TAG, "deliverSuccess: id=$appWidgetId")
-    persistWidgetAdd(appWidgetId)
-    WidgetPopupOverlayWindow.setWidgetAddFlowActive(false)
+    // 旧回调 (onAdded) 会自己 add*ToPage + 整页写盘（含堆叠合并）；若再调 persistWidgetAdd
+    // 会用 pagesProvider() 重复 add 一次并异步整页覆盖同一键，两次 syntheticId 不同、写盘乱序，
+    // 后落的旧快照会把刚加的条目抹掉。故仅在无旧回调时才由 persist*Add 负责添加与同步。
     val callback = onResult
+    if (callback == null) persistWidgetAdd(appWidgetId)
+    WidgetPopupOverlayWindow.setWidgetAddFlowActive(false)
     clear()
     callback?.invoke(appWidgetId)
   }
 
   fun deliverAppSuccess(packageName: String, className: String, label: String, cloneUserId: Int = 0) {
     Log.d(TAG, "deliverAppSuccess: pkg=$packageName, cls=$className, uid=$cloneUserId")
-    persistAppAdd(packageName, className, label, cloneUserId)
-    WidgetPopupOverlayWindow.setWidgetAddFlowActive(false)
     val callback = onAppResult
+    if (callback == null) persistAppAdd(packageName, className, label, cloneUserId)
+    WidgetPopupOverlayWindow.setWidgetAddFlowActive(false)
     clear()
     callback?.invoke(packageName, className, label, cloneUserId)
   }
@@ -166,9 +169,9 @@ object WidgetPickerTrampoline {
 
   fun deliverShortcutSuccess(packageName: String, shortcutId: String, label: String, intentUri: String) {
     Log.d(TAG, "deliverShortcutSuccess: pkg=$packageName, id=$shortcutId")
-    persistShortcutAdd(packageName, shortcutId, label, intentUri)
-    WidgetPopupOverlayWindow.setWidgetAddFlowActive(false)
     val callback = onShortcutResult
+    if (callback == null) persistShortcutAdd(packageName, shortcutId, label, intentUri)
+    WidgetPopupOverlayWindow.setWidgetAddFlowActive(false)
     clear()
     callback?.invoke(packageName, shortcutId, label, intentUri)
   }
@@ -210,9 +213,9 @@ object WidgetPickerTrampoline {
 
   fun deliverActionSuccess(actionPayload: String, label: String) {
     Log.d(TAG, "deliverActionSuccess: action=$actionPayload")
-    persistActionAdd(actionPayload, label)
-    WidgetPopupOverlayWindow.setWidgetAddFlowActive(false)
     val callback = onActionResult
+    if (callback == null) persistActionAdd(actionPayload, label)
+    WidgetPopupOverlayWindow.setWidgetAddFlowActive(false)
     clear()
     callback?.invoke(actionPayload, label)
   }
