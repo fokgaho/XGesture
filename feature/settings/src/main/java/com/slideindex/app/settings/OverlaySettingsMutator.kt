@@ -1124,48 +1124,6 @@ class OverlaySettingsMutator @Inject constructor(
         }
         val newPage = page.copy(items = newItems)
         val newPages = effective.toMutableList().also { it[pageIdx] = newPage }
-        logWidgetPanelPagesWrite("updateWidgetPanelItem", effective, newPages)
-        prefs[SettingsPreferenceKeys.WIDGET_PANEL_PAGES] = WidgetPanelCodec.encodeAll(newPages)
-    }
-
-    private fun logWidgetPanelPagesWrite(
-        source: String,
-        before: List<com.slideindex.app.widget.WidgetPanelPage>,
-        after: List<com.slideindex.app.widget.WidgetPanelPage>,
-    ) {
-        fun summary(list: List<com.slideindex.app.widget.WidgetPanelPage>) =
-            list.joinToString(";") { p ->
-                "p${p.id}[" + p.items.joinToString(",") { it.appWidgetId.toString() + ":" + it.itemType } + "]"
-            }
-        val stack = Throwable().stackTrace.drop(1).take(12)
-            .joinToString(" | ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" }
-        android.util.Log.w(
-            "WidgetPanelProbe",
-            "⑧ pages write [$source]\n    before=${summary(before)}\n    after =${summary(after)}\n    stack=$stack",
-        )
-    }
-
-    /**
-     * 事务内按 (pageId, appWidgetId) 最小删除单个条目。
-     *
-     * 浮层删除走整页 setWidgetPanelPages 时，若浮层内存 pages 滞后于 DataStore（例如刚在
-     * 选择器里新增、浮层尚未同步到的条目），整页回写会把那些新增条目一并抹掉，表现为
-     * 「进编辑模式点删除后，别的图标随机消失」。这里在事务内读当前最新 pages，只删目标
-     * 条目并规整单元素堆叠，绝不触碰其它条目。
-     */
-    suspend fun removeWidgetPanelItem(pageId: Long, appWidgetId: Int): Result<Unit> = editor.edit { prefs ->
-        val current = WidgetPanelCodec.decodeAll(
-            prefs[SettingsPreferenceKeys.WIDGET_PANEL_PAGES] ?: emptySet(),
-        )
-        val effective = com.slideindex.app.widget.WidgetPanelDefaults.effectivePages(current)
-        val pageIdx = effective.indexOfFirst { it.id == pageId }
-        if (pageIdx < 0) return@edit
-        val page = effective[pageIdx]
-        if (page.items.none { it.appWidgetId == appWidgetId }) return@edit
-        val removed = com.slideindex.app.widget.WidgetPanelGridLogic.removeItem(page, appWidgetId)
-        val normalized = com.slideindex.app.widget.WidgetPanelStackLogic.normalizeSingleItemStacks(removed)
-        val newPages = effective.toMutableList().also { it[pageIdx] = normalized }
-        logWidgetPanelPagesWrite("removeWidgetPanelItem", effective, newPages)
         prefs[SettingsPreferenceKeys.WIDGET_PANEL_PAGES] = WidgetPanelCodec.encodeAll(newPages)
     }
 
@@ -1175,7 +1133,6 @@ class OverlaySettingsMutator @Inject constructor(
         val previousPages = WidgetPanelCodec.decodeAll(
             prefs[SettingsPreferenceKeys.WIDGET_PANEL_PAGES] ?: emptySet(),
         )
-        logWidgetPanelPagesWrite("setWidgetPanelPages", previousPages, pages)
         prefs[SettingsPreferenceKeys.WIDGET_PANEL_PAGES] = WidgetPanelCodec.encodeAll(pages)
         val remaining = com.slideindex.app.widget.WidgetPanelDefaults.effectivePages(pages)
         val remainingIds = remaining.map { it.id.toString() }.toSet()
