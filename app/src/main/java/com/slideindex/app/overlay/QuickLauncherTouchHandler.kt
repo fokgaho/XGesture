@@ -150,7 +150,7 @@ internal class QuickLauncherTouchHandler(
                 pickResolver.syncPressTracking(event.eventTime)
                 if (host.panelGridSession().highlightedIndex >= 0) {
                     host.hapticTick()
-                    swipeStartGlobalIndex = ctrl.itemPageOffset + host.panelGridSession().highlightedIndex
+                    swipeStartGlobalIndex = ctrl.quickLauncherPanelController.itemPageOffset + host.panelGridSession().highlightedIndex
                     swipeStartX = localX
                     swipeStartY = localY
                 } else {
@@ -175,7 +175,7 @@ internal class QuickLauncherTouchHandler(
                     if (kotlin.math.abs(dy) > threshold &&
                         kotlin.math.abs(dy) > kotlin.math.abs(dx) * 1.25f
                     ) {
-                        val item = ctrl.workingItems().getOrNull(swipeStartGlobalIndex)
+                        val item = ctrl.quickLauncherPanelController.workingItems().getOrNull(swipeStartGlobalIndex)
                         val slot = if (dy < 0) {
                             QuickLauncherSlotAction.Slot.SWIPE_UP
                         } else {
