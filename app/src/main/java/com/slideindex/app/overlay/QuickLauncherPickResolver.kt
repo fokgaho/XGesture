@@ -141,7 +141,7 @@ internal class QuickLauncherPickResolver(
             QuickLauncherSlotAction.payloadOf(item, slot),
         )?.let { QuickLauncherSlotAction.applyWindowMode(it, QuickLauncherSlotAction.modeOf(item, slot)) }
         if (overrideAction != null) {
-            return executeActionAndFinishSession(overrideAction, event, localX, localY)
+            return executeActionAndFinishSession(overrideAction, event, localX, localY, confirmHaptic = longPress)
         }
         return when (item.type) {
             QuickLauncherItemType.FOLDER -> {
@@ -224,6 +224,8 @@ internal class QuickLauncherPickResolver(
 
     private fun longPressEligible(): Boolean {
         val item = host.panelGridSession().highlightedQuickItem() ?: return false
+        // 配了长按覆盖槽的格子：长按必须能被识别，不再依赖全局「长按开小窗」是否开启。
+        if (QuickLauncherSlotAction.hasPayload(item, QuickLauncherSlotAction.Slot.LONG_PRESS)) return true
         if (item.type != QuickLauncherItemType.APP && item.type != QuickLauncherItemType.SHORTCUT) return false
         return host.settings().freeWindowEnabled && host.settings().resolvedLaunchPolicy().usesLongPress()
     }

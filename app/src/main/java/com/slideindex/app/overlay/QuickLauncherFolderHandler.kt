@@ -40,6 +40,8 @@ internal class QuickLauncherFolderHandler(
     private var swipeStartX: Float = 0f
     private var swipeStartY: Float = 0f
     private var swipeConsumed: Boolean = false
+    /** 本次手势是否已经为文件夹空白处起过「长按切换编辑态」计时，避免 MOVE 反复重置。 */
+    private var blankPressScheduled: Boolean = false
 
     internal var layout: FolderLayout? = null
 
@@ -199,6 +201,8 @@ internal class QuickLauncherFolderHandler(
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 ctrl.folderGestureActive = true
+                ctrl.cancelBlankLongPress()
+                blankPressScheduled = false
                 swipeConsumed = false
                 swipeStartChildIndex = -1
                 pageChangedThisGesture = false
@@ -247,6 +251,7 @@ internal class QuickLauncherFolderHandler(
                     ctrl.folderHighlightLocalIndex = hit
                     if (hit >= 0) {
                         host.hapticTick()
+                        ctrl.cancelBlankLongPress()
                         swipeStartChildIndex = hit
                         swipeStartX = touchX
                         swipeStartY = localY
@@ -256,6 +261,14 @@ internal class QuickLauncherFolderHandler(
                     } else {
                         swipeStartChildIndex = -1
                         ctrl.cancelFolderLongPress()
+                        // 文件夹内空白处：长按切换编辑态（与主面板一致，长按图标只触发长按功能）。
+                        if (!blankPressScheduled) {
+                            blankPressScheduled = true
+                            ctrl.scheduleBlankLongPress(
+                                event.eventTime,
+                                enterEditMode = !ctrl.quickLauncherPanelController.editMode,
+                            )
+                        }
                     }
                     host.invalidate()
                     return true
@@ -348,15 +361,28 @@ internal class QuickLauncherFolderHandler(
                         ctrl.folderHighlightLocalIndex = hit
                         if (hit >= 0) {
                             host.hapticTick()
-                            ctrl.scheduleFolderLongPress(hit, event.eventTime)
+                            blankPressScheduled = false
+                            ctrl.cancelBlankLongPress()
+                            if (!ctrl.quickLauncherPanelController.editMode) {
+                                ctrl.scheduleFolderLongPress(hit, event.eventTime)
+                            }
                         } else {
                             ctrl.cancelFolderLongPress()
+                            if (!blankPressScheduled) {
+                                blankPressScheduled = true
+                                ctrl.scheduleBlankLongPress(
+                                    event.eventTime,
+                                    enterEditMode = !ctrl.quickLauncherPanelController.editMode,
+                                )
+                            }
                         }
                         host.invalidate()
                     }
                 } else if (ctrl.folderHighlightLocalIndex >= 0) {
                     ctrl.folderHighlightLocalIndex = -1
                     ctrl.cancelFolderLongPress()
+                    ctrl.cancelBlankLongPress()
+                    blankPressScheduled = false
                     host.invalidate()
                 }
                 return true
@@ -367,6 +393,14 @@ internal class QuickLauncherFolderHandler(
                 if (swipeConsumed) {
                     swipeConsumed = false
                     swipeStartChildIndex = -1
+                    host.invalidate()
+                    return true
+                }
+                // 长按空白切换编辑态已消费这次手势：不再当成点图标 / 关闭文件夹。
+                blankPressScheduled = false
+                if (ctrl.consumeBlankLongPress()) {
+                    ctrl.folderHighlightLocalIndex = -1
+                    ctrl.cancelFolderLongPress()
                     host.invalidate()
                     return true
                 }
@@ -397,6 +431,7 @@ internal class QuickLauncherFolderHandler(
                     launchFolderChild(hit, event, localX, localY)
                     return true
                 } else if (!insideFolder && !closeHit && !addHit) {
+                    ctrl.cancelBlankLongPress()
                     ctrl.closeFolder()
                     return true
                 }
