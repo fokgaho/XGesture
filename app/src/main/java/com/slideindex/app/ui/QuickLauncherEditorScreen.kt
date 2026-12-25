@@ -51,6 +51,7 @@ fun QuickLauncherEditorScreen(
     viewModel: QuickLauncherEditorViewModel,
     onBack: () -> Unit,
     onAdd: (panelId: String, folderIndex: Int) -> Unit,
+    onConfigureItem: (panelId: String, globalIndex: Int, childIndex: Int) -> Unit = { _, _, _ -> },
     panelId: String? = null,
     /** 刚新建的面板：写盘还没回灌时用它占位，保证进页面立刻能编辑。 */
     initialPanel: QuickLauncherPanel? = null,
@@ -85,6 +86,9 @@ fun QuickLauncherEditorScreen(
             onItemsChange = viewModel::updateCurrentPanelItems,
             onInteractionActiveChange = viewModel::setGridInteractionActive,
             onAdd = { folderIndex -> onAdd(uiState.currentPanel.id, folderIndex) },
+            onConfigureItem = { globalIndex, childIndex ->
+                onConfigureItem(uiState.currentPanel.id, globalIndex, childIndex)
+            },
         )
     }
 }
@@ -170,6 +174,7 @@ fun QuickLauncherEditorContent(
     onItemsChange: (List<QuickLauncherItem>) -> Unit,
     onInteractionActiveChange: (Boolean) -> Unit,
     onAdd: (folderIndex: Int) -> Unit,
+    onConfigureItem: ((globalIndex: Int, childIndex: Int) -> Unit)? = null,
 ) {
     val appearanceSectionTitle = stringResource(R.string.quick_launcher_appearance_section)
     val volumeBrightnessSectionTitle = stringResource(R.string.quick_launcher_volume_brightness_section)
@@ -256,6 +261,7 @@ fun QuickLauncherEditorContent(
                                     onItemsChange = onItemsChange,
                                     onAdd = onAdd,
                                     onInteractionActiveChange = onInteractionActiveChange,
+                                    onConfigureItem = onConfigureItem,
                                     gridColumnsOverride = uiState.currentPanel.columnsPerPage,
                                     gridRowsOverride = uiState.currentPanel.rowsPerPage,
                                     rtl = isRtl,

@@ -91,6 +91,20 @@ fun NavEntryBuilder.quickLauncherNavEntries(ctx: MainNavContext) {
             onAdd = { panelId, folderIndex ->
                 ctx.navigate(AppNavKey.QuickLauncherAdd(panelId, folderIndex))
             },
+            onConfigureItem = { panelId, globalIndex, childIndex ->
+                ctx.navigate(AppNavKey.QuickLauncherItemConfig(panelId, globalIndex, childIndex))
+            },
+        )
+    }
+
+    hiltEntry<AppNavKey.QuickLauncherItemConfig> { key ->
+        val viewModel: ExtensionSettingsViewModel = hiltViewModel(ctx.activity)
+        com.slideindex.app.ui.quicklauncher.QuickLauncherItemConfigScreen(
+            panelId = key.panelId,
+            globalIndex = key.globalIndex,
+            childIndex = key.childIndex,
+            viewModel = viewModel,
+            onExit = { ctx.backStack.removeLastOrNull() },
         )
     }
 

@@ -574,6 +574,11 @@ sealed interface AppNavKey : NavKey {
         val folderIndex: Int = -1,
     ) : AppNavKey
     @Serializable data class QuickLauncherEdit(val panelId: String) : AppNavKey
+    @Serializable data class QuickLauncherItemConfig(
+        val panelId: String,
+        val globalIndex: Int,
+        val childIndex: Int = -1,
+    ) : AppNavKey
     @Serializable data class QuickLauncherPickApp(
         val panelId: String,
         val fromCreateFolder: Boolean = false,

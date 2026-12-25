@@ -506,8 +506,9 @@ internal class QuickLauncherFolderHandler(
         ctrl.folderCellBounds.forEach { (globalIndex, rect) ->
             val right = rect.right - host.dp(6f)
             val left = right - size
-            val top = rect.top + host.dp(2f)
-            if (touchX in left..right && localY in top..(top + size)) return globalIndex
+            val bottom = rect.bottom - host.dp(2f)
+            val top = bottom - size
+            if (touchX in left..right && localY in top..bottom) return globalIndex
         }
         return -1
     }

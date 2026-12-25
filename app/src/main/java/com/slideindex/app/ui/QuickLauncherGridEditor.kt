@@ -61,6 +61,7 @@ import com.slideindex.app.launcher.QuickLauncherItem
 import com.slideindex.app.overlay.layout.FvIconShape
 import com.slideindex.app.settings.AppSettings
 import com.slideindex.app.settings.QuickLauncherDisplaySettings
+import com.slideindex.app.ui.quicklauncher.QuickLauncherConfigButtonLayer
 import com.slideindex.app.ui.quicklauncher.QuickLauncherDeleteButtonLayer
 import com.slideindex.app.ui.quicklauncher.QuickLauncherEditorToolbar
 import com.slideindex.app.ui.quicklauncher.QuickLauncherFolderHeader
@@ -96,6 +97,8 @@ fun QuickLauncherGridEditor(
     onItemsChange: (List<QuickLauncherItem>) -> Unit,
     onAdd: (folderIndex: Int) -> Unit,
     onInteractionActiveChange: (Boolean) -> Unit = {},
+    /** 编辑态点格子右下角铅笔钮：回调 (根层级格子下标, 文件夹内子项下标)；根层级时 childIndex = -1。 */
+    onConfigureItem: ((globalIndex: Int, childIndex: Int) -> Unit)? = null,
     showPageSwitcher: Boolean = true,
     gridColumnsOverride: Int? = null,
     gridRowsOverride: Int? = null,
@@ -702,6 +705,29 @@ fun QuickLauncherGridEditor(
                                         )
                                     },
                                 )
+                                if (onConfigureItem != null) {
+                                    QuickLauncherConfigButtonLayer(
+                                        columns = columns,
+                                        pageSize = pageSize,
+                                        pageStartIndex = pageStartIndex,
+                                        items = levelItems,
+                                        dragFromGlobal = dragFromGlobal,
+                                        dragSlotGlobal = dragSlotGlobal,
+                                        stepX = stepX,
+                                        stepY = stepY,
+                                        cellWidthPx = cellWidthPx,
+                                        density = density,
+                                        zIndex = if (dragFromGlobal >= 0) 0.6f else 3.5f,
+                                        mirrorColumns = rtl,
+                                        onConfigureAt = { originalIndex ->
+                                            if (activeFolderIndex >= 0) {
+                                                onConfigureItem(activeFolderIndex, originalIndex)
+                                            } else {
+                                                onConfigureItem(originalIndex, -1)
+                                            }
+                                        },
+                                    )
+                                }
                             }
 
                             if (editMode && dragFromGlobal >= 0) {

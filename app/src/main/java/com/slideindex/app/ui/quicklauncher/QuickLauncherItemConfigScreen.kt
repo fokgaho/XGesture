@@ -59,7 +59,12 @@ import com.slideindex.app.launcher.QuickLauncherItem
 import com.slideindex.app.launcher.QuickLauncherItemCodec
 import com.slideindex.app.launcher.QuickLauncherMenuItem
 import com.slideindex.app.ui.GestureActionPickerScreen
+import com.slideindex.app.ui.GestureExecuteShellCommandScreen
 import com.slideindex.app.ui.SegmentedControl
+import com.slideindex.app.ui.picker.ActivityShortcutPickActivityScreen
+import com.slideindex.app.ui.picker.ActivityShortcutPickAppScreen
+import com.slideindex.app.ui.picker.MyShortcutsFolderScreen
+import com.slideindex.app.ui.picker.PresetShortcutsFolderScreen
 import com.slideindex.app.ui.SymbolsIcon
 import com.slideindex.app.ui.WidgetPanelGlassBottomBar
 import com.slideindex.app.ui.miuix.CardSegment
@@ -81,6 +86,15 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private enum class ConfigSlot {
     CLICK, SWIPE_UP, SWIPE_DOWN,
+}
+
+private sealed interface ConfigSubPage {
+    data object Picker : ConfigSubPage
+    data object MyShortcuts : ConfigSubPage
+    data object PresetShortcuts : ConfigSubPage
+    data object PickApp : ConfigSubPage
+    data class PickActivity(val packageName: String) : ConfigSubPage
+    data class ShellCommand(val initialCommand: String) : ConfigSubPage
 }
 
 private val WINDOW_MODE_VALUES = listOf(
@@ -134,7 +148,20 @@ fun QuickLauncherItemConfigScreen(
 
     var pickingSlot by remember { mutableStateOf<ConfigSlot?>(null) }
     var pickingMenuIndex by remember { mutableIntStateOf(-1) }
+    var subPage by remember { mutableStateOf<ConfigSubPage>(ConfigSubPage.Picker) }
     var showExitDialog by remember { mutableStateOf(false) }
+
+    fun beginPick(slot: ConfigSlot? = null, menuIndex: Int = -1) {
+        pickingSlot = slot
+        pickingMenuIndex = menuIndex
+        subPage = ConfigSubPage.Picker
+    }
+
+    fun clearPick() {
+        pickingSlot = null
+        pickingMenuIndex = -1
+        subPage = ConfigSubPage.Picker
+    }
 
     var clickPayload by remember(panelId, globalIndex, childIndex) { mutableStateOf("") }
     var clickMode by remember(panelId, globalIndex, childIndex) {
@@ -246,12 +273,47 @@ fun QuickLauncherItemConfigScreen(
     }
 
     BackHandler {
-        if (pickingSlot != null || pickingMenuIndex >= 0) {
-            pickingSlot = null
-            pickingMenuIndex = -1
-        } else {
-            requestExit()
+        when {
+            pickingSlot != null || pickingMenuIndex >= 0 -> {
+                if (subPage != ConfigSubPage.Picker) subPage = ConfigSubPage.Picker else clearPick()
+            }
+            else -> requestExit()
         }
+    }
+
+    fun applyPickedAction(action: GestureAction) {
+        val encoded = if (action == GestureAction.None) {
+            ""
+        } else {
+            QuickLauncherItemCodec.encodeActionPayload(action)
+        }
+        val menuIndex = pickingMenuIndex
+        val slot = pickingSlot
+        if (menuIndex >= 0) {
+            if (encoded.isBlank()) {
+                if (menuIndex < menuItems.size) {
+                    menuItems = menuItems.toMutableList().also { it.removeAt(menuIndex) }
+                }
+            } else if (menuIndex < menuItems.size) {
+                menuItems = menuItems.toMutableList().also {
+                    it[menuIndex] = it[menuIndex].copy(actionPayload = encoded)
+                }
+            } else {
+                menuItems = menuItems + QuickLauncherMenuItem(
+                    label = "",
+                    actionPayload = encoded,
+                    launchMode = QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
+                )
+            }
+        } else {
+            when (slot) {
+                ConfigSlot.CLICK -> clickPayload = encoded
+                ConfigSlot.SWIPE_UP -> swipeUpPayload = encoded
+                ConfigSlot.SWIPE_DOWN -> swipeDownPayload = encoded
+                null -> Unit
+            }
+        }
+        clearPick()
     }
 
     val activeSlot = pickingSlot
@@ -268,52 +330,55 @@ fun QuickLauncherItemConfigScreen(
         } else {
             GestureAction.None
         }
-        GestureActionPickerScreen(
-            trigger = GestureTriggerType.SHORT_SINGLE_TAP,
-            current = currentAction,
-            catalogPolicy = ActionPickerCatalogPolicy.Slot(SlotPickerKind.OverlayTap),
-            onDismiss = {
-                pickingSlot = null
-                pickingMenuIndex = -1
-            },
-            onSelect = { action ->
-                val encoded = if (action == GestureAction.None) {
-                    ""
-                } else {
-                    QuickLauncherItemCodec.encodeActionPayload(action)
-                }
-                if (activeMenuIndex >= 0) {
-                    if (encoded.isBlank()) {
-                        if (activeMenuIndex < menuItems.size) {
-                            menuItems = menuItems.toMutableList().also { it.removeAt(activeMenuIndex) }
-                        }
-                    } else if (activeMenuIndex < menuItems.size) {
-                        menuItems = menuItems.toMutableList().also {
-                            it[activeMenuIndex] = it[activeMenuIndex].copy(actionPayload = encoded)
-                        }
-                    } else {
-                        menuItems = menuItems + QuickLauncherMenuItem(
-                            label = "",
-                            actionPayload = encoded,
-                            launchMode = QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
-                        )
-                    }
-                } else {
-                    when (activeSlot) {
-                        ConfigSlot.CLICK -> clickPayload = encoded
-                        ConfigSlot.SWIPE_UP -> swipeUpPayload = encoded
-                        ConfigSlot.SWIPE_DOWN -> swipeDownPayload = encoded
-                        null -> Unit
-                    }
-                }
-                pickingSlot = null
-                pickingMenuIndex = -1
-            },
-            onOpenMyShortcuts = {},
-            onOpenPresetShortcuts = {},
-            onOpenPickApp = {},
-            onOpenExecuteShellCommand = {},
-        )
+        when (val page = subPage) {
+            ConfigSubPage.Picker -> GestureActionPickerScreen(
+                trigger = GestureTriggerType.SHORT_SINGLE_TAP,
+                current = currentAction,
+                catalogPolicy = ActionPickerCatalogPolicy.Slot(SlotPickerKind.OverlayTap),
+                onDismiss = { clearPick() },
+                onSelect = { action -> applyPickedAction(action) },
+                onOpenMyShortcuts = { subPage = ConfigSubPage.MyShortcuts },
+                onOpenPresetShortcuts = { subPage = ConfigSubPage.PresetShortcuts },
+                onOpenPickApp = { subPage = ConfigSubPage.PickApp },
+                onOpenExecuteShellCommand = { command ->
+                    subPage = ConfigSubPage.ShellCommand(command)
+                },
+            )
+            ConfigSubPage.MyShortcuts -> MyShortcutsFolderScreen(
+                activityShortcuts = settings.activityShortcuts,
+                onBack = { subPage = ConfigSubPage.Picker },
+                onBrowseNewShortcut = { subPage = ConfigSubPage.PickApp },
+                currentAction = currentAction,
+                onSelectRadio = { action -> applyPickedAction(action) },
+            )
+            ConfigSubPage.PresetShortcuts -> PresetShortcutsFolderScreen(
+                onBack = { subPage = ConfigSubPage.Picker },
+                currentAction = currentAction,
+                onSelectRadio = { action -> applyPickedAction(action) },
+            )
+            ConfigSubPage.PickApp -> ActivityShortcutPickAppScreen(
+                onBack = { subPage = ConfigSubPage.Picker },
+                onSelectApp = { app -> subPage = ConfigSubPage.PickActivity(app.packageName) },
+            )
+            is ConfigSubPage.PickActivity -> ActivityShortcutPickActivityScreen(
+                packageName = page.packageName,
+                onBack = { subPage = ConfigSubPage.PickApp },
+                onSelectActivity = { activity ->
+                    applyPickedAction(
+                        GestureAction.LaunchShortcut.component(
+                            "${activity.packageName}/${activity.className}",
+                            activity.label,
+                        ),
+                    )
+                },
+            )
+            is ConfigSubPage.ShellCommand -> GestureExecuteShellCommandScreen(
+                initialCommand = page.initialCommand,
+                shellCommands = settings.shellCommands,
+                onBack = { subPage = ConfigSubPage.Picker },
+                onConfirm = { command -> applyPickedAction(GestureAction.ExecuteShellCommand(command)) },
+            )
+        }
         return
     }
 
@@ -391,7 +456,7 @@ fun QuickLauncherItemConfigScreen(
                 display = resolveSlotDisplay(context, resources, item, clickPayload, isClickSlot = true),
                 emptyHint = stringResource(R.string.widget_item_click_empty_hint),
                 windowMode = clickMode,
-                onPickAction = { pickingSlot = ConfigSlot.CLICK },
+                onPickAction = { beginPick(slot = ConfigSlot.CLICK) },
                 onWindowModeChange = { clickMode = it },
             )
         }
@@ -433,7 +498,7 @@ fun QuickLauncherItemConfigScreen(
                         index = index,
                         entry = entry,
                         display = resolveSlotDisplay(context, resources, item, entry.actionPayload, isClickSlot = false),
-                        onPickAction = { pickingMenuIndex = index },
+                        onPickAction = { beginPick(menuIndex = index) },
                         onNameChange = { newName ->
                             menuItems = menuItems.toMutableList().also {
                                 if (index in it.indices) it[index] = it[index].copy(label = newName)
@@ -458,7 +523,7 @@ fun QuickLauncherItemConfigScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { pickingMenuIndex = menuItems.size }
+                        .clickable { beginPick(menuIndex = menuItems.size) }
                         .padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -484,7 +549,7 @@ fun QuickLauncherItemConfigScreen(
                 display = resolveSlotDisplay(context, resources, item, swipeUpPayload, isClickSlot = false),
                 emptyHint = stringResource(R.string.quick_launcher_swipe_up_empty_hint),
                 windowMode = swipeUpMode,
-                onPickAction = { pickingSlot = ConfigSlot.SWIPE_UP },
+                onPickAction = { beginPick(slot = ConfigSlot.SWIPE_UP) },
                 onWindowModeChange = { swipeUpMode = it },
             )
         }
@@ -494,7 +559,7 @@ fun QuickLauncherItemConfigScreen(
                 display = resolveSlotDisplay(context, resources, item, swipeDownPayload, isClickSlot = false),
                 emptyHint = stringResource(R.string.quick_launcher_swipe_down_empty_hint),
                 windowMode = swipeDownMode,
-                onPickAction = { pickingSlot = ConfigSlot.SWIPE_DOWN },
+                onPickAction = { beginPick(slot = ConfigSlot.SWIPE_DOWN) },
                 onWindowModeChange = { swipeDownMode = it },
             )
         }

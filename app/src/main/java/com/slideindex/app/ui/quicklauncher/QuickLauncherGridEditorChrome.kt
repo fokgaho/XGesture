@@ -22,6 +22,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.CallSplit
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -192,6 +193,75 @@ private fun QuickLauncherToolbarButton(
         contentAlignment = Alignment.Center,
     ) {
         content()
+    }
+}
+
+/** 编辑态每个格子右下角的铅笔钮：进该格子的配置页（避免贴到右边格子的删除按钮）。 */
+@Composable
+internal fun QuickLauncherConfigButtonLayer(
+    columns: Int,
+    pageSize: Int,
+    pageStartIndex: Int,
+    items: List<QuickLauncherItem>,
+    dragFromGlobal: Int,
+    dragSlotGlobal: Int,
+    stepX: Float,
+    stepY: Float,
+    cellWidthPx: Float,
+    density: Density,
+    zIndex: Float = 3.5f,
+    mirrorColumns: Boolean = false,
+    onConfigureAt: (Int) -> Unit,
+) {
+    val displayMapping = remember(items.size, dragFromGlobal, dragSlotGlobal, pageStartIndex, pageSize) {
+        QuickLauncherGridLogic.displayMappingForPage(
+            itemCount = items.size,
+            dragFrom = dragFromGlobal,
+            dragSlotGlobal = dragSlotGlobal,
+            pageStart = pageStartIndex,
+            pageSize = pageSize,
+        )
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .zIndex(zIndex),
+    ) {
+        for (localIndex in 0 until pageSize) {
+            val originalIndex = displayMapping.getOrNull(localIndex) ?: continue
+            val col = localIndex % columns
+            val row = localIndex / columns
+            val visualCol = if (mirrorColumns) columns - 1 - col else col
+            Box(
+                modifier = Modifier
+                    .offset {
+                        IntOffset(
+                            (visualCol * stepX).roundToInt(),
+                            (row * stepY).roundToInt(),
+                        )
+                    }
+                    .width(with(density) { cellWidthPx.toDp() })
+                    .aspectRatio(0.82f),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(2.dp)
+                        .size(20.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF4285F4))
+                        .clickable { onConfigureAt(originalIndex) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Edit,
+                        contentDescription = stringResource(R.string.widget_item_change_action),
+                        tint = Color.White,
+                        modifier = Modifier.size(12.dp),
+                    )
+                }
+            }
+        }
     }
 }
 

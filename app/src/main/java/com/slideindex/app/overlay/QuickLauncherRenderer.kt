@@ -1369,7 +1369,8 @@ internal class QuickLauncherRenderer(
                 canvas.drawText("−", badgeRect.centerX(), badgeRect.centerY() - (folderButtonPaint.descent() + folderButtonPaint.ascent()) / 2f, folderButtonPaint)
 
                 val configLeft = cRect.right - host.dp(6f) - badgeSize
-                val configRect = RectF(configLeft, badgeTop, configLeft + badgeSize, badgeTop + badgeSize)
+                val configTop = cRect.bottom - host.dp(2f) - badgeSize
+                val configRect = RectF(configLeft, configTop, configLeft + badgeSize, configTop + badgeSize)
                 val cx = configRect.centerX()
                 val cy = configRect.centerY()
                 val r = badgeSize / 2f

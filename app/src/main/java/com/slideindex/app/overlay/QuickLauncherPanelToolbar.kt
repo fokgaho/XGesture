@@ -511,11 +511,12 @@ internal class QuickLauncherPanelToolbar(
         cells.forEachIndexed { index, cell ->
             if (index == dragFromIndex && dragFromIndex >= 0) return@forEachIndexed
             val right = cell.right - host.dp(2f)
+            val bottom = cell.bottom - host.dp(2f)
             configBadgeRects += RectF(
                 right - radius * 2f,
-                cell.top + host.dp(2f),
+                bottom - radius * 2f,
                 right,
-                cell.top + host.dp(2f) + radius * 2f,
+                bottom,
             )
         }
     }
