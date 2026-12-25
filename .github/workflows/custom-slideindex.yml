@@ -63,7 +63,7 @@ jobs:
 
       - name: Rename APK
         run: |
-          SRC=$(ls app/build/outputs/apk/lite/debug/xgesture-*-lite.apk | head -n 1)
+          SRC=$(ls app/build/outputs/apk/lite/debug/*.apk | head -n 1)
           DST="xgesture-${{ steps.version.outputs.version }}-custom.apk"
           cp "$SRC" "$DST"
           ls -la "$DST"
