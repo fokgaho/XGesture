@@ -40,6 +40,18 @@ internal class QuickLauncherTouchHandler(
                 ctrl.quickLauncherLaunchEndDeferMs = 0L
             }
         }
+        ctrl.lastRawTouchX = event.rawX
+        ctrl.lastRawTouchY = event.rawY
+        if (ctrl.quickLauncherLongPressImmediateConsumed) {
+            if (event.actionMasked == MotionEvent.ACTION_UP ||
+                event.actionMasked == MotionEvent.ACTION_CANCEL
+            ) {
+                ctrl.quickLauncherLongPressImmediateConsumed = false
+                endQuickLauncherAfterLaunch(ctrl.quickLauncherLaunchEndDeferMs)
+                ctrl.quickLauncherLaunchEndDeferMs = 0L
+            }
+            return true
+        }
         val panelRect = ctrl.quickLauncherPanelRect()
         val contentRect = ctrl.quickLauncherPanelController.combinedContentRect(panelRect)
         val touchX = host.panelEnterAdjustedX(localX, contentRect)

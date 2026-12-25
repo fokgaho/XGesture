@@ -208,8 +208,8 @@ class SettingsModuleRegistryTest {
         // 882 = 880 + 2：触控光标超时 2 个键
         //        （`task_switcher_cursor_dismiss_sec` / `_cursor_cancel_sec`，同样落 GENERAL）。
         // 883 = 882 + 1：取词面板「文本区优先扫码」`float_ball_pick_barcode_first`（FLOAT_BALL +1）。
-        // 896 = 895 + 1（本地全局「长按菜单直接触发」开关，QUICK_LAUNCHER）。
-        const val EXPECTED_TOTAL_KEYS = 896
+        // 897 = 895 + 2（本地全局「长按菜单直接触发 / 在图标上方弹出」开关，QUICK_LAUNCHER）。
+        const val EXPECTED_TOTAL_KEYS = 897
 
         val EXPECTED_COUNTS: Map<SettingsModule, Int> = mapOf(
             SettingsModule.EDGE_GESTURE to 86,
@@ -218,7 +218,7 @@ class SettingsModuleRegistryTest {
             SettingsModule.FLOAT_BALL to 86,
             SettingsModule.FLOATING_POINTER to 78,
             SettingsModule.FINGERTIP_RING to 13,
-            SettingsModule.QUICK_LAUNCHER to 126,
+            SettingsModule.QUICK_LAUNCHER to 127,
             SettingsModule.WIDGET_PANEL to 12,
             SettingsModule.MESSAGE to 81,
             SettingsModule.OTP to 24,

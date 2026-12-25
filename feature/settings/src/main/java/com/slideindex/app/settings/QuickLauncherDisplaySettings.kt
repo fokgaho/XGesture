@@ -18,6 +18,8 @@ data class QuickLauncherDisplaySettings(
     val showLabels: Boolean = true,
     /** 长按菜单触发方式（全局）：false = 松手触发，true = 达到长按时长立即触发。 */
     val longPressMenuImmediate: Boolean = false,
+    /** 长按菜单弹出方向（全局）：true = 图标上方，false = 图标下方。 */
+    val longPressMenuAboveIcon: Boolean = true,
     val blurRadiusDp: Int = DEFAULT_BLUR_RADIUS_DP,
     /**
      * 是否显示面板底部那条操作栏（+ 添加 / − 编辑 / ⇄ 切面板）。
@@ -208,6 +210,8 @@ data class QuickLauncherDisplaySettings(
                 showLabels = prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_SHOW_LABELS] ?: true,
                 longPressMenuImmediate =
                     prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_LONG_PRESS_MENU_IMMEDIATE] ?: false,
+                longPressMenuAboveIcon =
+                    prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_LONG_PRESS_MENU_ABOVE] ?: true,
                 blurRadiusDp = (prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_BLUR_RADIUS_DP]
                     ?: DEFAULT_BLUR_RADIUS_DP)
                     .coerceIn(MIN_BLUR_RADIUS_DP, MAX_BLUR_RADIUS_DP),

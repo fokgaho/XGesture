@@ -206,6 +206,17 @@ internal class QuickLauncherFolderHandler(
                 finishFolderAfterAction()
             }
         }
+        ctrl.lastRawTouchX = event.rawX
+        ctrl.lastRawTouchY = event.rawY
+        if (ctrl.folderLongPressImmediateConsumed) {
+            if (event.actionMasked == MotionEvent.ACTION_UP ||
+                event.actionMasked == MotionEvent.ACTION_CANCEL
+            ) {
+                ctrl.folderLongPressImmediateConsumed = false
+                finishFolderAfterAction()
+            }
+            return true
+        }
         val panelRect = ctrl.quickLauncherPanelRect()
         val folderLayout = layout ?: computeLayout(panelRect)
         ctrl.folderRect.set(folderLayout.rect)
@@ -636,7 +647,11 @@ internal class QuickLauncherFolderHandler(
                         entries = menu,
                         anchor = anchor,
                         fromFolder = true,
-                        placement = childItem.menuPlacement,
+                        placement = if (host.settings().quickLauncherDisplay.longPressMenuAboveIcon) {
+                            QuickLauncherItem.MENU_PLACEMENT_ABOVE
+                        } else {
+                            QuickLauncherItem.MENU_PLACEMENT_BELOW
+                        },
                     )
                     return
                 }

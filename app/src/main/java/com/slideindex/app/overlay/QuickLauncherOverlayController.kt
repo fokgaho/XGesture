@@ -398,6 +398,12 @@ internal class QuickLauncherOverlayController(
     internal var longPressMenuPlacement: Int = 0
     /** 菜单打开后的下一次 ACTION_DOWN 才开启选中跟踪；直接触发时本次手势的 MOVE/UP 要吞掉。 */
     private var longPressMenuTouchTracking: Boolean = false
+    /** 最近一次触摸的屏幕原始坐标（直接触发长按默认行为时作锚点）。 */
+    internal var lastRawTouchX: Float = 0f
+    internal var lastRawTouchY: Float = 0f
+    /** 全局「直接触发」下，无长按菜单的格子已立即触发默认长按行为，本次手势余下事件吞掉。 */
+    internal var quickLauncherLongPressImmediateConsumed: Boolean = false
+    internal var folderLongPressImmediateConsumed: Boolean = false
     internal val folderCloseButtonBounds = RectF()
     internal val folderAddButtonBounds = RectF()
     internal var folderHoverRunnable: Runnable? = null
@@ -520,6 +526,7 @@ internal class QuickLauncherOverlayController(
     fun closeFolder() {
         if (!folderOpen) return
         closeLongPressMenu()
+        folderLongPressImmediateConsumed = false
         folderOpen = false
         folderGlobalIndex = -1
         folderItem = null
@@ -603,27 +610,54 @@ internal class QuickLauncherOverlayController(
         folderPressDownTime = eventTime
         val runnable = Runnable {
             if (folderOpen && folderHighlightLocalIndex == localIndex) {
-                folderLongPressArmed = true
-                host.hapticLongThreshold()
-                host.invalidate()
                 val child = folderSubPanelItems.getOrNull(localIndex)
-                val menu = child?.effectiveLongPressMenuItems().orEmpty()
-                if (child != null && menu.isNotEmpty() &&
-                    host.settings().quickLauncherDisplay.longPressMenuImmediate
-                ) {
-                    val anchor = folderCellBounds.firstOrNull { it.first == localIndex }?.second
-                    if (anchor != null) {
+                if (child != null && host.settings().quickLauncherDisplay.longPressMenuImmediate) {
+                    val menu = child.effectiveLongPressMenuItems()
+                    if (menu.isNotEmpty()) {
+                        val anchor = folderCellBounds.firstOrNull { it.first == localIndex }?.second
+                        if (anchor != null) {
+                            folderLongPressArmed = false
+                            folderPressLocalIndex = -1
+                            folderLongPressRunnable = null
+                            host.hapticLongThreshold()
+                            openLongPressMenu(
+                                entries = menu,
+                                anchor = anchor,
+                                fromFolder = true,
+                                placement = if (host.settings().quickLauncherDisplay.longPressMenuAboveIcon) {
+                                    QuickLauncherItem.MENU_PLACEMENT_ABOVE
+                                } else {
+                                    QuickLauncherItem.MENU_PLACEMENT_BELOW
+                                },
+                            )
+                            return@Runnable
+                        }
+                    } else if (
+                        (child.type == QuickLauncherItemType.APP || child.type == QuickLauncherItemType.SHORTCUT) &&
+                        host.settings().freeWindowEnabled &&
+                        host.settings().resolvedLaunchPolicy().usesLongPress()
+                    ) {
                         folderLongPressArmed = false
                         folderPressLocalIndex = -1
                         folderLongPressRunnable = null
-                        openLongPressMenu(
-                            entries = menu,
-                            anchor = anchor,
-                            fromFolder = true,
-                            placement = child.menuPlacement,
+                        host.hapticConfirmLaunch()
+                        val launched = host.actionExecutor().launchQuickItem(
+                            child,
+                            host.settings(),
+                            longPressArmed = true,
+                            anchorRawX = lastRawTouchX,
+                            anchorRawY = lastRawTouchY,
+                            panelSide = host.side(),
                         )
+                        quickLauncherLaunchEndDeferMs = if (launched) 280L else 0L
+                        folderLongPressImmediateConsumed = true
+                        host.invalidate()
+                        return@Runnable
                     }
                 }
+                folderLongPressArmed = true
+                host.hapticLongThreshold()
+                host.invalidate()
             }
         }
         folderLongPressRunnable = runnable
@@ -1304,6 +1338,8 @@ internal class QuickLauncherOverlayController(
         quickLauncherLongPressIndex = -1
         quickLauncherLongPressArmed = false
         cancelBlankLongPress()
+        quickLauncherLongPressImmediateConsumed = false
+        folderLongPressImmediateConsumed = false
         closeLongPressMenu()
         closeFolder()
         quickLauncherPanelController.reset()

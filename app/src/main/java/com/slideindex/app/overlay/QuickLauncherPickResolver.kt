@@ -236,28 +236,57 @@ internal class QuickLauncherPickResolver(
             if (host.panelGridSession().highlightedIndex == ctrl.quickLauncherLongPressIndex &&
                 ctrl.quickLauncherLongPressIndex >= 0
             ) {
-                ctrl.quickLauncherLongPressArmed = true
-                host.hapticLongThreshold()
-                host.invalidate()
                 val item = host.panelGridSession().highlightedQuickItem()
-                val menu = item?.effectiveLongPressMenuItems().orEmpty()
-                if (item != null && menu.isNotEmpty() &&
-                    host.settings().quickLauncherDisplay.longPressMenuImmediate
-                ) {
-                    val anchor = host.panelGridSession().cellBounds
-                        .getOrNull(host.panelGridSession().highlightedIndex)?.second
-                    if (anchor != null) {
+                if (item != null && host.settings().quickLauncherDisplay.longPressMenuImmediate) {
+                    val menu = item.effectiveLongPressMenuItems()
+                    if (menu.isNotEmpty()) {
+                        val anchor = host.panelGridSession().cellBounds
+                            .getOrNull(host.panelGridSession().highlightedIndex)?.second
+                        if (anchor != null) {
+                            ctrl.quickLauncherLongPressArmed = false
+                            ctrl.quickLauncherLongPressIndex = -1
+                            ctrl.quickLauncherLongPressRunnable = null
+                            host.hapticLongThreshold()
+                            ctrl.openLongPressMenu(
+                                entries = menu,
+                                anchor = anchor,
+                                fromFolder = false,
+                                placement = if (host.settings().quickLauncherDisplay.longPressMenuAboveIcon) {
+                                    QuickLauncherItem.MENU_PLACEMENT_ABOVE
+                                } else {
+                                    QuickLauncherItem.MENU_PLACEMENT_BELOW
+                                },
+                            )
+                            return@Runnable
+                        }
+                    } else if (longPressEligible()) {
+                        // 没有配置长按菜单的格子：全局「直接触发」时到点立即执行默认长按行为（小窗启动）。
                         ctrl.quickLauncherLongPressArmed = false
                         ctrl.quickLauncherLongPressIndex = -1
                         ctrl.quickLauncherLongPressRunnable = null
-                        ctrl.openLongPressMenu(
-                            entries = menu,
-                            anchor = anchor,
-                            fromFolder = false,
-                            placement = item.menuPlacement,
+                        host.hapticConfirmLaunch()
+                        val launched = host.actionExecutor().launchQuickItem(
+                            item,
+                            host.settings(),
+                            longPressArmed = true,
+                            anchorRawX = ctrl.lastRawTouchX,
+                            anchorRawY = ctrl.lastRawTouchY,
+                            panelSide = host.side(),
                         )
+                        if (item.type == QuickLauncherItemType.APP ||
+                            item.type == QuickLauncherItemType.SHORTCUT
+                        ) {
+                            ctrl.recordPinnedHiddenByLaunch()
+                        }
+                        ctrl.quickLauncherLaunchEndDeferMs = if (launched) 280L else 0L
+                        ctrl.quickLauncherLongPressImmediateConsumed = true
+                        host.invalidate()
+                        return@Runnable
                     }
                 }
+                ctrl.quickLauncherLongPressArmed = true
+                host.hapticLongThreshold()
+                host.invalidate()
             }
         }
         ctrl.quickLauncherLongPressRunnable = runnable
