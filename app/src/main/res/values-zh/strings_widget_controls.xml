@@ -115,4 +115,11 @@
     <string name="quick_launcher_menu_trigger_immediate_desc">全局设置：打开后长按菜单达到时长立即弹出；关闭则松手时弹出。</string>
     <string name="quick_launcher_default_trigger_immediate">无菜单直接触发</string>
     <string name="quick_launcher_default_trigger_immediate_desc">打开后没配长按菜单的格子长按到点立即触发默认长按行为（小窗启动）；关闭则松手时触发。</string>
+    <string name="quick_launcher_menu_batch_add">批量添加菜单项</string>
+    <string name="quick_launcher_menu_batch_hint">可一次勾选多项，每项单独成为一条长按菜单项（不合成组合动作）。</string>
+    <string name="quick_launcher_menu_batch_builtin">内置动作（多选）</string>
+    <string name="quick_launcher_menu_batch_my_shortcuts">我的直达（多选）</string>
+    <string name="quick_launcher_menu_batch_preset">预设快捷方式库（多选）</string>
+    <string name="quick_launcher_menu_batch_add_count">添加所选（%1$d）</string>
+    <string name="quick_launcher_menu_batch_select">勾选后返回即可添加</string>
 </resources>

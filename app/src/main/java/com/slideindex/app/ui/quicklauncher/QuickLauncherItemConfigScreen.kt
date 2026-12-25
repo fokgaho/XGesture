@@ -54,7 +54,9 @@ import com.slideindex.app.gesture.ActionPickerCatalogPolicy
 import com.slideindex.app.gesture.GestureAction
 import com.slideindex.app.gesture.GestureActionType
 import com.slideindex.app.gesture.GestureTriggerType
+import com.slideindex.app.gesture.GestureShortcutPayload
 import com.slideindex.app.gesture.SlotPickerKind
+import com.slideindex.app.ui.gesturepicker.gestureActionLabelText
 import com.slideindex.app.launcher.QuickLauncherItem
 import com.slideindex.app.launcher.QuickLauncherItemCodec
 import com.slideindex.app.launcher.QuickLauncherMenuItem
@@ -94,6 +96,10 @@ private sealed interface ConfigSubPage {
     data object PickApp : ConfigSubPage
     data class PickActivity(val packageName: String) : ConfigSubPage
     data class ShellCommand(val initialCommand: String) : ConfigSubPage
+    data object BatchHub : ConfigSubPage
+    data object BatchBuiltIn : ConfigSubPage
+    data object BatchMyShortcuts : ConfigSubPage
+    data object BatchPresetShortcuts : ConfigSubPage
 }
 
 private val WINDOW_MODE_VALUES = listOf(
@@ -262,6 +268,10 @@ fun QuickLauncherItemConfigScreen(
 
     BackHandler {
         when {
+            subPage == ConfigSubPage.BatchBuiltIn ||
+                subPage == ConfigSubPage.BatchMyShortcuts ||
+                subPage == ConfigSubPage.BatchPresetShortcuts -> subPage = ConfigSubPage.BatchHub
+            subPage == ConfigSubPage.BatchHub -> clearPick()
             pickingSlot != null || pickingMenuIndex >= 0 -> {
                 if (subPage != ConfigSubPage.Picker) subPage = ConfigSubPage.Picker else clearPick()
             }
@@ -302,6 +312,58 @@ fun QuickLauncherItemConfigScreen(
             }
         }
         clearPick()
+    }
+
+    fun appendMenuActions(actions: List<GestureAction>) {
+        val entries = actions.filter { it != GestureAction.None }.map { action ->
+            QuickLauncherMenuItem(
+                label = gestureActionLabelText(context, action),
+                actionPayload = QuickLauncherItemCodec.encodeActionPayload(action),
+                launchMode = QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
+            )
+        }
+        if (entries.isNotEmpty()) menuItems = menuItems + entries
+    }
+
+    fun configuredShortcutKeysFromMenu(): Set<String> = menuItems
+        .mapNotNull { parseActionPayloadCompat(it.actionPayload) }
+        .filterIsInstance<GestureAction.LaunchShortcut>()
+        .mapNotNull { GestureShortcutPayload.shortcutToggleKey(it.payloadKey) }
+        .toSet()
+
+    fun toggleShortcutMenuItem(shortcutItem: QuickLauncherItem, added: Boolean) {
+        val payload = shortcutItem.payload
+        val action = when {
+            QuickLauncherItemCodec.parseIntentListPayload(payload) != null ->
+                GestureAction.LaunchShortcut.intents(
+                    QuickLauncherItemCodec.parseIntentListPayload(payload).orEmpty(),
+                    shortcutItem.label,
+                )
+            QuickLauncherItemCodec.parseIntentPayload(payload) != null ->
+                GestureAction.LaunchShortcut.intent(
+                    QuickLauncherItemCodec.parseIntentPayload(payload).orEmpty(),
+                    shortcutItem.label,
+                )
+            QuickLauncherItemCodec.parseShortcutPayload(payload) != null -> {
+                val (pkg, id) = QuickLauncherItemCodec.parseShortcutPayload(payload)!!
+                GestureAction.LaunchShortcut.dynamic(pkg, id, shortcutItem.label)
+            }
+            else -> GestureAction.LaunchShortcut.component(payload, shortcutItem.label)
+        }
+        val key = QuickLauncherItemCodec.shortcutItemKey(shortcutItem)
+        if (!added) {
+            menuItems = menuItems + QuickLauncherMenuItem(
+                label = shortcutItem.label.ifBlank { gestureActionLabelText(context, action) },
+                actionPayload = QuickLauncherItemCodec.encodeActionPayload(action),
+                launchMode = QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
+            )
+        } else {
+            menuItems = menuItems.filterNot { entry ->
+                val existing = parseActionPayloadCompat(entry.actionPayload) as? GestureAction.LaunchShortcut
+                    ?: return@filterNot false
+                GestureShortcutPayload.shortcutToggleKey(existing.payloadKey) == key
+            }
+        }
     }
 
     val activeSlot = pickingSlot
@@ -365,6 +427,31 @@ fun QuickLauncherItemConfigScreen(
                 shellCommands = settings.shellCommands,
                 onBack = { subPage = ConfigSubPage.Picker },
                 onConfirm = { command -> applyPickedAction(GestureAction.ExecuteShellCommand(command)) },
+            )
+            ConfigSubPage.BatchHub -> QuickLauncherMenuBatchHubScreen(
+                onBack = ::clearPick,
+                onBuiltIn = { subPage = ConfigSubPage.BatchBuiltIn },
+                onMyShortcuts = { subPage = ConfigSubPage.BatchMyShortcuts },
+                onPresetShortcuts = { subPage = ConfigSubPage.BatchPresetShortcuts },
+            )
+            ConfigSubPage.BatchBuiltIn -> QuickLauncherMenuBatchActionPicker(
+                onBack = { subPage = ConfigSubPage.BatchHub },
+                onConfirm = { actions ->
+                    appendMenuActions(actions)
+                    clearPick()
+                },
+            )
+            ConfigSubPage.BatchMyShortcuts -> MyShortcutsFolderScreen(
+                activityShortcuts = settings.activityShortcuts,
+                onBack = { subPage = ConfigSubPage.BatchHub },
+                onBrowseNewShortcut = { subPage = ConfigSubPage.BatchHub },
+                configuredShortcutKeys = configuredShortcutKeysFromMenu(),
+                onToggle = { shortcutItem, added -> toggleShortcutMenuItem(shortcutItem, added) },
+            )
+            ConfigSubPage.BatchPresetShortcuts -> PresetShortcutsFolderScreen(
+                onBack = { subPage = ConfigSubPage.BatchHub },
+                configuredShortcutKeys = configuredShortcutKeysFromMenu(),
+                onToggle = { shortcutItem, added -> toggleShortcutMenuItem(shortcutItem, added) },
             )
         }
         return
@@ -509,6 +596,34 @@ fun QuickLauncherItemConfigScreen(
                                     if (index in it.indices) it.removeAt(index)
                                 }
                             },
+                        )
+                    }
+                }
+            }
+            item(key = "long-menu-batch-add") {
+                CardSegment(isFirst = true, isLast = true) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                beginPick(menuIndex = menuItems.size)
+                                subPage = ConfigSubPage.BatchHub
+                            }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = stringResource(R.string.quick_launcher_menu_batch_add),
+                            tint = MiuixTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.quick_launcher_menu_batch_add),
+                            color = MiuixTheme.colorScheme.primary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
                         )
                     }
                 }
