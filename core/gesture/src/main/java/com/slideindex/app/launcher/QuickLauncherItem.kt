@@ -453,8 +453,11 @@ object QuickLauncherItemCodec {
         if (parts.size < 3) return null
         val typeId = parts[0].toIntOrNull() ?: return null
         val type = QuickLauncherItemType.fromId(typeId)
-        // 旧版文件夹 payload 未转义，里面带原始 SEP：用首尾分隔符还原完整 payload 与 label。
-        if (type == QuickLauncherItemType.FOLDER && parts.size == 4 && SLOT_ESC !in raw) {
+        // 旧版文件夹 payload 未转义，里面一定带原始 FOLDER 分隔符（\u0019/\u001A）；
+        // 新版整段转义后不会出现原始 \u0019/\u001A。命中旧格式时用首尾 SEP 还原完整 payload 与 label。
+        if (type == QuickLauncherItemType.FOLDER &&
+            (raw.contains('\u0019') || raw.contains('\u001A'))
+        ) {
             val firstSep = raw.indexOf(SEP)
             val lastSep = raw.lastIndexOf(SEP)
             if (firstSep > 0 && lastSep > firstSep) {
