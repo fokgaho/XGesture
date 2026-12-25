@@ -531,7 +531,6 @@ fun QuickLauncherItemConfigScreen(
                     }
                 }
             }
-        }
         item(key = "swipe-up-slot") {
             SlotCard(
                 sectionTitle = stringResource(R.string.quick_launcher_swipe_up_action),
