@@ -17,6 +17,10 @@ import com.slideindex.app.gesture.RingerMode
 import com.slideindex.app.launcher.QuickLauncherGridLogic
 import com.slideindex.app.launcher.QuickLauncherItem
 import com.slideindex.app.launcher.QuickLauncherItemCodec
+import com.slideindex.app.launcher.QuickLauncherMenuItem
+import com.slideindex.app.ui.gesturepicker.gestureActionLabelText
+import com.slideindex.app.util.GestureActionPlateShape
+import androidx.core.graphics.drawable.toBitmap
 import com.slideindex.app.launcher.QuickLauncherItemType
 import com.slideindex.app.launcher.QuickLauncherLabels
 import com.slideindex.app.launcher.isCloneTarget
@@ -69,6 +73,21 @@ internal class QuickLauncherRenderer(
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
     }
+    private val menuBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(247, 28, 28, 32)
+    }
+    private val menuBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(56, 255, 255, 255)
+        style = Paint.Style.STROKE
+    }
+    private val menuTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+    }
+    private val menuSubPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(170, 255, 255, 255)
+    }
+    private val menuIconPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val menuIconCache = HashMap<String, Bitmap?>()
     private val folderButtonPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
         color = Color.WHITE
@@ -213,12 +232,103 @@ internal class QuickLauncherRenderer(
         // 亮度/音量条面板：独立绘制在快速启动器面板上方（隔开间距），不参与面板本体逻辑。
         ctrl.volumeBrightnessPanel.draw(canvas, panelRect)
 
+        // 长按图标弹出的快捷菜单：画在最上层，主面板与文件夹共用。
+        drawLongPressMenu(canvas)
+
         val mergeDwellActive = isEditDragging &&
             ctrl.quickLauncherPanelController.dragMergeCandidateGlobal() >= 0 &&
             ctrl.quickLauncherPanelController.dragMergeTargetGlobal() < 0
         if (dragAnimator.hasActiveAnimations() || mergeDwellActive) {
             host.postInvalidateOnAnimation()
         }
+    }
+
+    private fun drawLongPressMenu(canvas: Canvas) {
+        if (!ctrl.longPressMenuOpen) return
+        val bounds = ctrl.longPressMenuBounds
+        if (bounds.width() <= 0f || bounds.height() <= 0f) return
+        val radius = host.dp(18f)
+        canvas.drawRoundRect(bounds, radius, radius, menuBgPaint)
+        menuBorderPaint.strokeWidth = host.dp(1f)
+        canvas.drawRoundRect(bounds, radius, radius, menuBorderPaint)
+        val context = localizedContext()
+        val iconSize = host.dp(30f)
+        menuTitlePaint.textSize = host.sp(14f)
+        menuSubPaint.textSize = host.sp(11f)
+        ctrl.longPressMenuRects.forEachIndexed { index, rect ->
+            val entry = ctrl.longPressMenuEntries.getOrNull(index) ?: return@forEachIndexed
+            val action = QuickLauncherSlotAction.parseOverride(entry.actionPayload)
+            val icon = action?.let { menuIconFor(context, it) }
+            val iconLeft = rect.left + host.dp(10f)
+            val iconTop = rect.centerY() - iconSize / 2f
+            if (icon != null) {
+                canvas.drawBitmap(
+                    icon,
+                    null,
+                    RectF(iconLeft, iconTop, iconLeft + iconSize, iconTop + iconSize),
+                    menuIconPaint,
+                )
+            }
+            val titleX = iconLeft + iconSize + host.dp(10f)
+            val maxWidth = (rect.right - host.dp(8f) - titleX).coerceAtLeast(1f)
+            val actionLabel = action?.let { gestureActionLabelText(context, it) } ?: "—"
+            val title = entry.label.ifBlank { actionLabel }
+            val hasSub = entry.label.isNotBlank()
+            if (hasSub) {
+                val baseline = rect.centerY() - host.dp(2f)
+                canvas.drawText(fitMenuText(title, menuTitlePaint, maxWidth), titleX, baseline, menuTitlePaint)
+                canvas.drawText(
+                    fitMenuText(actionLabel, menuSubPaint, maxWidth),
+                    titleX,
+                    rect.centerY() + host.dp(13f),
+                    menuSubPaint,
+                )
+            } else {
+                val baseline = rect.centerY() - (menuTitlePaint.descent() + menuTitlePaint.ascent()) / 2f
+                canvas.drawText(fitMenuText(title, menuTitlePaint, maxWidth), titleX, baseline, menuTitlePaint)
+            }
+        }
+    }
+
+    private fun fitMenuText(text: String, paint: Paint, maxWidth: Float): String {
+        if (maxWidth <= 0f) return ""
+        if (paint.measureText(text) <= maxWidth) return text
+        val ellipsis = "…"
+        var end = text.length
+        while (end > 0 && paint.measureText(text, 0, end) + paint.measureText(ellipsis) > maxWidth) {
+            end--
+        }
+        return if (end <= 0) ellipsis else text.substring(0, end) + ellipsis
+    }
+
+    private fun menuIconFor(context: Context, action: GestureAction): Bitmap? {
+        val key = when (action) {
+            is GestureAction.LaunchApp -> "app:${action.packageName}:${action.cloneUserId}"
+            else -> "act:${action.type.id}:${action.payload}"
+        }
+        if (menuIconCache.containsKey(key)) return menuIconCache[key]
+        val bitmap = runCatching {
+            when (action) {
+                is GestureAction.LaunchApp -> {
+                    val pkg = if (action.cloneUserId > 0) {
+                        action.packageName
+                    } else {
+                        action.packageName
+                    }
+                    context.packageManager.getApplicationIcon(pkg).toBitmap(96, 96, Bitmap.Config.ARGB_8888)
+                }
+                else -> GestureActionIconBitmap.get(
+                    action = action,
+                    sizePx = 96,
+                    tintArgb = android.graphics.Color.WHITE,
+                    outlined = true,
+                    withPlate = true,
+                    plateShape = GestureActionPlateShape.ROUNDED_RECT,
+                )
+            }
+        }.getOrNull()
+        menuIconCache[key] = bitmap
+        return bitmap
     }
 
     private fun prewarmIcons(items: List<QuickLauncherItem>) {

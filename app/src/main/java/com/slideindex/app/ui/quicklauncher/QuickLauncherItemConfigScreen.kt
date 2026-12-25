@@ -24,9 +24,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +57,7 @@ import com.slideindex.app.gesture.GestureTriggerType
 import com.slideindex.app.gesture.SlotPickerKind
 import com.slideindex.app.launcher.QuickLauncherItem
 import com.slideindex.app.launcher.QuickLauncherItemCodec
+import com.slideindex.app.launcher.QuickLauncherMenuItem
 import com.slideindex.app.ui.GestureActionPickerScreen
 import com.slideindex.app.ui.SegmentedControl
 import com.slideindex.app.ui.SymbolsIcon
@@ -63,6 +66,7 @@ import com.slideindex.app.ui.miuix.CardSegment
 import com.slideindex.app.ui.miuix.MiuixAdaptiveDialog
 import com.slideindex.app.ui.miuix.MiuixDialogAction
 import com.slideindex.app.ui.miuix.MiuixDialogActionsRow
+import com.slideindex.app.ui.miuix.MiuixLabeledTextField
 import com.slideindex.app.ui.settings.components.SettingsLazyScreenScaffold
 import com.slideindex.app.ui.viewmodel.ExtensionSettingsViewModel
 import com.slideindex.app.util.CloneBadge
@@ -74,7 +78,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private enum class ConfigSlot {
-    CLICK, LONG_PRESS, SWIPE_UP, SWIPE_DOWN,
+    CLICK, SWIPE_UP, SWIPE_DOWN,
 }
 
 private val WINDOW_MODE_VALUES = listOf(
@@ -100,10 +104,10 @@ private data class SlotDisplay(
 )
 
 /**
- * 快速启动器格子的四槽配置页：单击 / 长按 / 上划 / 下划，各自独立设置动作与窗口模式。
- *
- * 逻辑与小组件面板的格子配置页一致（同一套动作选择器、窗口模式三档、保存/未保存确认），
- * 只是槽位扩展为四个，并存到 [QuickLauncherItem] 的覆盖字段中；清空某槽后该手势回退到原行为。
+ * 快速启动器格子配置页：
+ * - 单击 / 上划 / 下划：固定单槽（动作 + 窗口模式三档）；
+ * - 长按：动态快捷菜单列表（可增减条目、每项自定义名称/动作/窗口模式），长按图标弹出该列表；
+ * - 清空某槽后该手势回退到原行为（长按菜单为空时长按沿用全局「长按开小窗」策略）。
  */
 @Composable
 fun QuickLauncherItemConfigScreen(
@@ -127,14 +131,11 @@ fun QuickLauncherItemConfigScreen(
     }
 
     var pickingSlot by remember { mutableStateOf<ConfigSlot?>(null) }
+    var pickingMenuIndex by remember { mutableIntStateOf(-1) }
     var showExitDialog by remember { mutableStateOf(false) }
 
     var clickPayload by remember(panelId, globalIndex, childIndex) { mutableStateOf("") }
     var clickMode by remember(panelId, globalIndex, childIndex) {
-        mutableIntStateOf(QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL)
-    }
-    var longPressPayload by remember(panelId, globalIndex, childIndex) { mutableStateOf("") }
-    var longPressMode by remember(panelId, globalIndex, childIndex) {
         mutableIntStateOf(QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL)
     }
     var swipeUpPayload by remember(panelId, globalIndex, childIndex) { mutableStateOf("") }
@@ -145,13 +146,12 @@ fun QuickLauncherItemConfigScreen(
     var swipeDownMode by remember(panelId, globalIndex, childIndex) {
         mutableIntStateOf(QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL)
     }
+    var menuItems by remember(panelId, globalIndex, childIndex) {
+        mutableStateOf<List<QuickLauncherMenuItem>>(emptyList())
+    }
 
     var savedClickPayload by remember(panelId, globalIndex, childIndex) { mutableStateOf("") }
     var savedClickMode by remember(panelId, globalIndex, childIndex) {
-        mutableIntStateOf(QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL)
-    }
-    var savedLongPressPayload by remember(panelId, globalIndex, childIndex) { mutableStateOf("") }
-    var savedLongPressMode by remember(panelId, globalIndex, childIndex) {
         mutableIntStateOf(QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL)
     }
     var savedSwipeUpPayload by remember(panelId, globalIndex, childIndex) { mutableStateOf("") }
@@ -162,52 +162,54 @@ fun QuickLauncherItemConfigScreen(
     var savedSwipeDownMode by remember(panelId, globalIndex, childIndex) {
         mutableIntStateOf(QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL)
     }
+    var savedMenuItems by remember(panelId, globalIndex, childIndex) {
+        mutableStateOf<List<QuickLauncherMenuItem>>(emptyList())
+    }
 
-    androidx.compose.runtime.LaunchedEffect(item?.clickActionPayload, item?.clickLaunchMode) {
+    LaunchedEffect(item?.clickActionPayload, item?.clickLaunchMode) {
         val current = item ?: return@LaunchedEffect
         clickPayload = current.clickActionPayload
         clickMode = current.clickLaunchMode
         savedClickPayload = current.clickActionPayload
         savedClickMode = current.clickLaunchMode
     }
-    androidx.compose.runtime.LaunchedEffect(item?.longPressActionPayload, item?.longPressLaunchMode) {
-        val current = item ?: return@LaunchedEffect
-        longPressPayload = current.longPressActionPayload
-        longPressMode = current.longPressLaunchMode
-        savedLongPressPayload = current.longPressActionPayload
-        savedLongPressMode = current.longPressLaunchMode
-    }
-    androidx.compose.runtime.LaunchedEffect(item?.swipeUpActionPayload, item?.swipeUpLaunchMode) {
+    LaunchedEffect(item?.swipeUpActionPayload, item?.swipeUpLaunchMode) {
         val current = item ?: return@LaunchedEffect
         swipeUpPayload = current.swipeUpActionPayload
         swipeUpMode = current.swipeUpLaunchMode
         savedSwipeUpPayload = current.swipeUpActionPayload
         savedSwipeUpMode = current.swipeUpLaunchMode
     }
-    androidx.compose.runtime.LaunchedEffect(item?.swipeDownActionPayload, item?.swipeDownLaunchMode) {
+    LaunchedEffect(item?.swipeDownActionPayload, item?.swipeDownLaunchMode) {
         val current = item ?: return@LaunchedEffect
         swipeDownPayload = current.swipeDownActionPayload
         swipeDownMode = current.swipeDownLaunchMode
         savedSwipeDownPayload = current.swipeDownActionPayload
         savedSwipeDownMode = current.swipeDownLaunchMode
     }
+    LaunchedEffect(item?.longPressMenuItems, item?.longPressActionPayload, item?.longPressLaunchMode) {
+        val current = item ?: return@LaunchedEffect
+        val effective = current.effectiveLongPressMenuItems()
+        menuItems = effective
+        savedMenuItems = effective
+    }
 
     val isDirty = clickPayload != savedClickPayload ||
         clickMode != savedClickMode ||
-        longPressPayload != savedLongPressPayload ||
-        longPressMode != savedLongPressMode ||
         swipeUpPayload != savedSwipeUpPayload ||
         swipeUpMode != savedSwipeUpMode ||
         swipeDownPayload != savedSwipeDownPayload ||
-        swipeDownMode != savedSwipeDownMode
+        swipeDownMode != savedSwipeDownMode ||
+        menuItems != savedMenuItems
 
     fun saveAndExit() {
         viewModel.updateQuickLauncherItemSlots(panelId, globalIndex, childIndex) { target ->
             target.withSlotConfig(
                 clickActionPayload = clickPayload,
                 clickLaunchMode = clickMode,
-                longPressActionPayload = longPressPayload,
-                longPressLaunchMode = longPressMode,
+                longPressActionPayload = "",
+                longPressLaunchMode = QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
+                longPressMenuItems = menuItems,
                 swipeUpActionPayload = swipeUpPayload,
                 swipeUpLaunchMode = swipeUpMode,
                 swipeDownActionPayload = swipeDownPayload,
@@ -227,16 +229,22 @@ fun QuickLauncherItemConfigScreen(
     }
 
     BackHandler {
-        if (pickingSlot != null) pickingSlot = null else requestExit()
+        if (pickingSlot != null || pickingMenuIndex >= 0) {
+            pickingSlot = null
+            pickingMenuIndex = -1
+        } else {
+            requestExit()
+        }
     }
 
     val activeSlot = pickingSlot
-    if (activeSlot != null) {
-        val currentPayload = when (activeSlot) {
-            ConfigSlot.CLICK -> clickPayload
-            ConfigSlot.LONG_PRESS -> longPressPayload
-            ConfigSlot.SWIPE_UP -> swipeUpPayload
-            ConfigSlot.SWIPE_DOWN -> swipeDownPayload
+    val activeMenuIndex = pickingMenuIndex
+    if (activeSlot != null || activeMenuIndex >= 0) {
+        val currentPayload = when {
+            activeMenuIndex >= 0 -> menuItems.getOrNull(activeMenuIndex)?.actionPayload.orEmpty()
+            activeSlot == ConfigSlot.CLICK -> clickPayload
+            activeSlot == ConfigSlot.SWIPE_UP -> swipeUpPayload
+            else -> swipeDownPayload
         }
         val currentAction = if (currentPayload.isNotBlank()) {
             QuickLauncherItemCodec.parseActionPayload(currentPayload) ?: GestureAction.None
@@ -247,20 +255,42 @@ fun QuickLauncherItemConfigScreen(
             trigger = GestureTriggerType.SHORT_SINGLE_TAP,
             current = currentAction,
             catalogPolicy = ActionPickerCatalogPolicy.Slot(SlotPickerKind.OverlayTap),
-            onDismiss = { pickingSlot = null },
+            onDismiss = {
+                pickingSlot = null
+                pickingMenuIndex = -1
+            },
             onSelect = { action ->
                 val encoded = if (action == GestureAction.None) {
                     ""
                 } else {
                     QuickLauncherItemCodec.encodeActionPayload(action)
                 }
-                when (activeSlot) {
-                    ConfigSlot.CLICK -> clickPayload = encoded
-                    ConfigSlot.LONG_PRESS -> longPressPayload = encoded
-                    ConfigSlot.SWIPE_UP -> swipeUpPayload = encoded
-                    ConfigSlot.SWIPE_DOWN -> swipeDownPayload = encoded
+                if (activeMenuIndex >= 0) {
+                    if (encoded.isBlank()) {
+                        if (activeMenuIndex < menuItems.size) {
+                            menuItems = menuItems.toMutableList().also { it.removeAt(activeMenuIndex) }
+                        }
+                    } else if (activeMenuIndex < menuItems.size) {
+                        menuItems = menuItems.toMutableList().also {
+                            it[activeMenuIndex] = it[activeMenuIndex].copy(actionPayload = encoded)
+                        }
+                    } else {
+                        menuItems = menuItems + QuickLauncherMenuItem(
+                            label = "",
+                            actionPayload = encoded,
+                            launchMode = QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
+                        )
+                    }
+                } else {
+                    when (activeSlot) {
+                        ConfigSlot.CLICK -> clickPayload = encoded
+                        ConfigSlot.SWIPE_UP -> swipeUpPayload = encoded
+                        ConfigSlot.SWIPE_DOWN -> swipeDownPayload = encoded
+                        null -> Unit
+                    }
                 }
                 pickingSlot = null
+                pickingMenuIndex = -1
             },
             onOpenMyShortcuts = {},
             onOpenPresetShortcuts = {},
@@ -308,15 +338,88 @@ fun QuickLauncherItemConfigScreen(
                 onWindowModeChange = { clickMode = it },
             )
         }
-        item(key = "long-slot") {
-            SlotCard(
-                sectionTitle = stringResource(R.string.widget_item_long_action),
-                display = resolveSlotDisplay(context, resources, item, longPressPayload, isClickSlot = false),
-                emptyHint = stringResource(R.string.quick_launcher_long_empty_hint),
-                windowMode = longPressMode,
-                onPickAction = { pickingSlot = ConfigSlot.LONG_PRESS },
-                onWindowModeChange = { longPressMode = it },
-            )
+        item(key = "long-menu-header") {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.quick_launcher_long_menu_title),
+                    color = MiuixTheme.colorScheme.onSurface,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = stringResource(R.string.quick_launcher_long_menu_hint),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    fontSize = 12.sp,
+                )
+            }
+        }
+        if (menuItems.isEmpty()) {
+            item(key = "long-menu-empty") {
+                CardSegment(isFirst = true, isLast = true) {
+                    Text(
+                        text = stringResource(R.string.quick_launcher_long_menu_empty),
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                }
+            }
+        } else {
+            menuItems.forEachIndexed { index, entry ->
+                item(key = "long-menu-$index") {
+                    MenuItemCard(
+                        index = index,
+                        entry = entry,
+                        display = resolveSlotDisplay(context, resources, item, entry.actionPayload, isClickSlot = false),
+                        onPickAction = { pickingMenuIndex = index },
+                        onNameChange = { newName ->
+                            menuItems = menuItems.toMutableList().also {
+                                if (index in it.indices) it[index] = it[index].copy(label = newName)
+                            }
+                        },
+                        onWindowModeChange = { mode ->
+                            menuItems = menuItems.toMutableList().also {
+                                if (index in it.indices) it[index] = it[index].copy(launchMode = mode)
+                            }
+                        },
+                        onDelete = {
+                            menuItems = menuItems.toMutableList().also {
+                                if (index in it.indices) it.removeAt(index)
+                            }
+                        },
+                    )
+                }
+            }
+        }
+        item(key = "long-menu-add") {
+            CardSegment(isFirst = true, isLast = true) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { pickingMenuIndex = menuItems.size }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = stringResource(R.string.quick_launcher_long_menu_add),
+                        tint = MiuixTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.quick_launcher_long_menu_add),
+                        color = MiuixTheme.colorScheme.primary,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+            }
         }
         item(key = "swipe-up-slot") {
             SlotCard(
@@ -415,7 +518,7 @@ private fun resolveSlotDisplay(
     }
     if (action != null) {
         return SlotDisplay(
-            title = action.type.name,
+            title = com.slideindex.app.ui.gesturepicker.gestureActionLabelText(context, action),
             typeLabel = resources.getString(R.string.widget_item_type_builtin),
             appPackage = null,
             action = action,
@@ -457,13 +560,9 @@ private fun resolveSlotDisplay(
 }
 
 @Composable
-private fun SlotCard(
-    sectionTitle: String,
+private fun SlotActionIcon(
     display: SlotDisplay,
-    emptyHint: String,
-    windowMode: Int,
-    onPickAction: () -> Unit,
-    onWindowModeChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val slotIconBitmap by produceState<ImageBitmap?>(
@@ -510,7 +609,144 @@ private fun SlotCard(
             }
         }
     }
+    Box(
+        modifier = modifier.clip(RoundedCornerShape(14.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        val bitmap = slotIconBitmap
+        if (bitmap != null) {
+            Image(
+                bitmap = bitmap,
+                contentDescription = display.title,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            SymbolsIcon(display.symbolName, contentDescription = display.title)
+        }
+    }
+}
 
+@Composable
+private fun MenuItemCard(
+    index: Int,
+    entry: QuickLauncherMenuItem,
+    display: SlotDisplay,
+    onPickAction: () -> Unit,
+    onNameChange: (String) -> Unit,
+    onWindowModeChange: (Int) -> Unit,
+    onDelete: () -> Unit,
+) {
+    CardSegment(isFirst = true, isLast = true) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable(onClick = onPickAction),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(modifier = Modifier.size(48.dp)) {
+                        SlotActionIcon(
+                            display = display,
+                            modifier = Modifier
+                                .size(44.dp)
+                                .align(Alignment.Center)
+                                .background(MiuixTheme.colorScheme.surfaceContainerHigh),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(16.dp)
+                                .align(Alignment.BottomEnd)
+                                .clip(CircleShape)
+                                .background(MiuixTheme.colorScheme.primary),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Edit,
+                                contentDescription = stringResource(R.string.widget_item_change_action),
+                                tint = Color.White,
+                                modifier = Modifier.size(9.dp),
+                            )
+                        }
+                    }
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MiuixTheme.colorScheme.surfaceContainerHigh)
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = entry.label.ifBlank { display.title },
+                            color = MiuixTheme.colorScheme.onSurface,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        Text(
+                            text = display.typeLabel,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            fontSize = 11.sp,
+                        )
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onDelete),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = stringResource(R.string.widget_item_exit_discard),
+                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            MiuixLabeledTextField(
+                value = entry.label,
+                onValueChange = onNameChange,
+                label = stringResource(R.string.quick_launcher_menu_name_label),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = stringResource(R.string.widget_item_window_mode),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    fontSize = 12.sp,
+                )
+                SegmentedControl(
+                    items = WINDOW_MODE_VALUES,
+                    selected = entry.launchMode,
+                    labels = WINDOW_MODE_LABEL_RES.map { stringResource(it) },
+                    onSelect = onWindowModeChange,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SlotCard(
+    sectionTitle: String,
+    display: SlotDisplay,
+    emptyHint: String,
+    windowMode: Int,
+    onPickAction: () -> Unit,
+    onWindowModeChange: (Int) -> Unit,
+) {
     CardSegment(isFirst = true, isLast = true) {
         Column(
             modifier = Modifier
@@ -532,25 +768,13 @@ private fun SlotCard(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Box(modifier = Modifier.size(52.dp)) {
-                    Box(
+                    SlotActionIcon(
+                        display = display,
                         modifier = Modifier
                             .size(48.dp)
                             .align(Alignment.Center)
-                            .clip(RoundedCornerShape(14.dp))
                             .background(MiuixTheme.colorScheme.surfaceContainerHigh),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        val bitmap = slotIconBitmap
-                        if (bitmap != null) {
-                            Image(
-                                bitmap = bitmap,
-                                contentDescription = display.title,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        } else {
-                            SymbolsIcon(display.symbolName, contentDescription = display.title)
-                        }
-                    }
+                    )
                     Box(
                         modifier = Modifier
                             .size(18.dp)

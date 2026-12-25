@@ -101,4 +101,9 @@
     <string name="quick_launcher_swipe_up_empty_hint">清空后上划不拦截，保持原手势</string>
     <string name="quick_launcher_swipe_down_action">下划动作</string>
     <string name="quick_launcher_swipe_down_empty_hint">清空后下划不拦截，保持原手势</string>
+    <string name="quick_launcher_long_menu_title">长按菜单</string>
+    <string name="quick_launcher_long_menu_hint">长按图标会弹出此快捷列表；列表为空时长按沿用全局「长按开小窗」策略。</string>
+    <string name="quick_launcher_long_menu_add">添加菜单项</string>
+    <string name="quick_launcher_long_menu_empty">还没有菜单项</string>
+    <string name="quick_launcher_menu_name_label">显示名称（可选）</string>
 </resources>

@@ -101,4 +101,9 @@
     <string name="quick_launcher_swipe_up_empty_hint">When cleared, swipe up is not intercepted</string>
     <string name="quick_launcher_swipe_down_action">Swipe down action</string>
     <string name="quick_launcher_swipe_down_empty_hint">When cleared, swipe down is not intercepted</string>
+    <string name="quick_launcher_long_menu_title">Long-press menu</string>
+    <string name="quick_launcher_long_menu_hint">Long-pressing the icon opens this shortcut list. When empty, long-press follows the global long-press window policy.</string>
+    <string name="quick_launcher_long_menu_add">Add menu item</string>
+    <string name="quick_launcher_long_menu_empty">No menu items yet</string>
+    <string name="quick_launcher_menu_name_label">Display name (optional)</string>
 </resources>

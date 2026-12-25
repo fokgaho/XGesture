@@ -51,6 +51,13 @@ data class AppTarget(
     }
 }
 
+/** 快速启动器长按菜单里的一项：自定义名称 + 动作 + 窗口模式。 */
+data class QuickLauncherMenuItem(
+    val label: String = "",
+    val actionPayload: String = "",
+    val launchMode: Int = QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
+)
+
 data class QuickLauncherItem(
     val type: QuickLauncherItemType,
     val payload: String,
@@ -67,9 +74,11 @@ data class QuickLauncherItem(
     /** 单击覆盖动作负载（空串表示使用条目默认目标）。 */
     val clickActionPayload: String = "",
     val clickLaunchMode: Int = LAUNCH_MODE_FOLLOW_GLOBAL,
-    /** 长按覆盖动作负载（空串表示沿用长按全局策略）。 */
+    /** 旧版单长按动作负载（兼容旧数据；新数据用 [longPressMenuItems]）。 */
     val longPressActionPayload: String = "",
     val longPressLaunchMode: Int = LAUNCH_MODE_FOLLOW_GLOBAL,
+    /** 长按弹出的快捷菜单列表；空列表且旧字段为空时沿用全局长按策略。 */
+    val longPressMenuItems: List<QuickLauncherMenuItem> = emptyList(),
     /** 图标上划覆盖动作负载（空串表示不拦截上划）。 */
     val swipeUpActionPayload: String = "",
     val swipeUpLaunchMode: Int = LAUNCH_MODE_FOLLOW_GLOBAL,
@@ -89,6 +98,7 @@ data class QuickLauncherItem(
             clickLaunchMode != LAUNCH_MODE_FOLLOW_GLOBAL ||
             longPressActionPayload.isNotEmpty() ||
             longPressLaunchMode != LAUNCH_MODE_FOLLOW_GLOBAL ||
+            longPressMenuItems.isNotEmpty() ||
             swipeUpActionPayload.isNotEmpty() ||
             swipeUpLaunchMode != LAUNCH_MODE_FOLLOW_GLOBAL ||
             swipeDownActionPayload.isNotEmpty() ||
@@ -107,12 +117,28 @@ data class QuickLauncherItem(
     fun withFolderLabel(newLabel: String): QuickLauncherItem =
         copy(label = newLabel)
 
-    /** 只更新四个覆盖槽；其余字段（含蜂窝坐标与文件夹 payload）保持不变。 */
+    /** 生效的长按菜单：新列表优先，旧版单长按动作自动折算成一项。 */
+    fun effectiveLongPressMenuItems(): List<QuickLauncherMenuItem> {
+        if (longPressMenuItems.isNotEmpty()) return longPressMenuItems
+        if (longPressActionPayload.isNotBlank()) {
+            return listOf(
+                QuickLauncherMenuItem(
+                    label = "",
+                    actionPayload = longPressActionPayload,
+                    launchMode = longPressLaunchMode,
+                )
+            )
+        }
+        return emptyList()
+    }
+
+    /** 只更新覆盖槽；其余字段（含蜂窝坐标与文件夹 payload）保持不变。 */
     fun withSlotConfig(
         clickActionPayload: String = this.clickActionPayload,
         clickLaunchMode: Int = this.clickLaunchMode,
         longPressActionPayload: String = this.longPressActionPayload,
         longPressLaunchMode: Int = this.longPressLaunchMode,
+        longPressMenuItems: List<QuickLauncherMenuItem> = this.longPressMenuItems,
         swipeUpActionPayload: String = this.swipeUpActionPayload,
         swipeUpLaunchMode: Int = this.swipeUpLaunchMode,
         swipeDownActionPayload: String = this.swipeDownActionPayload,
@@ -122,6 +148,7 @@ data class QuickLauncherItem(
         clickLaunchMode = clickLaunchMode,
         longPressActionPayload = longPressActionPayload,
         longPressLaunchMode = longPressLaunchMode,
+        longPressMenuItems = longPressMenuItems,
         swipeUpActionPayload = swipeUpActionPayload,
         swipeUpLaunchMode = swipeUpLaunchMode,
         swipeDownActionPayload = swipeDownActionPayload,
@@ -252,7 +279,12 @@ object QuickLauncherItemCodec {
         '\u001A' to '2',
         '\u001E' to '3',
         '\u001F' to '4',
+        '\u001B' to '5',
+        '\u001C' to '6',
+        '\u001D' to '7',
     )
+    private const val MENU_ITEM_SEP = "\u001B"
+    private const val MENU_FIELD_SEP = "\u001C"
     private val SLOT_UNESCAPES = SLOT_ESCAPES.entries.associate { (k, v) -> v to k }
 
     data class SlotFields(
@@ -264,6 +296,7 @@ object QuickLauncherItemCodec {
         val swipeUpLaunchMode: Int = QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
         val swipeDownActionPayload: String = "",
         val swipeDownLaunchMode: Int = QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
+        val longPressMenuItems: List<QuickLauncherMenuItem> = emptyList(),
     )
 
     private fun escapeSlotField(value: String): String {
@@ -296,7 +329,31 @@ object QuickLauncherItemCodec {
         }
     }
 
-    /** 8 个扩展槽字段按固定顺序以 [SEP] 拼接，供面板条目与文件夹子项共用。 */
+    private fun encodeMenuItems(items: List<QuickLauncherMenuItem>): String =
+        items.joinToString(MENU_ITEM_SEP) { entry ->
+            listOf(
+                escapeSlotField(entry.label),
+                escapeSlotField(entry.actionPayload),
+                entry.launchMode.toString(),
+            ).joinToString(MENU_FIELD_SEP)
+        }
+
+    private fun decodeMenuItems(raw: String): List<QuickLauncherMenuItem> {
+        if (raw.isEmpty()) return emptyList()
+        return raw.split(MENU_ITEM_SEP).mapNotNull { part ->
+            val fields = part.split(MENU_FIELD_SEP, limit = 3)
+            if (fields.size != 3) return@mapNotNull null
+            val payload = unescapeSlotField(fields[1])
+            if (payload.isBlank()) return@mapNotNull null
+            QuickLauncherMenuItem(
+                label = unescapeSlotField(fields[0]),
+                actionPayload = payload,
+                launchMode = fields[2].toIntOrNull() ?: QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
+            )
+        }
+    }
+
+    /** 8 个固定槽字段 + 1 个长按菜单列表字段，按固定顺序以 [SEP] 拼接，供面板条目与文件夹子项共用。 */
     fun encodeSlotFields(item: QuickLauncherItem): String = listOf(
         escapeSlotField(item.clickActionPayload),
         item.clickLaunchMode.toString(),
@@ -306,11 +363,12 @@ object QuickLauncherItemCodec {
         item.swipeUpLaunchMode.toString(),
         escapeSlotField(item.swipeDownActionPayload),
         item.swipeDownLaunchMode.toString(),
+        encodeMenuItems(item.longPressMenuItems),
     ).joinToString(SEP)
 
     fun decodeSlotFields(raw: String): SlotFields? {
         val parts = raw.split(SEP)
-        if (parts.size != 8) return null
+        if (parts.size != 8 && parts.size != 9) return null
         return SlotFields(
             clickActionPayload = unescapeSlotField(parts[0]),
             clickLaunchMode = parts[1].toIntOrNull() ?: QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
@@ -320,6 +378,7 @@ object QuickLauncherItemCodec {
             swipeUpLaunchMode = parts[5].toIntOrNull() ?: QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
             swipeDownActionPayload = unescapeSlotField(parts[6]),
             swipeDownLaunchMode = parts[7].toIntOrNull() ?: QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
+            longPressMenuItems = parts.getOrNull(8)?.let { decodeMenuItems(it) }.orEmpty(),
         )
     }
 
@@ -336,6 +395,7 @@ object QuickLauncherItemCodec {
         clickLaunchMode = slots?.clickLaunchMode ?: QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
         longPressActionPayload = slots?.longPressActionPayload.orEmpty(),
         longPressLaunchMode = slots?.longPressLaunchMode ?: QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
+        longPressMenuItems = slots?.longPressMenuItems.orEmpty(),
         swipeUpActionPayload = slots?.swipeUpActionPayload.orEmpty(),
         swipeUpLaunchMode = slots?.swipeUpLaunchMode ?: QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
         swipeDownActionPayload = slots?.swipeDownActionPayload.orEmpty(),

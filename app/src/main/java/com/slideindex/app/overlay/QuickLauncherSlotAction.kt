@@ -34,6 +34,10 @@ internal object QuickLauncherSlotAction {
     fun hasPayload(item: QuickLauncherItem, slot: Slot): Boolean =
         payloadOf(item, slot).isNotBlank()
 
+    /** 格子是否配置了长按弹出菜单（新列表或旧版单长按动作）。 */
+    fun hasLongPressMenu(item: QuickLauncherItem): Boolean =
+        item.effectiveLongPressMenuItems().isNotEmpty()
+
     fun parseOverride(rawPayload: String): GestureAction? {
         if (rawPayload.isBlank()) return null
         QuickLauncherItemCodec.parseActionPayload(rawPayload)?.let { return it }

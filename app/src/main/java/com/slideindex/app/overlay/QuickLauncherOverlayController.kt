@@ -28,6 +28,7 @@ import com.slideindex.app.overlay.layout.resolveLayoutSide
 import com.slideindex.app.overlay.layout.visualColumn
 import com.slideindex.app.launcher.QuickLauncherGridLogic
 import com.slideindex.app.launcher.QuickLauncherItem
+import com.slideindex.app.launcher.QuickLauncherMenuItem
 import com.slideindex.app.launcher.QuickLauncherItemType
 import com.slideindex.app.launcher.QuickLauncherPanel
 import com.slideindex.app.launcher.QuickLauncherPanelDefaults
@@ -388,6 +389,12 @@ internal class QuickLauncherOverlayController(
     internal val folderRect = RectF()
     /** Global child index in [folderSubPanelItems] to cell bounds on the current folder page. */
     internal val folderCellBounds = mutableListOf<Pair<Int, RectF>>()
+    // 长按图标弹出的快捷菜单（主面板与文件夹共用一套状态）。
+    internal var longPressMenuOpen: Boolean = false
+    internal var longPressMenuEntries: List<QuickLauncherMenuItem> = emptyList()
+    internal val longPressMenuRects = mutableListOf<RectF>()
+    internal val longPressMenuBounds = RectF()
+    internal var longPressMenuFromFolder: Boolean = false
     internal val folderCloseButtonBounds = RectF()
     internal val folderAddButtonBounds = RectF()
     internal var folderHoverRunnable: Runnable? = null
@@ -395,6 +402,85 @@ internal class QuickLauncherOverlayController(
     internal var folderPressDownTime: Long = 0L
     internal var folderLongPressArmed: Boolean = false
     internal var folderLongPressRunnable: Runnable? = null
+
+    internal fun openLongPressMenu(
+        entries: List<QuickLauncherMenuItem>,
+        anchor: RectF,
+        fromFolder: Boolean,
+    ) {
+        if (entries.isEmpty()) return
+        longPressMenuEntries = entries
+        longPressMenuFromFolder = fromFolder
+        longPressMenuOpen = true
+        layoutLongPressMenu(anchor)
+        host.hapticTick()
+        host.invalidate()
+    }
+
+    internal fun closeLongPressMenu() {
+        if (!longPressMenuOpen) return
+        longPressMenuOpen = false
+        longPressMenuFromFolder = false
+        longPressMenuEntries = emptyList()
+        longPressMenuRects.clear()
+        longPressMenuBounds.setEmpty()
+        host.invalidate()
+    }
+
+    private fun layoutLongPressMenu(anchor: RectF) {
+        longPressMenuRects.clear()
+        val rowHeight = host.dp(48f)
+        val width = host.dp(204f)
+        val pad = host.dp(6f)
+        val gap = host.dp(8f)
+        val screenW = host.viewWidth().toFloat()
+        val screenH = host.viewHeight().toFloat()
+        val edge = host.dp(8f)
+        val maxRows = ((screenH - edge * 2f - pad * 2f) / rowHeight).toInt().coerceAtLeast(1)
+        val visible = longPressMenuEntries.take(maxRows)
+        val totalH = visible.size * rowHeight + pad * 2f
+        var left = anchor.centerX() - width / 2f
+        left = left.coerceIn(edge, (screenW - width - edge).coerceAtLeast(edge))
+        var top = anchor.top - gap - totalH
+        if (top < edge) top = anchor.bottom + gap
+        top = top.coerceIn(edge, (screenH - totalH - edge).coerceAtLeast(edge))
+        longPressMenuBounds.set(left, top, left + width, top + totalH)
+        visible.indices.forEach { i ->
+            longPressMenuRects += RectF(
+                left + pad,
+                top + pad + i * rowHeight,
+                left + width - pad,
+                top + pad + (i + 1) * rowHeight,
+            )
+        }
+    }
+
+    internal fun hitLongPressMenu(localX: Float, localY: Float): Int {
+        if (!longPressMenuOpen) return -1
+        longPressMenuRects.forEachIndexed { index, rect ->
+            if (rect.contains(localX, localY)) return index
+        }
+        return -1
+    }
+
+    internal fun handleLongPressMenuTouch(
+        event: MotionEvent,
+        localX: Float,
+        localY: Float,
+        onExecute: (QuickLauncherMenuItem) -> Unit,
+    ): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_UP -> {
+                val index = hitLongPressMenu(localX, localY)
+                val entries = longPressMenuEntries
+                closeLongPressMenu()
+                if (index in entries.indices) onExecute(entries[index])
+            }
+            MotionEvent.ACTION_CANCEL -> closeLongPressMenu()
+            else -> Unit
+        }
+        return true
+    }
 
     fun openFolder(globalIndex: Int) {
         val items = quickLauncherRootItems()
@@ -418,6 +504,7 @@ internal class QuickLauncherOverlayController(
 
     fun closeFolder() {
         if (!folderOpen) return
+        closeLongPressMenu()
         folderOpen = false
         folderGlobalIndex = -1
         folderItem = null
@@ -493,7 +580,7 @@ internal class QuickLauncherOverlayController(
     fun scheduleFolderLongPress(localIndex: Int, eventTime: Long) {
         cancelFolderLongPress()
         val item = folderSubPanelItems.getOrNull(localIndex) ?: return
-        if (!QuickLauncherSlotAction.hasPayload(item, QuickLauncherSlotAction.Slot.LONG_PRESS)) {
+        if (!QuickLauncherSlotAction.hasLongPressMenu(item)) {
             if (item.type == QuickLauncherItemType.ACTION || item.type == QuickLauncherItemType.FOLDER) return
             if (!host.settings().freeWindowEnabled || !host.settings().resolvedLaunchPolicy().usesLongPress()) return
         }
@@ -513,7 +600,7 @@ internal class QuickLauncherOverlayController(
     fun isFolderLongPressTriggered(event: MotionEvent): Boolean {
         if (folderLongPressArmed) return true
         val item = folderSubPanelItems.getOrNull(folderHighlightLocalIndex) ?: return false
-        if (!QuickLauncherSlotAction.hasPayload(item, QuickLauncherSlotAction.Slot.LONG_PRESS)) {
+        if (!QuickLauncherSlotAction.hasLongPressMenu(item)) {
             if (item.type == QuickLauncherItemType.ACTION || item.type == QuickLauncherItemType.FOLDER) return false
             if (!host.settings().freeWindowEnabled || !host.settings().resolvedLaunchPolicy().usesLongPress()) return false
         }
@@ -563,6 +650,7 @@ internal class QuickLauncherOverlayController(
      */
     /** 从编辑态铅笔钮打开格子四槽配置页；[childIndex] >= 0 表示文件夹内子项。 */
     internal fun openItemConfig(globalIndex: Int, childIndex: Int = -1) {
+        closeLongPressMenu()
         val panelId = activeQuickLauncherPanel().id
         val side = host.side()
         val pinned = host.gestureSession().quickLauncherPinned()
@@ -1183,6 +1271,7 @@ internal class QuickLauncherOverlayController(
         quickLauncherLongPressIndex = -1
         quickLauncherLongPressArmed = false
         cancelBlankLongPress()
+        closeLongPressMenu()
         closeFolder()
         quickLauncherPanelController.reset()
         quickLauncherOverlayDialogHost.dismiss()
@@ -1236,6 +1325,7 @@ internal class QuickLauncherOverlayController(
     }
 
     private fun dismissFromBack() {
+        closeLongPressMenu()
         if (quickLauncherExiting) return
         if (host.gestureSession().panelMode() != OverlayPanelMode.QUICK_LAUNCHER) {
             host.gestureSession().endSession()

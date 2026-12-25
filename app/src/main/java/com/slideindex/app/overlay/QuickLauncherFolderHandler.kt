@@ -188,6 +188,24 @@ internal class QuickLauncherFolderHandler(
         localX: Float,
         localY: Float
     ): Boolean {
+        if (ctrl.longPressMenuOpen) {
+            return ctrl.handleLongPressMenuTouch(event, localX, localY) { entry ->
+                val action = QuickLauncherSlotAction.parseOverride(entry.actionPayload)
+                    ?.let { QuickLauncherSlotAction.applyWindowMode(it, entry.launchMode) }
+                if (action != null) {
+                    host.gestureSession().performQuickLauncherAction(
+                        action,
+                        localX,
+                        localY,
+                        event.rawX,
+                        event.rawY,
+                        confirmHaptic = true,
+                    )
+                }
+                // 点击菜单项执行后面板收起。
+                finishFolderAfterAction()
+            }
+        }
         val panelRect = ctrl.quickLauncherPanelRect()
         val folderLayout = layout ?: computeLayout(panelRect)
         ctrl.folderRect.set(folderLayout.rect)
@@ -598,10 +616,28 @@ internal class QuickLauncherFolderHandler(
         val childItem = ctrl.folderSubPanelItems[hit]
         val longPress = ctrl.isFolderLongPressTriggered(event)
         ctrl.cancelFolderLongPress()
-        val slot = if (longPress) QuickLauncherSlotAction.Slot.LONG_PRESS else QuickLauncherSlotAction.Slot.CLICK
-        val overrideAction = QuickLauncherSlotAction.parseOverride(
-            QuickLauncherSlotAction.payloadOf(childItem, slot),
-        )?.let { QuickLauncherSlotAction.applyWindowMode(it, QuickLauncherSlotAction.modeOf(childItem, slot)) }
+        if (longPress) {
+            val menu = childItem.effectiveLongPressMenuItems()
+            if (menu.isNotEmpty()) {
+                val anchor = ctrl.folderCellBounds.firstOrNull { it.first == hit }?.second
+                if (anchor != null) {
+                    ctrl.openLongPressMenu(menu, anchor, fromFolder = true)
+                    return
+                }
+            }
+        }
+        val overrideAction = if (longPress) {
+            null
+        } else {
+            QuickLauncherSlotAction.parseOverride(
+                QuickLauncherSlotAction.payloadOf(childItem, QuickLauncherSlotAction.Slot.CLICK),
+            )?.let {
+                QuickLauncherSlotAction.applyWindowMode(
+                    it,
+                    QuickLauncherSlotAction.modeOf(childItem, QuickLauncherSlotAction.Slot.CLICK),
+                )
+            }
+        }
         if (overrideAction != null) {
             host.gestureSession().performQuickLauncherAction(
                 overrideAction,

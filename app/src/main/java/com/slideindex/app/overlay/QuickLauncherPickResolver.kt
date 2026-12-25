@@ -136,12 +136,29 @@ internal class QuickLauncherPickResolver(
         val item = host.panelGridSession().highlightedQuickItem() ?: return false
         val longPress = longPressTriggered(event)
         cancelLongPress()
-        val slot = if (longPress) QuickLauncherSlotAction.Slot.LONG_PRESS else QuickLauncherSlotAction.Slot.CLICK
-        val overrideAction = QuickLauncherSlotAction.parseOverride(
-            QuickLauncherSlotAction.payloadOf(item, slot),
-        )?.let { QuickLauncherSlotAction.applyWindowMode(it, QuickLauncherSlotAction.modeOf(item, slot)) }
-        if (overrideAction != null) {
-            return executeActionAndFinishSession(overrideAction, event, localX, localY, confirmHaptic = longPress)
+        if (longPress) {
+            val menu = item.effectiveLongPressMenuItems()
+            if (menu.isNotEmpty()) {
+                val anchor = host.panelGridSession().cellBounds
+                    .getOrNull(host.panelGridSession().highlightedIndex)?.second
+                if (anchor != null) {
+                    ctrl.openLongPressMenu(menu, anchor, fromFolder = false)
+                    return false
+                }
+            }
+        }
+        if (!longPress) {
+            val overrideAction = QuickLauncherSlotAction.parseOverride(
+                QuickLauncherSlotAction.payloadOf(item, QuickLauncherSlotAction.Slot.CLICK),
+            )?.let {
+                QuickLauncherSlotAction.applyWindowMode(
+                    it,
+                    QuickLauncherSlotAction.modeOf(item, QuickLauncherSlotAction.Slot.CLICK),
+                )
+            }
+            if (overrideAction != null) {
+                return executeActionAndFinishSession(overrideAction, event, localX, localY, confirmHaptic = false)
+            }
         }
         return when (item.type) {
             QuickLauncherItemType.FOLDER -> {
@@ -224,8 +241,8 @@ internal class QuickLauncherPickResolver(
 
     private fun longPressEligible(): Boolean {
         val item = host.panelGridSession().highlightedQuickItem() ?: return false
-        // 配了长按覆盖槽的格子：长按必须能被识别，不再依赖全局「长按开小窗」是否开启。
-        if (QuickLauncherSlotAction.hasPayload(item, QuickLauncherSlotAction.Slot.LONG_PRESS)) return true
+        // 配了长按菜单的格子：长按必须能被识别，不再依赖全局「长按开小窗」是否开启。
+        if (QuickLauncherSlotAction.hasLongPressMenu(item)) return true
         if (item.type != QuickLauncherItemType.APP && item.type != QuickLauncherItemType.SHORTCUT) return false
         return host.settings().freeWindowEnabled && host.settings().resolvedLaunchPolicy().usesLongPress()
     }

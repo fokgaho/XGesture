@@ -21,6 +21,25 @@ internal class QuickLauncherTouchHandler(
 
     fun handleTouch(event: MotionEvent, localX: Float, localY: Float): Boolean {
         if (ctrl.quickLauncherExiting) return true
+        if (ctrl.longPressMenuOpen) {
+            return ctrl.handleLongPressMenuTouch(event, localX, localY) { entry ->
+                val action = QuickLauncherSlotAction.parseOverride(entry.actionPayload)
+                    ?.let { QuickLauncherSlotAction.applyWindowMode(it, entry.launchMode) }
+                if (action != null) {
+                    host.gestureSession().performQuickLauncherAction(
+                        action,
+                        localX,
+                        localY,
+                        event.rawX,
+                        event.rawY,
+                        confirmHaptic = true,
+                    )
+                }
+                // 点击菜单项执行后面板收起。
+                endQuickLauncherAfterLaunch(ctrl.quickLauncherLaunchEndDeferMs)
+                ctrl.quickLauncherLaunchEndDeferMs = 0L
+            }
+        }
         val panelRect = ctrl.quickLauncherPanelRect()
         val contentRect = ctrl.quickLauncherPanelController.combinedContentRect(panelRect)
         val touchX = host.panelEnterAdjustedX(localX, contentRect)
