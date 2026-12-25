@@ -180,6 +180,9 @@ fun QuickLauncherItemConfigScreen(
     var menuPlacement by remember(panelId, globalIndex, childIndex) {
         mutableIntStateOf(QuickLauncherItem.MENU_PLACEMENT_ABOVE)
     }
+    var menuTriggerImmediate by remember(panelId, globalIndex, childIndex) {
+        mutableStateOf(false)
+    }
 
     var savedClickPayload by remember(panelId, globalIndex, childIndex) { mutableStateOf("") }
     var savedClickMode by remember(panelId, globalIndex, childIndex) {
@@ -198,6 +201,9 @@ fun QuickLauncherItemConfigScreen(
     }
     var savedMenuPlacement by remember(panelId, globalIndex, childIndex) {
         mutableIntStateOf(QuickLauncherItem.MENU_PLACEMENT_ABOVE)
+    }
+    var savedMenuTriggerImmediate by remember(panelId, globalIndex, childIndex) {
+        mutableStateOf(false)
     }
 
     LaunchedEffect(item?.clickActionPayload, item?.clickLaunchMode) {
@@ -227,10 +233,12 @@ fun QuickLauncherItemConfigScreen(
         menuItems = effective
         savedMenuItems = effective
     }
-    LaunchedEffect(item?.menuPlacement) {
+    LaunchedEffect(item?.menuPlacement, item?.menuTriggerImmediate) {
         val current = item ?: return@LaunchedEffect
         menuPlacement = current.menuPlacement
         savedMenuPlacement = current.menuPlacement
+        menuTriggerImmediate = current.menuTriggerImmediate
+        savedMenuTriggerImmediate = current.menuTriggerImmediate
     }
 
     val isDirty = clickPayload != savedClickPayload ||
@@ -240,7 +248,8 @@ fun QuickLauncherItemConfigScreen(
         swipeDownPayload != savedSwipeDownPayload ||
         swipeDownMode != savedSwipeDownMode ||
         menuItems != savedMenuItems ||
-        menuPlacement != savedMenuPlacement
+        menuPlacement != savedMenuPlacement ||
+        menuTriggerImmediate != savedMenuTriggerImmediate
 
     fun saveAndExit() {
         viewModel.updateQuickLauncherItemSlots(panelId, globalIndex, childIndex) { target ->
@@ -253,6 +262,7 @@ fun QuickLauncherItemConfigScreen(
                 menuOffsetXDp = 0,
                 menuOffsetYDp = 0,
                 menuPlacement = menuPlacement,
+                menuTriggerImmediate = menuTriggerImmediate,
                 swipeUpActionPayload = swipeUpPayload,
                 swipeUpLaunchMode = swipeUpMode,
                 swipeDownActionPayload = swipeDownPayload,
@@ -434,6 +444,12 @@ fun QuickLauncherItemConfigScreen(
                                 QuickLauncherItem.MENU_PLACEMENT_BELOW
                             }
                         },
+                    )
+                    MiuixSwitchRow(
+                        title = stringResource(R.string.quick_launcher_menu_trigger_immediate),
+                        summary = stringResource(R.string.quick_launcher_menu_trigger_immediate_desc),
+                        checked = menuTriggerImmediate,
+                        onCheckedChange = { checked -> menuTriggerImmediate = checked },
                     )
                 }
             }

@@ -85,6 +85,8 @@ data class QuickLauncherItem(
     val menuOffsetYDp: Int = 0,
     /** 长按菜单弹出方向：0 = 图标上方，1 = 图标下方。 */
     val menuPlacement: Int = MENU_PLACEMENT_ABOVE,
+    /** 长按菜单触发方式：false = 松手触发（默认），true = 达到长按时长立即触发。 */
+    val menuTriggerImmediate: Boolean = false,
     /** 图标上划覆盖动作负载（空串表示不拦截上划）。 */
     val swipeUpActionPayload: String = "",
     val swipeUpLaunchMode: Int = LAUNCH_MODE_FOLLOW_GLOBAL,
@@ -108,6 +110,7 @@ data class QuickLauncherItem(
             menuOffsetXDp != 0 ||
             menuOffsetYDp != 0 ||
             menuPlacement != MENU_PLACEMENT_ABOVE ||
+            menuTriggerImmediate ||
             swipeUpActionPayload.isNotEmpty() ||
             swipeUpLaunchMode != LAUNCH_MODE_FOLLOW_GLOBAL ||
             swipeDownActionPayload.isNotEmpty() ||
@@ -151,6 +154,7 @@ data class QuickLauncherItem(
         menuOffsetXDp: Int = this.menuOffsetXDp,
         menuOffsetYDp: Int = this.menuOffsetYDp,
         menuPlacement: Int = this.menuPlacement,
+        menuTriggerImmediate: Boolean = this.menuTriggerImmediate,
         swipeUpActionPayload: String = this.swipeUpActionPayload,
         swipeUpLaunchMode: Int = this.swipeUpLaunchMode,
         swipeDownActionPayload: String = this.swipeDownActionPayload,
@@ -164,6 +168,7 @@ data class QuickLauncherItem(
         menuOffsetXDp = menuOffsetXDp,
         menuOffsetYDp = menuOffsetYDp,
         menuPlacement = menuPlacement,
+        menuTriggerImmediate = menuTriggerImmediate,
         swipeUpActionPayload = swipeUpActionPayload,
         swipeUpLaunchMode = swipeUpLaunchMode,
         swipeDownActionPayload = swipeDownActionPayload,
@@ -317,6 +322,7 @@ object QuickLauncherItemCodec {
         val menuOffsetXDp: Int = 0,
         val menuOffsetYDp: Int = 0,
         val menuPlacement: Int = QuickLauncherItem.MENU_PLACEMENT_ABOVE,
+        val menuTriggerImmediate: Boolean = false,
     )
 
     private fun escapeSlotField(value: String): String {
@@ -387,11 +393,12 @@ object QuickLauncherItemCodec {
         item.menuOffsetXDp.toString(),
         item.menuOffsetYDp.toString(),
         item.menuPlacement.toString(),
+        if (item.menuTriggerImmediate) "1" else "0",
     ).joinToString(SEP)
 
     fun decodeSlotFields(raw: String): SlotFields? {
         val parts = raw.split(SEP)
-        if (parts.size !in 8..12) return null
+        if (parts.size !in 8..13) return null
         return SlotFields(
             clickActionPayload = unescapeSlotField(parts[0]),
             clickLaunchMode = parts[1].toIntOrNull() ?: QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
@@ -405,6 +412,7 @@ object QuickLauncherItemCodec {
             menuOffsetXDp = parts.getOrNull(9)?.toIntOrNull() ?: 0,
             menuOffsetYDp = parts.getOrNull(10)?.toIntOrNull() ?: 0,
             menuPlacement = parts.getOrNull(11)?.toIntOrNull() ?: QuickLauncherItem.MENU_PLACEMENT_ABOVE,
+            menuTriggerImmediate = parts.getOrNull(12)?.let { it == "1" } ?: false,
         )
     }
 
@@ -425,6 +433,7 @@ object QuickLauncherItemCodec {
         menuOffsetXDp = slots?.menuOffsetXDp ?: 0,
         menuOffsetYDp = slots?.menuOffsetYDp ?: 0,
         menuPlacement = slots?.menuPlacement ?: QuickLauncherItem.MENU_PLACEMENT_ABOVE,
+        menuTriggerImmediate = slots?.menuTriggerImmediate ?: false,
         swipeUpActionPayload = slots?.swipeUpActionPayload.orEmpty(),
         swipeUpLaunchMode = slots?.swipeUpLaunchMode ?: QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
         swipeDownActionPayload = slots?.swipeDownActionPayload.orEmpty(),

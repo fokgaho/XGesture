@@ -131,6 +131,7 @@ internal class QuickLauncherPickResolver(
         localY: Float
     ): Boolean {
         if (ctrl.quickLauncherPanelController.editMode) return false
+        if (ctrl.longPressMenuOpen) return false
         val panelRect = ctrl.quickLauncherPanelRect()
         if (!isSelectableTouch(localX, localY, panelRect)) return false
         val item = host.panelGridSession().highlightedQuickItem() ?: return false
@@ -238,6 +239,23 @@ internal class QuickLauncherPickResolver(
                 ctrl.quickLauncherLongPressArmed = true
                 host.hapticLongThreshold()
                 host.invalidate()
+                val item = host.panelGridSession().highlightedQuickItem()
+                val menu = item?.effectiveLongPressMenuItems().orEmpty()
+                if (item != null && menu.isNotEmpty() && item.menuTriggerImmediate) {
+                    val anchor = host.panelGridSession().cellBounds
+                        .getOrNull(host.panelGridSession().highlightedIndex)?.second
+                    if (anchor != null) {
+                        ctrl.quickLauncherLongPressArmed = false
+                        ctrl.quickLauncherLongPressIndex = -1
+                        ctrl.quickLauncherLongPressRunnable = null
+                        ctrl.openLongPressMenu(
+                            entries = menu,
+                            anchor = anchor,
+                            fromFolder = false,
+                            placement = item.menuPlacement,
+                        )
+                    }
+                }
             }
         }
         ctrl.quickLauncherLongPressRunnable = runnable

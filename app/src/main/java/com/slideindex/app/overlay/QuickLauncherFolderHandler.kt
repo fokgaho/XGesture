@@ -623,6 +623,7 @@ internal class QuickLauncherFolderHandler(
         localX: Float,
         localY: Float
     ) {
+        if (ctrl.longPressMenuOpen) return
         val childItem = ctrl.folderSubPanelItems[hit]
         val longPress = ctrl.isFolderLongPressTriggered(event)
         ctrl.cancelFolderLongPress()
