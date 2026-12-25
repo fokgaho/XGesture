@@ -39,7 +39,7 @@ android {
         applicationId = "com.slideindex.app"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = 37
-        versionCode = 101
+        versionCode = 122
         versionName = "1.99.7"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

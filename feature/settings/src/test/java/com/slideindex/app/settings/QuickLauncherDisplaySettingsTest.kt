@@ -85,4 +85,30 @@ class QuickLauncherDisplaySettingsTest {
             ).cyclicPaging,
         )
     }
+
+    @Test
+    fun fromPreferences_anchorRatioDefaults50AndClampsStoredValue() {
+        assertEquals(
+            50,
+            QuickLauncherDisplaySettings.fromPreferences(preferencesOf()).quickLauncherAnchorRatioPercent,
+        )
+        assertEquals(
+            20,
+            QuickLauncherDisplaySettings.fromPreferences(
+                preferencesOf(SettingsPreferenceKeys.QUICK_LAUNCHER_ANCHOR_RATIO_PERCENT to 20),
+            ).quickLauncherAnchorRatioPercent,
+        )
+        assertEquals(
+            0,
+            QuickLauncherDisplaySettings.fromPreferences(
+                preferencesOf(SettingsPreferenceKeys.QUICK_LAUNCHER_ANCHOR_RATIO_PERCENT to -10),
+            ).quickLauncherAnchorRatioPercent,
+        )
+        assertEquals(
+            100,
+            QuickLauncherDisplaySettings.fromPreferences(
+                preferencesOf(SettingsPreferenceKeys.QUICK_LAUNCHER_ANCHOR_RATIO_PERCENT to 200),
+            ).quickLauncherAnchorRatioPercent,
+        )
+    }
 }

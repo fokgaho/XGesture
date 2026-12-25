@@ -104,8 +104,11 @@ public final class HoneycombOverlayController {
             params.flags |= WindowManager.LayoutParams.FLAG_BLUR_BEHIND;
             params.setBlurBehindRadius(clampedBlurPx);
         }
-        params.flags |= WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL;
+        // 蜂窝视图自己在 dispatchKeyEvent 里处理 KEYCODE_BACK（playDismissal）。窗口必须可聚焦，
+        // 否则系统把返回派给下层 Activity：按返回关不掉蜂窝、反而退出了下层 App（同快速启动器坑）。
+        // 保留 FLAG_ALT_FOCUSABLE_IM：可聚焦但不抢底层输入法；NOT_TOUCH_MODAL 让蜂窝外的触摸仍透传。
+        // 注意 ALT 与 NOT_FOCUSABLE 同在会语义反转，这里刻意不设 NOT_FOCUSABLE。
+        params.flags |= WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL;
         params.alpha = 1.0f;
         params.gravity = Gravity.TOP | Gravity.START;
         params.y = windowTop;

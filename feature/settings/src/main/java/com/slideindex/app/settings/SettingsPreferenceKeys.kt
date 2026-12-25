@@ -213,6 +213,40 @@ internal object SettingsPreferenceKeys {
      * 缺省 true：老用户升级后右侧面板维持原来的镜像排版。
      */
     val QUICK_LAUNCHER_MIRROR_ON_RIGHT_SIDE = booleanPreferencesKey("quick_launcher_mirror_on_right_side")
+    /** 是否在快速启动器上方显示独立的音量条/亮度条面板（见 [QuickLauncherDisplaySettings.volumeBrightnessBarsEnabled]）。 */
+    val QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BARS_ENABLED =
+        booleanPreferencesKey("quick_launcher_volume_brightness_bars_enabled")
+    /** 音量条/亮度条的单条厚度（dp，见 [QuickLauncherDisplaySettings.volumeBrightnessBarHeightDp]）。 */
+    val QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BAR_HEIGHT_DP =
+        intPreferencesKey("quick_launcher_volume_brightness_bar_height_dp")
+    /** 条面板内边距（dp，见 [QuickLauncherDisplaySettings.volumeBrightnessBarInnerPaddingDp]）。 */
+    val QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BAR_INNER_PADDING_DP =
+        intPreferencesKey("quick_launcher_volume_brightness_bar_inner_padding_dp")
+    /** 条面板圆角（dp，见 [QuickLauncherDisplaySettings.volumeBrightnessBarCornerRadiusDp]）。 */
+    val QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BAR_CORNER_RADIUS_DP =
+        intPreferencesKey("quick_launcher_volume_brightness_bar_corner_radius_dp")
+    /** 条面板与快速启动器面板之间的间距（dp，见 [QuickLauncherDisplaySettings.volumeBrightnessBarGapDp]）。 */
+    val QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BAR_GAP_DP =
+        intPreferencesKey("quick_launcher_volume_brightness_bar_gap_dp")
+    /** 快速启动器面板与屏幕边缘之间的距离（dp，见 [QuickLauncherDisplaySettings.quickLauncherScreenGapDp]）。 */
+    val QUICK_LAUNCHER_SCREEN_GAP_DP = intPreferencesKey("quick_launcher_screen_gap_dp")
+    /** 触发点在快速启动器面板中的垂直位置百分比（0-100，见 [QuickLauncherDisplaySettings.quickLauncherAnchorRatioPercent]）。 */
+    val QUICK_LAUNCHER_ANCHOR_RATIO_PERCENT = intPreferencesKey("quick_launcher_anchor_ratio_percent")
+    /** 条面板不透明度（%，见 [QuickLauncherDisplaySettings.volumeBrightnessBarOpacityPercent]）。 */
+    val QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BAR_OPACITY_PERCENT =
+        intPreferencesKey("quick_launcher_volume_brightness_bar_opacity_percent")
+    /** 条面板上下位置互换（见 [QuickLauncherDisplaySettings.volumeBrightnessBarsSwapped]）。 */
+    val QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BARS_SWAPPED =
+        booleanPreferencesKey("quick_launcher_volume_brightness_bars_swapped")
+    /** 条面板靠内侧/靠外侧（见 [QuickLauncherDisplaySettings.volumeBrightnessBarsInnerSide]）。 */
+    val QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BARS_INNER_SIDE =
+        booleanPreferencesKey("quick_launcher_volume_brightness_bars_inner_side")
+    /** 条面板滑动灵敏度是否跟随条长（见 [QuickLauncherDisplaySettings.volumeBrightnessBarsSensitivityFollowBar]）。 */
+    val QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BARS_SENSITIVITY_FOLLOW_BAR =
+        booleanPreferencesKey("quick_launcher_volume_brightness_bars_sensitivity_follow_bar")
+    /** 条面板固定距离模式的滑动全程距离（dp，见 [QuickLauncherDisplaySettings.volumeBrightnessBarDragFullRangeDp]）。 */
+    val QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP =
+        intPreferencesKey("quick_launcher_volume_brightness_bar_drag_full_range_dp")
     /** 快速启动器多页时是否首尾循环翻页（见 [QuickLauncherDisplaySettings.cyclicPaging]）。 */
     val QUICK_LAUNCHER_CYCLIC_PAGING = booleanPreferencesKey("quick_launcher_cyclic_paging")
     val QUICK_LAUNCHER_LEFT = stringSetPreferencesKey("quick_launcher_left")

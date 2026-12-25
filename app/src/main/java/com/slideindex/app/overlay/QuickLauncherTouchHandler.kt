@@ -19,6 +19,11 @@ internal class QuickLauncherTouchHandler(
         val panelRect = ctrl.quickLauncherPanelRect()
         val contentRect = ctrl.quickLauncherPanelController.combinedContentRect(panelRect)
         val touchX = host.panelEnterAdjustedX(localX, contentRect)
+        // 亮度/音量条面板：位于快速启动器面板上方，区域内手势单独消费，
+        // 不触发面板翻页、格子选择或关闭。
+        if (ctrl.volumeBrightnessPanel.handleTouch(event, touchX, localY, panelRect)) {
+            return true
+        }
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             ctrl.quickLauncherPageSwipeStartX = touchX
             ctrl.quickLauncherPageSwipeStartY = localY
