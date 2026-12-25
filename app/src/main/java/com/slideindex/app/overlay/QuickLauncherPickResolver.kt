@@ -241,7 +241,9 @@ internal class QuickLauncherPickResolver(
                 host.invalidate()
                 val item = host.panelGridSession().highlightedQuickItem()
                 val menu = item?.effectiveLongPressMenuItems().orEmpty()
-                if (item != null && menu.isNotEmpty() && item.menuTriggerImmediate) {
+                if (item != null && menu.isNotEmpty() &&
+                    host.settings().quickLauncherDisplay.longPressMenuImmediate
+                ) {
                     val anchor = host.panelGridSession().cellBounds
                         .getOrNull(host.panelGridSession().highlightedIndex)?.second
                     if (anchor != null) {

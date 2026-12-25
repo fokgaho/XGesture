@@ -205,6 +205,9 @@ internal object SettingsPreferenceKeys {
     val QUICK_LAUNCHER_BLUR_RADIUS_DP = intPreferencesKey("quick_launcher_blur_radius_dp")
     /** 快速启动器面板是否在图标下方显示名称（见 [QuickLauncherDisplaySettings.showLabels]）。 */
     val QUICK_LAUNCHER_SHOW_LABELS = booleanPreferencesKey("quick_launcher_show_labels")
+    /** 长按菜单触发方式（全局）：false = 松手触发，true = 达到长按时长立即触发。 */
+    val QUICK_LAUNCHER_LONG_PRESS_MENU_IMMEDIATE =
+        booleanPreferencesKey("quick_launcher_long_press_menu_immediate")
     /** 快速启动器面板底部操作栏显隐（编辑态强制显示，见 [QuickLauncherDisplaySettings.showToolbar]）。 */
     val QUICK_LAUNCHER_SHOW_TOOLBAR = booleanPreferencesKey("quick_launcher_show_toolbar")
 

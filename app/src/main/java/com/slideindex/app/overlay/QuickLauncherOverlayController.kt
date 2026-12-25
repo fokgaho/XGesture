@@ -608,7 +608,9 @@ internal class QuickLauncherOverlayController(
                 host.invalidate()
                 val child = folderSubPanelItems.getOrNull(localIndex)
                 val menu = child?.effectiveLongPressMenuItems().orEmpty()
-                if (child != null && menu.isNotEmpty() && child.menuTriggerImmediate) {
+                if (child != null && menu.isNotEmpty() &&
+                    host.settings().quickLauncherDisplay.longPressMenuImmediate
+                ) {
                     val anchor = folderCellBounds.firstOrNull { it.first == localIndex }?.second
                     if (anchor != null) {
                         folderLongPressArmed = false
