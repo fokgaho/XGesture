@@ -717,6 +717,38 @@ class OverlaySettingsMutator @Inject constructor(
             com.slideindex.app.launcher.QuickLauncherPanelCodec.encodeAll(updated)
     }
 
+    /**
+     * 事务内只更新一个快速启动器格子的四个覆盖槽（含文件夹子项）。
+     *
+     * 直接读取 DataStore 当前最新条目再写回，避免配置页拿到的旧快照整页覆盖掉
+     * 浮层刚做的增删改。
+     */
+    suspend fun updateQuickLauncherItemSlots(
+        panelId: String,
+        globalIndex: Int,
+        childIndex: Int = -1,
+        transform: (com.slideindex.app.launcher.QuickLauncherItem) -> com.slideindex.app.launcher.QuickLauncherItem,
+    ) = editor.edit { prefs ->
+        val panels = readQuickLauncherPanelsFromPrefs(prefs)
+        val panelIdx = panels.indexOfFirst { it.id == panelId }
+        if (panelIdx < 0) return@edit
+        val panel = panels[panelIdx]
+        val items = panel.items
+        val newItems = if (childIndex >= 0) {
+            val folder = items.getOrNull(globalIndex)?.takeIf { it.isFolder } ?: return@edit
+            val children = folder.folderItems().toMutableList()
+            if (childIndex !in children.indices) return@edit
+            children[childIndex] = transform(children[childIndex])
+            items.toMutableList().also { it[globalIndex] = folder.withFolderItems(children) }
+        } else {
+            if (globalIndex !in items.indices) return@edit
+            items.toMutableList().also { it[globalIndex] = transform(items[globalIndex]) }
+        }
+        val newPanels = panels.toMutableList().also { it[panelIdx] = panel.copy(items = newItems) }
+        prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_PANELS] =
+            com.slideindex.app.launcher.QuickLauncherPanelCodec.encodeAll(newPanels)
+    }
+
     suspend fun setQuickLauncherItems(
         items: List<com.slideindex.app.launcher.QuickLauncherItem>,
     ) = editor.edit { prefs ->

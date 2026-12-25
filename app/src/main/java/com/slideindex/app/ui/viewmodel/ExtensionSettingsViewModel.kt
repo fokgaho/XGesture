@@ -125,6 +125,15 @@ class ExtensionSettingsViewModel @Inject constructor(
         settingsRepository.setQuickLauncherItems(items)
     }
 
+    fun updateQuickLauncherItemSlots(
+        panelId: String,
+        globalIndex: Int,
+        childIndex: Int = -1,
+        transform: (QuickLauncherItem) -> QuickLauncherItem,
+    ) = launchSettingsWrite {
+        settingsRepository.updateQuickLauncherItemSlots(panelId, globalIndex, childIndex, transform)
+    }
+
     fun setHoneycombLauncherItems(items: List<QuickLauncherItem>) = launchSettingsWrite {
         settingsRepository.setHoneycombLauncherItems(items)
     }

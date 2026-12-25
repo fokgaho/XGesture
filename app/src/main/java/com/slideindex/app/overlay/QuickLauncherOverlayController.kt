@@ -310,6 +310,9 @@ internal class QuickLauncherOverlayController(
                     updateActiveFolderChildren(newChildren)
                 }
             }
+            override fun onOpenItemConfig(globalIndex: Int) {
+                openItemConfig(globalIndex)
+            }
         }
     )
 
@@ -343,6 +346,8 @@ internal class QuickLauncherOverlayController(
      * 等 [reopenAfterAddFlow] 真正重开面板时由 [onSessionStart] 消费一次。
      */
     private var pendingRestorePageIndex: Int? = null
+    /** 配置格子结束后要恢复打开的文件夹（>= 0 表示文件夹在面板中的全局下标）。 */
+    private var pendingRestoreFolderGlobalIndex: Int? = null
 
     /** 下一次会话是不是「添加流程结束后的重开」；只有这种会话才消费页索引。 */
     private var restorePageOnNextSession = false
@@ -552,6 +557,41 @@ internal class QuickLauncherOverlayController(
      *
      * 失败（上一段 session 还没清、宿主刚重建）时重试两次；仍失败就交给用户再划一次手势。
      */
+    /** 从编辑态铅笔钮打开格子四槽配置页；[childIndex] >= 0 表示文件夹内子项。 */
+    internal fun openItemConfig(globalIndex: Int, childIndex: Int = -1) {
+        val panelId = activeQuickLauncherPanel().id
+        val side = host.side()
+        val pinned = host.gestureSession().quickLauncherPinned()
+        val pinCurrentApp = host.gestureSession().quickLauncherPinCurrentApp()
+        val anchorRawY = rememberRestoreAnchorRawY().takeIf { it > 0f }
+            ?: (host.context.resources.displayMetrics.heightPixels / 2f)
+        pendingRestorePageIndex = quickLauncherPageIndex
+        pendingRestoreFolderGlobalIndex = if (childIndex >= 0) globalIndex else null
+        quickLauncherPanelController.setEditMode(false)
+        val launched = QuickLauncherAddTrampoline.launchItemConfig(
+            context = host.context,
+            panelId = panelId,
+            panelSide = side,
+            globalIndex = globalIndex,
+            childIndex = childIndex,
+            onPrepare = {
+                dismissFromBack()
+                host.notifyPresentationTouchRequirementChanged()
+            },
+            onDismiss = {
+                host.notifyPresentationTouchRequirementChanged()
+                host.invalidate()
+                restoreHandler.postDelayed({
+                    reopenAfterAddFlow(panelId, pinned, pinCurrentApp, anchorRawY, side)
+                }, ADD_FLOW_REOPEN_DELAY_MS)
+            },
+        )
+        if (!launched) {
+            pendingRestorePageIndex = null
+            pendingRestoreFolderGlobalIndex = null
+        }
+    }
+
     private fun reopenAfterAddFlow(
         panelId: String,
         pinned: Boolean,
@@ -1070,6 +1110,10 @@ internal class QuickLauncherOverlayController(
             ?.takeIf { it > 0f }
             ?: host.pathRecognizer().lastRawY().takeIf { it > 0f }
             ?: host.pathRecognizer().gestureStartRawY().takeIf { it > 0f }
+        pendingRestoreFolderGlobalIndex?.let { idx ->
+            pendingRestoreFolderGlobalIndex = null
+            restoreHandler.post { openFolder(idx) }
+        }
     }
 
     /**

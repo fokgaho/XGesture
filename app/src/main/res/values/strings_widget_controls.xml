@@ -95,4 +95,10 @@
     <string name="widget_type_component">Component</string>
     <string name="widget_type_shortcut">Shortcut</string>
     <string name="widget_type_system_widget">System widget</string>
+    <string name="quick_launcher_item_title">Quick launcher tile settings</string>
+    <string name="quick_launcher_long_empty_hint">When cleared, long-press follows the global long-press window policy</string>
+    <string name="quick_launcher_swipe_up_action">Swipe up action</string>
+    <string name="quick_launcher_swipe_up_empty_hint">When cleared, swipe up is not intercepted</string>
+    <string name="quick_launcher_swipe_down_action">Swipe down action</string>
+    <string name="quick_launcher_swipe_down_empty_hint">When cleared, swipe down is not intercepted</string>
 </resources>

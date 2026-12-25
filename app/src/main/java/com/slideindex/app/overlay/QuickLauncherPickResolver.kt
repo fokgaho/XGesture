@@ -136,6 +136,13 @@ internal class QuickLauncherPickResolver(
         val item = host.panelGridSession().highlightedQuickItem() ?: return false
         val longPress = longPressTriggered(event)
         cancelLongPress()
+        val slot = if (longPress) QuickLauncherSlotAction.Slot.LONG_PRESS else QuickLauncherSlotAction.Slot.CLICK
+        val overrideAction = QuickLauncherSlotAction.parseOverride(
+            QuickLauncherSlotAction.payloadOf(item, slot),
+        )?.let { QuickLauncherSlotAction.applyWindowMode(it, QuickLauncherSlotAction.modeOf(item, slot)) }
+        if (overrideAction != null) {
+            return executeActionAndFinishSession(overrideAction, event, localX, localY)
+        }
         return when (item.type) {
             QuickLauncherItemType.FOLDER -> {
                 val pageSize = ctrl.quickLauncherPageSize()
@@ -147,29 +154,7 @@ internal class QuickLauncherPickResolver(
             }
             QuickLauncherItemType.ACTION -> {
                 val action = QuickLauncherItemCodec.parseActionPayload(item.payload) ?: return false
-                val sessionEnds = host.gestureSession().performQuickLauncherAction(
-                    action,
-                    localX,
-                    localY,
-                    event.rawX,
-                    event.rawY,
-                    confirmHaptic = longPress
-                )
-                // 钉住：面板里的「动作」类条目（不换前台的那些）执行完不收起面板，才能一连按好几个
-                // （加粗 → 下划线 → 编号……）；会换前台的动作（打开 App / 链接等）照旧收起 ——
-                // 用户的注意力已经离开这个面板了，面板再浮在上面只会挡路。
-                if (sessionEnds &&
-                    host.gestureSession().quickLauncherPinned() &&
-                    !action.opensSomething()
-                ) {
-                    false
-                } else {
-                    // 会换前台的动作：面板收起，但「只在本应用」要记住等回来恢复。
-                    if (sessionEnds && action.opensSomething()) {
-                        ctrl.recordPinnedHiddenByLaunch()
-                    }
-                    sessionEnds
-                }
+                executeActionAndFinishSession(action, event, localX, localY, confirmHaptic = longPress)
             }
             else -> {
                 if (longPress) {
@@ -279,4 +264,47 @@ internal class QuickLauncherPickResolver(
 
     private fun shouldFreezeAnchor(): Boolean =
         host.gestureSession().panelMode() == OverlayPanelMode.QUICK_LAUNCHER
+
+    /** 图标上划/下划触发的覆盖动作；未配置该方向槽位时返回 false。 */
+    fun performSwipeAction(
+        item: com.slideindex.app.launcher.QuickLauncherItem,
+        slot: QuickLauncherSlotAction.Slot,
+        event: MotionEvent,
+        localX: Float,
+        localY: Float,
+    ): Boolean {
+        val action = QuickLauncherSlotAction.parseOverride(
+            QuickLauncherSlotAction.payloadOf(item, slot),
+        )?.let { QuickLauncherSlotAction.applyWindowMode(it, QuickLauncherSlotAction.modeOf(item, slot)) }
+            ?: return false
+        return executeActionAndFinishSession(action, event, localX, localY, confirmHaptic = true)
+    }
+
+    private fun executeActionAndFinishSession(
+        action: com.slideindex.app.gesture.GestureAction,
+        event: MotionEvent,
+        localX: Float,
+        localY: Float,
+        confirmHaptic: Boolean,
+    ): Boolean {
+        val sessionEnds = host.gestureSession().performQuickLauncherAction(
+            action,
+            localX,
+            localY,
+            event.rawX,
+            event.rawY,
+            confirmHaptic = confirmHaptic
+        )
+        // 钉住：不换前台的动作执行完不收起面板，才能一连按好几个；会换前台的照旧收起。
+        if (sessionEnds &&
+            host.gestureSession().quickLauncherPinned() &&
+            !action.opensSomething()
+        ) {
+            return false
+        }
+        if (sessionEnds && action.opensSomething()) {
+            ctrl.recordPinnedHiddenByLaunch()
+        }
+        return sessionEnds
+    }
 }

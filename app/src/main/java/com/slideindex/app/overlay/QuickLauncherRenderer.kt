@@ -61,6 +61,14 @@ internal class QuickLauncherRenderer(
     private val folderSubtitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.argb(170, 255, 255, 255)
     }
+    private val folderConfigBadgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(220, 66, 133, 244)
+    }
+    private val folderConfigPenPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
     private val folderButtonPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
         color = Color.WHITE
@@ -194,6 +202,8 @@ internal class QuickLauncherRenderer(
         }
         ctrl.quickLauncherPanelController.layoutDeleteBadges(host.panelGridSession().cellBounds.map { it.second })
         ctrl.quickLauncherPanelController.drawDeleteBadges(canvas)
+        ctrl.quickLauncherPanelController.layoutConfigBadges(host.panelGridSession().cellBounds.map { it.second })
+        ctrl.quickLauncherPanelController.drawConfigBadges(canvas)
 
         if (ctrl.folderOpen) {
             drawQuickLauncherFolderOverlay(canvas, panelRect)
@@ -1231,6 +1241,17 @@ internal class QuickLauncherRenderer(
                 folderButtonPaint.textSize = host.sp(10f)
                 folderButtonPaint.isFakeBoldText = true
                 canvas.drawText("−", badgeRect.centerX(), badgeRect.centerY() - (folderButtonPaint.descent() + folderButtonPaint.ascent()) / 2f, folderButtonPaint)
+
+                val configLeft = cRect.right - host.dp(6f) - badgeSize
+                val configRect = RectF(configLeft, badgeTop, configLeft + badgeSize, badgeTop + badgeSize)
+                val cx = configRect.centerX()
+                val cy = configRect.centerY()
+                val r = badgeSize / 2f
+                canvas.drawCircle(cx, cy, r, folderConfigBadgePaint)
+                folderConfigPenPaint.strokeWidth = host.dp(1.4f)
+                canvas.drawLine(cx - r * 0.35f, cy + r * 0.35f, cx + r * 0.28f, cy - r * 0.28f, folderConfigPenPaint)
+                canvas.drawLine(cx - r * 0.35f, cy + r * 0.35f, cx - r * 0.1f, cy + r * 0.4f, folderConfigPenPaint)
+                canvas.drawLine(cx + r * 0.15f, cy - r * 0.4f, cx + r * 0.4f, cy - r * 0.15f, folderConfigPenPaint)
             }
         }
         if (layer >= 0) canvas.restoreToCount(layer)

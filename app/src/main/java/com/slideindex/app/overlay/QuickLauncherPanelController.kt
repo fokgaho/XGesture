@@ -58,6 +58,7 @@ internal class QuickLauncherPanelController(
         fun isPinned(): Boolean
         fun onFolderOpen(globalIndex: Int)
         fun onFolderItemsUpdated(globalIndex: Int, newChildren: List<QuickLauncherItem>)
+        fun onOpenItemConfig(globalIndex: Int)
     }
 
     internal data class EditDragSlotMetrics(
@@ -171,6 +172,12 @@ internal class QuickLauncherPanelController(
     fun layoutDeleteBadges(cells: List<RectF>) =
         toolbar.layoutDeleteBadges(cells, management.dragSourceIndex())
     fun drawDeleteBadges(canvas: Canvas) = toolbar.drawDeleteBadges(canvas)
+    fun layoutConfigBadges(cells: List<RectF>) =
+        toolbar.layoutConfigBadges(cells, management.dragSourceIndex())
+    fun drawConfigBadges(canvas: Canvas) = toolbar.drawConfigBadges(canvas)
+    fun configBadgeIndexAt(localX: Float, localY: Float): Int =
+        toolbar.configBadgeIndexAt(localX, localY)
+    fun openItemConfig(globalIndex: Int) = host.onOpenItemConfig(globalIndex)
     fun cancelPendingDrag() = management.cancelPendingDrag()
 
     fun resolveToolbarAction(localX: Float, localY: Float, panelRect: RectF): ToolbarAction? =

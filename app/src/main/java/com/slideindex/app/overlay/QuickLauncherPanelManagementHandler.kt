@@ -109,6 +109,7 @@ internal class QuickLauncherPanelManagementHandler(
             (item as? QuickLauncherItem)?.let { it to rect }
         }
         toolbar.layoutDeleteBadges(quickCells.map { it.second }, dragFromIndex)
+        toolbar.layoutConfigBadges(quickCells.map { it.second }, dragFromIndex)
 
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -118,6 +119,7 @@ internal class QuickLauncherPanelManagementHandler(
                 managementTouchActive = toolbar.toolbarContains(localX, localY) ||
                     toolbarAction != null ||
                     (controller.editMode && toolbar.deleteBadgeIndexAt(localX, localY) >= 0) ||
+                    (controller.editMode && toolbar.configBadgeIndexAt(localX, localY) >= 0) ||
                     (controller.editMode && indexAt(localX, localY, quickCells) >= 0)
 
                 if (toolbarAction == QuickLauncherPanelToolbar.ToolbarAction.SWITCH) {
@@ -136,6 +138,13 @@ internal class QuickLauncherPanelManagementHandler(
                 if (controller.editMode) {
                     val badgeIndex = toolbar.deleteBadgeIndexAt(localX, localY)
                     if (badgeIndex >= 0) {
+                        cancelPendingDrag()
+                        cancelHoverDwell()
+                        return true
+                    }
+
+                    val configBadgeIndex = toolbar.configBadgeIndexAt(localX, localY)
+                    if (configBadgeIndex >= 0) {
                         cancelPendingDrag()
                         cancelHoverDwell()
                         return true
@@ -239,8 +248,12 @@ internal class QuickLauncherPanelManagementHandler(
 
                 if (controller.editMode) {
                     val badgeIndex = toolbar.deleteBadgeIndexAt(localX, localY)
+                    val configBadgeIndex = toolbar.configBadgeIndexAt(localX, localY)
                     if (badgeIndex >= 0) {
                         controller.removeItemAt(badgeIndex)
+                        handled = true
+                    } else if (configBadgeIndex >= 0) {
+                        controller.openItemConfig(controller.itemPageOffset + configBadgeIndex)
                         handled = true
                     } else if (dragFromGlobal >= 0) {
                         if (mergeTargetGlobal >= 0 && mergeTargetGlobal != dragFromGlobal) {

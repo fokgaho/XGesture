@@ -35,6 +35,11 @@ internal class QuickLauncherFolderHandler(
     internal var pendingDragStartX = 0f
     internal var pendingDragStartY = 0f
     private var dragLongPressRunnable: Runnable? = null
+    /** 文件夹内图标上划/下划手势的起点子项索引；-1 表示未落在子项上。 */
+    private var swipeStartChildIndex: Int = -1
+    private var swipeStartX: Float = 0f
+    private var swipeStartY: Float = 0f
+    private var swipeConsumed: Boolean = false
 
     internal var layout: FolderLayout? = null
 
@@ -194,6 +199,8 @@ internal class QuickLauncherFolderHandler(
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 ctrl.folderGestureActive = true
+                swipeConsumed = false
+                swipeStartChildIndex = -1
                 pageChangedThisGesture = false
                 pageDragOffset = 0f
                 pageSwipeLocked = false
@@ -224,6 +231,11 @@ internal class QuickLauncherFolderHandler(
                         host.invalidate()
                         return true
                     }
+                    val configGlobal = configBadgeGlobalIndex(touchX, localY)
+                    if (configGlobal >= 0) {
+                        ctrl.openItemConfig(ctrl.folderGlobalIndex, configGlobal)
+                        return true
+                    }
                     val cellGlobal = hitCellGlobalIndex(touchX, localY)
                     if (cellGlobal >= 0) {
                         beginPendingDrag(cellGlobal, touchX, localY)
@@ -235,10 +247,14 @@ internal class QuickLauncherFolderHandler(
                     ctrl.folderHighlightLocalIndex = hit
                     if (hit >= 0) {
                         host.hapticTick()
+                        swipeStartChildIndex = hit
+                        swipeStartX = touchX
+                        swipeStartY = localY
                         if (!ctrl.quickLauncherPanelController.editMode) {
                             ctrl.scheduleFolderLongPress(hit, event.eventTime)
                         }
                     } else {
+                        swipeStartChildIndex = -1
                         ctrl.cancelFolderLongPress()
                     }
                     host.invalidate()
@@ -263,6 +279,49 @@ internal class QuickLauncherFolderHandler(
                     updateDragTarget(touchX, localY, folderLayout)
                     host.invalidate()
                     return true
+                }
+                if (!swipeConsumed && swipeStartChildIndex >= 0 && !pageSwipeLocked &&
+                    !continuousPick && !ctrl.quickLauncherPanelController.editMode
+                ) {
+                    val dx = touchX - swipeStartX
+                    val dy = localY - swipeStartY
+                    val threshold = host.dp(24f)
+                    if (kotlin.math.abs(dy) > threshold &&
+                        kotlin.math.abs(dy) > kotlin.math.abs(dx) * 1.25f
+                    ) {
+                        val child = ctrl.folderSubPanelItems.getOrNull(swipeStartChildIndex)
+                        val slot = if (dy < 0) {
+                            QuickLauncherSlotAction.Slot.SWIPE_UP
+                        } else {
+                            QuickLauncherSlotAction.Slot.SWIPE_DOWN
+                        }
+                        val action = child?.let {
+                            QuickLauncherSlotAction.parseOverride(
+                                QuickLauncherSlotAction.payloadOf(it, slot),
+                            )?.let { parsed ->
+                                QuickLauncherSlotAction.applyWindowMode(
+                                    parsed,
+                                    QuickLauncherSlotAction.modeOf(it, slot),
+                                )
+                            }
+                        }
+                        if (action != null) {
+                            swipeConsumed = true
+                            ctrl.cancelFolderLongPress()
+                            ctrl.folderHighlightLocalIndex = -1
+                            host.gestureSession().performQuickLauncherAction(
+                                action,
+                                touchX,
+                                localY,
+                                event.rawX,
+                                event.rawY,
+                                confirmHaptic = true
+                            )
+                            finishFolderAfterAction()
+                            host.invalidate()
+                            return true
+                        }
+                    }
                 }
                 if (consumePageSwipeMove(touchX, localY, insideFolder)) {
                     host.invalidate()
@@ -305,6 +364,12 @@ internal class QuickLauncherFolderHandler(
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 ctrl.folderGestureActive = false
                 cancelPendingDrag()
+                if (swipeConsumed) {
+                    swipeConsumed = false
+                    swipeStartChildIndex = -1
+                    host.invalidate()
+                    return true
+                }
                 if (isToolbarHit) return false
                 if (!ctrl.folderOpen) return true
                 if (pageSwipeLocked) {
@@ -378,6 +443,18 @@ internal class QuickLauncherFolderHandler(
             val badgeOnly = touchX in (rect.left - host.dp(6f))..(rect.left + host.dp(24f)) &&
                 localY in (rect.top - host.dp(6f))..(rect.top + host.dp(24f))
             if (badgeOnly) return globalIndex
+        }
+        return -1
+    }
+
+    /** 与 [QuickLauncherRenderer] 绘制的右上角铅笔钮位置严格对应。 */
+    private fun configBadgeGlobalIndex(touchX: Float, localY: Float): Int {
+        val size = host.dp(16f)
+        ctrl.folderCellBounds.forEach { (globalIndex, rect) ->
+            val right = rect.right - host.dp(6f)
+            val left = right - size
+            val top = rect.top + host.dp(2f)
+            if (touchX in left..right && localY in top..(top + size)) return globalIndex
         }
         return -1
     }
@@ -486,7 +563,20 @@ internal class QuickLauncherFolderHandler(
         val childItem = ctrl.folderSubPanelItems[hit]
         val longPress = ctrl.isFolderLongPressTriggered(event)
         ctrl.cancelFolderLongPress()
-        if (childItem.type == QuickLauncherItemType.ACTION) {
+        val slot = if (longPress) QuickLauncherSlotAction.Slot.LONG_PRESS else QuickLauncherSlotAction.Slot.CLICK
+        val overrideAction = QuickLauncherSlotAction.parseOverride(
+            QuickLauncherSlotAction.payloadOf(childItem, slot),
+        )?.let { QuickLauncherSlotAction.applyWindowMode(it, QuickLauncherSlotAction.modeOf(childItem, slot)) }
+        if (overrideAction != null) {
+            host.gestureSession().performQuickLauncherAction(
+                overrideAction,
+                localX,
+                localY,
+                event.rawX,
+                event.rawY,
+                confirmHaptic = true
+            )
+        } else if (childItem.type == QuickLauncherItemType.ACTION) {
             val action = QuickLauncherItemCodec.parseActionPayload(childItem.payload)
             if (action != null) {
                 host.gestureSession().performQuickLauncherAction(
@@ -515,6 +605,10 @@ internal class QuickLauncherFolderHandler(
                 0L
             }
         }
+        finishFolderAfterAction()
+    }
+
+    private fun finishFolderAfterAction() {
         ctrl.closeFolder()
         if (ctrl.quickLauncherLaunchEndDeferMs > 0L) {
             host.postDelayed({ host.gestureSession().endSession() }, ctrl.quickLauncherLaunchEndDeferMs)

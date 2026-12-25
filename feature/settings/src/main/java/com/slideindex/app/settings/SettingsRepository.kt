@@ -603,6 +603,13 @@ class SettingsRepository @Inject constructor(
         items: List<com.slideindex.app.launcher.QuickLauncherItem>,
     ) = overlay.updateQuickLauncherPanelItems(panelId, items)
 
+    suspend fun updateQuickLauncherItemSlots(
+        panelId: String,
+        globalIndex: Int,
+        childIndex: Int = -1,
+        transform: (com.slideindex.app.launcher.QuickLauncherItem) -> com.slideindex.app.launcher.QuickLauncherItem,
+    ) = overlay.updateQuickLauncherItemSlots(panelId, globalIndex, childIndex, transform)
+
     suspend fun setQuickLauncherItems(items: List<com.slideindex.app.launcher.QuickLauncherItem>) =
         overlay.setQuickLauncherItems(items)
     suspend fun setHoneycombLauncherItems(items: List<com.slideindex.app.launcher.QuickLauncherItem>) =

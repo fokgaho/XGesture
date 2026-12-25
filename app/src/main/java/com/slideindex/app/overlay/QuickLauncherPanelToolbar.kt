@@ -91,10 +91,24 @@ internal class QuickLauncherPanelToolbar(
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
     }
+    private val configBadgeRects = mutableListOf<RectF>()
+    private val configBadgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = "#4285F4".toColorInt()
+    }
+    private val configBadgeBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(160, 255, 255, 255)
+        style = Paint.Style.STROKE
+    }
+    private val configBadgePenPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
 
     fun reset() {
         armedToolbarAction = null
         deleteBadgeRects.clear()
+        configBadgeRects.clear()
         dismissPanelMenu()
         cancelCapsuleLongPress()
         isDraggingPanel = false
@@ -487,6 +501,47 @@ internal class QuickLauncherPanelToolbar(
             canvas.drawCircle(cx, cy, r - host.dp(0.5f), deleteBadgeBorderPaint)
             canvas.drawLine(cx - minusHalfLen, cy, cx + minusHalfLen, cy, deleteBadgeMinusPaint)
         }
+    }
+
+    /** 编辑态下每个格子右上角的「铅笔钮」：点击进该格子的四槽配置页。 */
+    fun layoutConfigBadges(cells: List<RectF>, dragFromIndex: Int = -1) {
+        configBadgeRects.clear()
+        if (!controller.editMode) return
+        val radius = host.dp(8f)
+        cells.forEachIndexed { index, cell ->
+            if (index == dragFromIndex && dragFromIndex >= 0) return@forEachIndexed
+            val right = cell.right - host.dp(2f)
+            configBadgeRects += RectF(
+                right - radius * 2f,
+                cell.top + host.dp(2f),
+                right,
+                cell.top + host.dp(2f) + radius * 2f,
+            )
+        }
+    }
+
+    fun drawConfigBadges(canvas: Canvas) {
+        if (!controller.editMode) return
+        configBadgeBorderPaint.strokeWidth = host.dp(1f)
+        configBadgePenPaint.strokeWidth = host.dp(1.6f)
+        configBadgeRects.forEach { badge ->
+            val cx = badge.centerX()
+            val cy = badge.centerY()
+            val r = badge.width() / 2f
+            canvas.drawCircle(cx, cy, r, configBadgePaint)
+            canvas.drawCircle(cx, cy, r - host.dp(0.5f), configBadgeBorderPaint)
+            // 用线条画一支小铅笔，避免依赖字体是否含 U+270E 字形。
+            canvas.drawLine(cx - r * 0.35f, cy + r * 0.35f, cx + r * 0.28f, cy - r * 0.28f, configBadgePenPaint)
+            canvas.drawLine(cx - r * 0.35f, cy + r * 0.35f, cx - r * 0.1f, cy + r * 0.4f, configBadgePenPaint)
+            canvas.drawLine(cx + r * 0.15f, cy - r * 0.4f, cx + r * 0.4f, cy - r * 0.15f, configBadgePenPaint)
+        }
+    }
+
+    fun configBadgeIndexAt(localX: Float, localY: Float): Int {
+        configBadgeRects.forEachIndexed { index, rect ->
+            if (rect.contains(localX, localY)) return index
+        }
+        return -1
     }
 
     fun resolveToolbarAction(localX: Float, localY: Float, panelRect: RectF): ToolbarAction? {

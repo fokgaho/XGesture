@@ -13,6 +13,11 @@ internal class QuickLauncherTouchHandler(
     internal val scrollHandler = QuickLauncherScrollHandler(this)
     internal val managementHandler = QuickLauncherManagementTouchHandler(this)
     private var lastToolbarSwitchHoverTime: Long = 0L
+    /** 图标上划/下划手势的起点格子；-1 表示本次手势未落在格子上。 */
+    private var swipeStartGlobalIndex: Int = -1
+    private var swipeStartX: Float = 0f
+    private var swipeStartY: Float = 0f
+    private var swipeConsumed: Boolean = false
 
     fun handleTouch(event: MotionEvent, localX: Float, localY: Float): Boolean {
         if (ctrl.quickLauncherExiting) return true
@@ -25,6 +30,8 @@ internal class QuickLauncherTouchHandler(
             return true
         }
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            swipeConsumed = false
+            swipeStartGlobalIndex = -1
             ctrl.quickLauncherPageSwipeStartX = touchX
             ctrl.quickLauncherPageSwipeStartY = localY
             val toolbarDown = ctrl.quickLauncherPanelController.toolbarContains(touchX, localY)
@@ -143,6 +150,9 @@ internal class QuickLauncherTouchHandler(
                 pickResolver.syncPressTracking(event.eventTime)
                 if (host.panelGridSession().highlightedIndex >= 0) {
                     host.hapticTick()
+                    swipeStartGlobalIndex = ctrl.itemPageOffset + host.panelGridSession().highlightedIndex
+                    swipeStartX = localX
+                    swipeStartY = localY
                 } else {
                     // 空白处（没有任何格子被高亮）：起长按计时。到点进编辑态，
                     // 短按松手仍是原来的"关闭面板"（见 ACTION_UP 分支）。
@@ -152,6 +162,38 @@ internal class QuickLauncherTouchHandler(
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
+                // 图标上划/下划：只有配置了该方向槽位才拦截，且必须早于横滑翻页方向锁；
+                // 未配置时完全沿用原手势（横滑翻页、高亮移动、长按开小窗均不受影响）。
+                if (!swipeConsumed && swipeStartGlobalIndex >= 0 &&
+                    !ctrl.quickLauncherPageSwipeLocked &&
+                    !continuousPick &&
+                    !ctrl.quickLauncherPanelController.editMode
+                ) {
+                    val dx = localX - swipeStartX
+                    val dy = localY - swipeStartY
+                    val threshold = host.dp(24f)
+                    if (kotlin.math.abs(dy) > threshold &&
+                        kotlin.math.abs(dy) > kotlin.math.abs(dx) * 1.25f
+                    ) {
+                        val item = ctrl.workingItems().getOrNull(swipeStartGlobalIndex)
+                        val slot = if (dy < 0) {
+                            QuickLauncherSlotAction.Slot.SWIPE_UP
+                        } else {
+                            QuickLauncherSlotAction.Slot.SWIPE_DOWN
+                        }
+                        if (item != null && QuickLauncherSlotAction.hasPayload(item, slot)) {
+                            swipeConsumed = true
+                            pickResolver.cancelLongPress()
+                            ctrl.cancelBlankLongPress()
+                            pickResolver.clearHighlight()
+                            val launched = pickResolver.performSwipeAction(item, slot, event, localX, localY)
+                            if (launched) endQuickLauncherAfterLaunch(ctrl.quickLauncherLaunchEndDeferMs)
+                            ctrl.quickLauncherLaunchEndDeferMs = 0L
+                            host.invalidate()
+                            return true
+                        }
+                    }
+                }
                 if (continuousPick && pickResolver.continuousPickReady()) {
                     ctrl.quickLauncherOpeningGestureActive = false
                 }
@@ -237,6 +279,16 @@ internal class QuickLauncherTouchHandler(
                 return true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (swipeConsumed) {
+                    swipeConsumed = false
+                    swipeStartGlobalIndex = -1
+                    ctrl.quickLauncherOpeningGestureActive = false
+                    ctrl.quickLauncherPageSwipeTracking = false
+                    ctrl.quickLauncherPageSwipeLocked = false
+                    ctrl.quickLauncherPageChangedThisGesture = false
+                    host.invalidate()
+                    return true
+                }
                 // 长按空白进编辑已经消费掉这次手势 → 只收尾，不关闭面板。
                 if (blankLongPressConsumed && ctrl.consumeBlankLongPress()) {
                     ctrl.quickLauncherOpeningGestureActive = false

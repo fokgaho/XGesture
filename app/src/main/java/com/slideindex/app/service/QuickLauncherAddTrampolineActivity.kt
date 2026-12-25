@@ -59,7 +59,12 @@ class QuickLauncherAddTrampolineActivity : ComponentActivity() {
             return
         }
         val panelId = intent.getStringExtra(EXTRA_PANEL_ID).orEmpty()
-        if (panelId.isBlank()) {
+        val mode = intent.getStringExtra(EXTRA_MODE) ?: QuickLauncherAddTrampoline.MODE_ADD
+        val globalIndex = intent.getIntExtra(EXTRA_GLOBAL_INDEX, -1)
+        val childIndex = intent.getIntExtra(EXTRA_CHILD_INDEX, -1)
+        if (panelId.isBlank() ||
+            (mode == QuickLauncherAddTrampoline.MODE_ITEM_CONFIG && globalIndex < 0)
+        ) {
             finishPicker()
             return
         }
@@ -79,11 +84,21 @@ class QuickLauncherAddTrampolineActivity : ComponentActivity() {
                                 panels = appSettings.quickLauncherPanels,
                                 shellCommands = appSettings.shellCommands,
                             ) {
-                                QuickLauncherAddFlowScreen(
-                                    panelId = panelId,
-                                    viewModel = viewModel,
-                                    onExit = { finishPicker() },
-                                )
+                                if (mode == QuickLauncherAddTrampoline.MODE_ITEM_CONFIG) {
+                                    com.slideindex.app.ui.quicklauncher.QuickLauncherItemConfigScreen(
+                                        panelId = panelId,
+                                        globalIndex = globalIndex,
+                                        childIndex = childIndex,
+                                        viewModel = viewModel,
+                                        onExit = { finishPicker() },
+                                    )
+                                } else {
+                                    QuickLauncherAddFlowScreen(
+                                        panelId = panelId,
+                                        viewModel = viewModel,
+                                        onExit = { finishPicker() },
+                                    )
+                                }
                             }
                         }
                     }
@@ -130,6 +145,9 @@ class QuickLauncherAddTrampolineActivity : ComponentActivity() {
         private const val EXTRA_PANEL_ID = "panel_id"
         private const val EXTRA_PANEL_SIDE = "panel_side"
         private const val EXTRA_FLOW_TOKEN = "flow_token"
+        private const val EXTRA_MODE = "mode"
+        private const val EXTRA_GLOBAL_INDEX = "global_index"
+        private const val EXTRA_CHILD_INDEX = "child_index"
         private const val STATE_DISMISSED = "dismissed"
 
         fun createIntent(
@@ -137,12 +155,18 @@ class QuickLauncherAddTrampolineActivity : ComponentActivity() {
             panelId: String,
             panelSide: PanelSide,
             flowToken: Long,
+            mode: String = QuickLauncherAddTrampoline.MODE_ADD,
+            globalIndex: Int = -1,
+            childIndex: Int = -1,
         ): Intent =
             Intent(context, QuickLauncherAddTrampolineActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 putExtra(EXTRA_PANEL_ID, panelId)
                 putExtra(EXTRA_PANEL_SIDE, panelSide.name)
                 putExtra(EXTRA_FLOW_TOKEN, flowToken)
+                putExtra(EXTRA_MODE, mode)
+                putExtra(EXTRA_GLOBAL_INDEX, globalIndex)
+                putExtra(EXTRA_CHILD_INDEX, childIndex)
             }
     }
 }

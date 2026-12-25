@@ -95,4 +95,10 @@
     <string name="widget_type_component">组件</string>
     <string name="widget_type_shortcut">快捷方式</string>
     <string name="widget_type_system_widget">系统小组件</string>
+    <string name="quick_launcher_item_title">快速启动器格子配置</string>
+    <string name="quick_launcher_long_empty_hint">清空后长按沿用全局「长按开小窗」策略</string>
+    <string name="quick_launcher_swipe_up_action">上划动作</string>
+    <string name="quick_launcher_swipe_up_empty_hint">清空后上划不拦截，保持原手势</string>
+    <string name="quick_launcher_swipe_down_action">下划动作</string>
+    <string name="quick_launcher_swipe_down_empty_hint">清空后下划不拦截，保持原手势</string>
 </resources>

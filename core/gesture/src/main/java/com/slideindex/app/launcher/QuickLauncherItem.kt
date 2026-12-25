@@ -64,12 +64,35 @@ data class QuickLauncherItem(
      */
     val posX: Float = Float.NaN,
     val posY: Float = Float.NaN,
+    /** 单击覆盖动作负载（空串表示使用条目默认目标）。 */
+    val clickActionPayload: String = "",
+    val clickLaunchMode: Int = LAUNCH_MODE_FOLLOW_GLOBAL,
+    /** 长按覆盖动作负载（空串表示沿用长按全局策略）。 */
+    val longPressActionPayload: String = "",
+    val longPressLaunchMode: Int = LAUNCH_MODE_FOLLOW_GLOBAL,
+    /** 图标上划覆盖动作负载（空串表示不拦截上划）。 */
+    val swipeUpActionPayload: String = "",
+    val swipeUpLaunchMode: Int = LAUNCH_MODE_FOLLOW_GLOBAL,
+    /** 图标下划覆盖动作负载（空串表示不拦截下划）。 */
+    val swipeDownActionPayload: String = "",
+    val swipeDownLaunchMode: Int = LAUNCH_MODE_FOLLOW_GLOBAL,
 ) {
     /** 是否已经有摆放位置（蜂窝专用）。 */
     val hasPosition: Boolean
         get() = !posX.isNaN() && !posY.isNaN() && posX.isFinite() && posY.isFinite()
 
     val isFolder: Boolean get() = type == QuickLauncherItemType.FOLDER
+
+    /** 是否配置了任何格子覆盖槽（决定是否需要写入扩展字段）。 */
+    val hasSlotConfig: Boolean
+        get() = clickActionPayload.isNotEmpty() ||
+            clickLaunchMode != LAUNCH_MODE_FOLLOW_GLOBAL ||
+            longPressActionPayload.isNotEmpty() ||
+            longPressLaunchMode != LAUNCH_MODE_FOLLOW_GLOBAL ||
+            swipeUpActionPayload.isNotEmpty() ||
+            swipeUpLaunchMode != LAUNCH_MODE_FOLLOW_GLOBAL ||
+            swipeDownActionPayload.isNotEmpty() ||
+            swipeDownLaunchMode != LAUNCH_MODE_FOLLOW_GLOBAL
 
     /** 仅 APP 条目有意义；其他类型返回 null。 */
     val appTarget: AppTarget?
@@ -84,7 +107,31 @@ data class QuickLauncherItem(
     fun withFolderLabel(newLabel: String): QuickLauncherItem =
         copy(label = newLabel)
 
+    /** 只更新四个覆盖槽；其余字段（含蜂窝坐标与文件夹 payload）保持不变。 */
+    fun withSlotConfig(
+        clickActionPayload: String = this.clickActionPayload,
+        clickLaunchMode: Int = this.clickLaunchMode,
+        longPressActionPayload: String = this.longPressActionPayload,
+        longPressLaunchMode: Int = this.longPressLaunchMode,
+        swipeUpActionPayload: String = this.swipeUpActionPayload,
+        swipeUpLaunchMode: Int = this.swipeUpLaunchMode,
+        swipeDownActionPayload: String = this.swipeDownActionPayload,
+        swipeDownLaunchMode: Int = this.swipeDownLaunchMode,
+    ): QuickLauncherItem = copy(
+        clickActionPayload = clickActionPayload,
+        clickLaunchMode = clickLaunchMode,
+        longPressActionPayload = longPressActionPayload,
+        longPressLaunchMode = longPressLaunchMode,
+        swipeUpActionPayload = swipeUpActionPayload,
+        swipeUpLaunchMode = swipeUpLaunchMode,
+        swipeDownActionPayload = swipeDownActionPayload,
+        swipeDownLaunchMode = swipeDownLaunchMode,
+    )
+
     companion object {
+        const val LAUNCH_MODE_FOLLOW_GLOBAL = 0
+        const val LAUNCH_MODE_FULLSCREEN = 1
+        const val LAUNCH_MODE_FREEFORM = 5
         fun app(packageName: String, label: String = "", cloneUserId: Int = 0) =
             QuickLauncherItem(
                 QuickLauncherItemType.APP,
@@ -152,7 +199,12 @@ object QuickLauncherFolderCodec {
         val validItems = items.filter { it.type != QuickLauncherItemType.FOLDER }
         if (validItems.isEmpty()) return ""
         return validItems.joinToString(FOLDER_ITEM_SEP) { item ->
-            "${item.type.id}$FOLDER_FIELD_SEP${item.payload}$FOLDER_FIELD_SEP${item.label}"
+            val base = "${item.type.id}$FOLDER_FIELD_SEP${item.payload}$FOLDER_FIELD_SEP${item.label}"
+            if (item.hasSlotConfig) {
+                "$base$FOLDER_FIELD_SEP${QuickLauncherItemCodec.encodeSlotFields(item)}"
+            } else {
+                base
+            }
         }
     }
 
@@ -160,16 +212,24 @@ object QuickLauncherFolderCodec {
         if (payload.isBlank()) return emptyList()
         return payload.split(FOLDER_ITEM_SEP).mapNotNull { raw ->
             if (raw.isBlank()) return@mapNotNull null
-            val firstSep = raw.indexOf(FOLDER_FIELD_SEP)
-            if (firstSep <= 0) return@mapNotNull null
-            val lastSep = raw.lastIndexOf(FOLDER_FIELD_SEP)
-            if (lastSep <= firstSep) return@mapNotNull null
-            val typeId = raw.substring(0, firstSep).toIntOrNull() ?: return@mapNotNull null
+            val parts = raw.split(FOLDER_FIELD_SEP, limit = 4)
+            if (parts.size < 3) return@mapNotNull null
+            val typeId = parts[0].toIntOrNull() ?: return@mapNotNull null
             if (typeId == QuickLauncherItemType.FOLDER.id) return@mapNotNull null
             val type = QuickLauncherItemType.fromId(typeId)
-            val itemPayload = raw.substring(firstSep + 1, lastSep)
-            val label = raw.substring(lastSep + 1)
-            QuickLauncherItem(type, itemPayload, label)
+            val itemPayload = parts[1]
+            val slots = parts.getOrNull(3)?.let { QuickLauncherItemCodec.decodeSlotFields(it) }
+            val label = if (slots == null && parts.size == 4) {
+                "${parts[2]}$FOLDER_FIELD_SEP${parts[3]}"
+            } else {
+                parts[2]
+            }
+            QuickLauncherItemCodec.withSlotFields(
+                type = type,
+                payload = itemPayload,
+                label = label,
+                slots = slots,
+            )
         }
     }
 }
@@ -184,19 +244,121 @@ object QuickLauncherItemCodec {
     /** 「启动应用」动作正文里包名与启动形态 id 的分隔符。 */
     const val LAUNCH_WINDOW_MODE_SEP = "\u001D"
 
-    fun encode(item: QuickLauncherItem): String =
-        listOf(item.type.id, item.payload, item.label).joinToString(SEP)
+    /** 扩展槽字段转义符；旧数据不会包含它，可安全区分转义序列。 */
+    private const val SLOT_ESC = "\u0018"
+    private val SLOT_ESCAPES = mapOf(
+        '\u0018' to '0',
+        '\u0019' to '1',
+        '\u001A' to '2',
+        '\u001E' to '3',
+        '\u001F' to '4',
+    )
+    private val SLOT_UNESCAPES = SLOT_ESCAPES.entries.associate { (k, v) -> v to k }
+
+    data class SlotFields(
+        val clickActionPayload: String = "",
+        val clickLaunchMode: Int = QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
+        val longPressActionPayload: String = "",
+        val longPressLaunchMode: Int = QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
+        val swipeUpActionPayload: String = "",
+        val swipeUpLaunchMode: Int = QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
+        val swipeDownActionPayload: String = "",
+        val swipeDownLaunchMode: Int = QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
+    )
+
+    private fun escapeSlotField(value: String): String {
+        if (value.none { it in SLOT_ESCAPES }) return value
+        return buildString(value.length + 8) {
+            for (ch in value) {
+                val escaped = SLOT_ESCAPES[ch]
+                if (escaped != null) append(SLOT_ESC).append(escaped) else append(ch)
+            }
+        }
+    }
+
+    private fun unescapeSlotField(value: String): String {
+        if (SLOT_ESC !in value) return value
+        return buildString(value.length) {
+            var i = 0
+            while (i < value.length) {
+                val ch = value[i]
+                if (ch == SLOT_ESC[0] && i + 1 < value.length) {
+                    val unescaped = SLOT_UNESCAPES[value[i + 1]]
+                    if (unescaped != null) {
+                        append(unescaped)
+                        i += 2
+                        continue
+                    }
+                }
+                append(ch)
+                i++
+            }
+        }
+    }
+
+    /** 8 个扩展槽字段按固定顺序以 [SEP] 拼接，供面板条目与文件夹子项共用。 */
+    fun encodeSlotFields(item: QuickLauncherItem): String = listOf(
+        escapeSlotField(item.clickActionPayload),
+        item.clickLaunchMode.toString(),
+        escapeSlotField(item.longPressActionPayload),
+        item.longPressLaunchMode.toString(),
+        escapeSlotField(item.swipeUpActionPayload),
+        item.swipeUpLaunchMode.toString(),
+        escapeSlotField(item.swipeDownActionPayload),
+        item.swipeDownLaunchMode.toString(),
+    ).joinToString(SEP)
+
+    fun decodeSlotFields(raw: String): SlotFields? {
+        val parts = raw.split(SEP)
+        if (parts.size != 8) return null
+        return SlotFields(
+            clickActionPayload = unescapeSlotField(parts[0]),
+            clickLaunchMode = parts[1].toIntOrNull() ?: QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
+            longPressActionPayload = unescapeSlotField(parts[2]),
+            longPressLaunchMode = parts[3].toIntOrNull() ?: QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
+            swipeUpActionPayload = unescapeSlotField(parts[4]),
+            swipeUpLaunchMode = parts[5].toIntOrNull() ?: QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
+            swipeDownActionPayload = unescapeSlotField(parts[6]),
+            swipeDownLaunchMode = parts[7].toIntOrNull() ?: QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
+        )
+    }
+
+    fun withSlotFields(
+        type: QuickLauncherItemType,
+        payload: String,
+        label: String,
+        slots: SlotFields?,
+    ): QuickLauncherItem = QuickLauncherItem(
+        type = type,
+        payload = payload,
+        label = label,
+        clickActionPayload = slots?.clickActionPayload.orEmpty(),
+        clickLaunchMode = slots?.clickLaunchMode ?: QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
+        longPressActionPayload = slots?.longPressActionPayload.orEmpty(),
+        longPressLaunchMode = slots?.longPressLaunchMode ?: QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
+        swipeUpActionPayload = slots?.swipeUpActionPayload.orEmpty(),
+        swipeUpLaunchMode = slots?.swipeUpLaunchMode ?: QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
+        swipeDownActionPayload = slots?.swipeDownActionPayload.orEmpty(),
+        swipeDownLaunchMode = slots?.swipeDownLaunchMode ?: QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
+    )
+
+    fun encode(item: QuickLauncherItem): String {
+        val base = listOf(item.type.id, item.payload, item.label).joinToString(SEP)
+        return if (item.hasSlotConfig) "$base$SEP${encodeSlotFields(item)}" else base
+    }
 
     fun decode(raw: String): QuickLauncherItem? {
-        val firstSep = raw.indexOf(SEP)
-        if (firstSep <= 0) return null
-        val typeId = raw.substring(0, firstSep).toIntOrNull() ?: return null
+        val parts = raw.split(SEP, limit = 4)
+        if (parts.size < 3) return null
+        val typeId = parts[0].toIntOrNull() ?: return null
         val type = QuickLauncherItemType.fromId(typeId)
-        val lastSep = raw.lastIndexOf(SEP)
-        if (lastSep <= firstSep) return null
-        val payload = raw.substring(firstSep + 1, lastSep)
-        val label = raw.substring(lastSep + 1)
-        return QuickLauncherItem(type, payload, label)
+        val slots = parts.getOrNull(3)?.let { decodeSlotFields(it) }
+        val label = if (slots == null && parts.size == 4) {
+            "${parts[2]}$SEP${parts[3]}"
+        } else {
+            parts[2]
+        }
+        return withSlotFields(type, parts[1], label, slots)
     }
 
     fun encodeActionPayload(action: GestureAction): String =

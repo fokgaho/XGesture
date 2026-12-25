@@ -55,6 +55,9 @@ object QuickLauncherAddTrampoline {
         panelSide: PanelSide,
         onPrepare: () -> Unit,
         onDismiss: () -> Unit,
+        mode: String = MODE_ADD,
+        globalIndex: Int = -1,
+        childIndex: Int = -1,
     ): Boolean {
         cancelPending()
         val token = synchronized(this) { ++nextToken }
@@ -69,6 +72,9 @@ object QuickLauncherAddTrampoline {
                     panelId = panelId,
                     panelSide = panelSide,
                     flowToken = token,
+                    mode = mode,
+                    globalIndex = globalIndex,
+                    childIndex = childIndex,
                 )
             )
         }.fold(
@@ -79,6 +85,29 @@ object QuickLauncherAddTrampoline {
             },
         )
     }
+
+    /** 打开「格子四槽配置页」，复用与添加页相同的浮层收起/恢复机制。 */
+    fun launchItemConfig(
+        context: Context,
+        panelId: String,
+        panelSide: PanelSide,
+        globalIndex: Int,
+        childIndex: Int = -1,
+        onPrepare: () -> Unit,
+        onDismiss: () -> Unit,
+    ): Boolean = launch(
+        context = context,
+        panelId = panelId,
+        panelSide = panelSide,
+        onPrepare = onPrepare,
+        onDismiss = onDismiss,
+        mode = MODE_ITEM_CONFIG,
+        globalIndex = globalIndex,
+        childIndex = childIndex,
+    )
+
+    const val MODE_ADD = "add"
+    const val MODE_ITEM_CONFIG = "item_config"
 
     /** 添加页自己的生命周期上报：只有当前这一轮才作数。 */
     fun onAddPageResumed(flowToken: Long) {
