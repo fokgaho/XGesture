@@ -72,8 +72,6 @@ import com.slideindex.app.ui.miuix.MiuixAdaptiveDialog
 import com.slideindex.app.ui.miuix.MiuixDialogAction
 import com.slideindex.app.ui.miuix.MiuixDialogActionsRow
 import com.slideindex.app.ui.miuix.MiuixLabeledTextField
-import com.slideindex.app.ui.miuix.MiuixSliderRow
-import kotlin.math.roundToInt
 import com.slideindex.app.ui.settings.components.SettingsLazyScreenScaffold
 import com.slideindex.app.ui.viewmodel.ExtensionSettingsViewModel
 import com.slideindex.app.util.CloneBadge
@@ -178,8 +176,9 @@ fun QuickLauncherItemConfigScreen(
     var menuItems by remember(panelId, globalIndex, childIndex) {
         mutableStateOf<List<QuickLauncherMenuItem>>(emptyList())
     }
-    var menuOffsetXDp by remember(panelId, globalIndex, childIndex) { mutableIntStateOf(0) }
-    var menuOffsetYDp by remember(panelId, globalIndex, childIndex) { mutableIntStateOf(0) }
+    var menuPlacement by remember(panelId, globalIndex, childIndex) {
+        mutableIntStateOf(QuickLauncherItem.MENU_PLACEMENT_ABOVE)
+    }
 
     var savedClickPayload by remember(panelId, globalIndex, childIndex) { mutableStateOf("") }
     var savedClickMode by remember(panelId, globalIndex, childIndex) {
@@ -196,8 +195,9 @@ fun QuickLauncherItemConfigScreen(
     var savedMenuItems by remember(panelId, globalIndex, childIndex) {
         mutableStateOf<List<QuickLauncherMenuItem>>(emptyList())
     }
-    var savedMenuOffsetXDp by remember(panelId, globalIndex, childIndex) { mutableIntStateOf(0) }
-    var savedMenuOffsetYDp by remember(panelId, globalIndex, childIndex) { mutableIntStateOf(0) }
+    var savedMenuPlacement by remember(panelId, globalIndex, childIndex) {
+        mutableIntStateOf(QuickLauncherItem.MENU_PLACEMENT_ABOVE)
+    }
 
     LaunchedEffect(item?.clickActionPayload, item?.clickLaunchMode) {
         val current = item ?: return@LaunchedEffect
@@ -226,12 +226,10 @@ fun QuickLauncherItemConfigScreen(
         menuItems = effective
         savedMenuItems = effective
     }
-    LaunchedEffect(item?.menuOffsetXDp, item?.menuOffsetYDp) {
+    LaunchedEffect(item?.menuPlacement) {
         val current = item ?: return@LaunchedEffect
-        menuOffsetXDp = current.menuOffsetXDp
-        menuOffsetYDp = current.menuOffsetYDp
-        savedMenuOffsetXDp = current.menuOffsetXDp
-        savedMenuOffsetYDp = current.menuOffsetYDp
+        menuPlacement = current.menuPlacement
+        savedMenuPlacement = current.menuPlacement
     }
 
     val isDirty = clickPayload != savedClickPayload ||
@@ -241,8 +239,7 @@ fun QuickLauncherItemConfigScreen(
         swipeDownPayload != savedSwipeDownPayload ||
         swipeDownMode != savedSwipeDownMode ||
         menuItems != savedMenuItems ||
-        menuOffsetXDp != savedMenuOffsetXDp ||
-        menuOffsetYDp != savedMenuOffsetYDp
+        menuPlacement != savedMenuPlacement
 
     fun saveAndExit() {
         viewModel.updateQuickLauncherItemSlots(panelId, globalIndex, childIndex) { target ->
@@ -252,8 +249,9 @@ fun QuickLauncherItemConfigScreen(
                 longPressActionPayload = "",
                 longPressLaunchMode = QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
                 longPressMenuItems = menuItems,
-                menuOffsetXDp = menuOffsetXDp,
-                menuOffsetYDp = menuOffsetYDp,
+                menuOffsetXDp = 0,
+                menuOffsetYDp = 0,
+                menuPlacement = menuPlacement,
                 swipeUpActionPayload = swipeUpPayload,
                 swipeUpLaunchMode = swipeUpMode,
                 swipeDownActionPayload = swipeDownPayload,
@@ -410,43 +408,41 @@ fun QuickLauncherItemConfigScreen(
             return@SettingsLazyScreenScaffold
         }
 
-        item(key = "menu-position") {
-            CardSegment(isFirst = true, isLast = true) {
-                Column(modifier = Modifier.fillMaxWidth()) {
+        if (childIndex < 0) {
+            item(key = "menu-position") {
+                CardSegment(isFirst = true, isLast = true) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Text(
-                            text = stringResource(R.string.quick_launcher_menu_position_title),
-                            color = MiuixTheme.colorScheme.onSurface,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            text = stringResource(R.string.quick_launcher_menu_position_hint),
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            fontSize = 12.sp,
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                text = stringResource(R.string.quick_launcher_menu_position_title),
+                                color = MiuixTheme.colorScheme.onSurface,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = stringResource(R.string.quick_launcher_menu_position_hint),
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                fontSize = 12.sp,
+                            )
+                        }
+                        SegmentedControl(
+                            items = listOf(
+                                QuickLauncherItem.MENU_PLACEMENT_ABOVE,
+                                QuickLauncherItem.MENU_PLACEMENT_BELOW,
+                            ),
+                            selected = menuPlacement,
+                            labels = listOf(
+                                stringResource(R.string.quick_launcher_menu_above),
+                                stringResource(R.string.quick_launcher_menu_below),
+                            ),
+                            onSelect = { menuPlacement = it },
                         )
                     }
-                    MiuixSliderRow(
-                        title = stringResource(R.string.quick_launcher_menu_offset_x),
-                        value = menuOffsetXDp.toFloat(),
-                        valueRange = -96f..96f,
-                        steps = 191,
-                        formatLabel = { v -> "${v.roundToInt()} dp" },
-                        onValueChange = { menuOffsetXDp = it.roundToInt().coerceIn(-96, 96) },
-                    )
-                    MiuixSliderRow(
-                        title = stringResource(R.string.quick_launcher_menu_offset_y),
-                        value = menuOffsetYDp.toFloat(),
-                        valueRange = -96f..96f,
-                        steps = 191,
-                        formatLabel = { v -> "${v.roundToInt()} dp" },
-                        onValueChange = { menuOffsetYDp = it.roundToInt().coerceIn(-96, 96) },
-                    )
                 }
             }
         }
@@ -460,88 +456,91 @@ fun QuickLauncherItemConfigScreen(
                 onWindowModeChange = { clickMode = it },
             )
         }
-        item(key = "long-menu-header") {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.quick_launcher_long_menu_title),
-                    color = MiuixTheme.colorScheme.onSurface,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    text = stringResource(R.string.quick_launcher_long_menu_hint),
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    fontSize = 12.sp,
-                )
-            }
-        }
-        if (menuItems.isEmpty()) {
-            item(key = "long-menu-empty") {
-                CardSegment(isFirst = true, isLast = true) {
-                    Text(
-                        text = stringResource(R.string.quick_launcher_long_menu_empty),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        fontSize = 13.sp,
-                        modifier = Modifier.padding(16.dp),
-                    )
-                }
-            }
-        } else {
-            menuItems.forEachIndexed { index, entry ->
-                item(key = "long-menu-$index") {
-                    MenuItemCard(
-                        index = index,
-                        entry = entry,
-                        display = resolveSlotDisplay(context, resources, item, entry.actionPayload, isClickSlot = false),
-                        onPickAction = { beginPick(menuIndex = index) },
-                        onNameChange = { newName ->
-                            menuItems = menuItems.toMutableList().also {
-                                if (index in it.indices) it[index] = it[index].copy(label = newName)
-                            }
-                        },
-                        onWindowModeChange = { mode ->
-                            menuItems = menuItems.toMutableList().also {
-                                if (index in it.indices) it[index] = it[index].copy(launchMode = mode)
-                            }
-                        },
-                        onDelete = {
-                            menuItems = menuItems.toMutableList().also {
-                                if (index in it.indices) it.removeAt(index)
-                            }
-                        },
-                    )
-                }
-            }
-        }
-        item(key = "long-menu-add") {
-            CardSegment(isFirst = true, isLast = true) {
-                Row(
+        if (childIndex < 0) {
+            item(key = "long-menu-header") {
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { beginPick(menuIndex = menuItems.size) }
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = stringResource(R.string.quick_launcher_long_menu_add),
-                        tint = MiuixTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp),
+                    Text(
+                        text = stringResource(R.string.quick_launcher_long_menu_title),
+                        color = MiuixTheme.colorScheme.onSurface,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        text = stringResource(R.string.quick_launcher_long_menu_add),
-                        color = MiuixTheme.colorScheme.primary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
+                        text = stringResource(R.string.quick_launcher_long_menu_hint),
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        fontSize = 12.sp,
                     )
                 }
             }
+            if (menuItems.isEmpty()) {
+                item(key = "long-menu-empty") {
+                    CardSegment(isFirst = true, isLast = true) {
+                        Text(
+                            text = stringResource(R.string.quick_launcher_long_menu_empty),
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            fontSize = 13.sp,
+                            modifier = Modifier.padding(16.dp),
+                        )
+                    }
+                }
+            } else {
+                menuItems.forEachIndexed { index, entry ->
+                    item(key = "long-menu-$index") {
+                        MenuItemCard(
+                            index = index,
+                            entry = entry,
+                            display = resolveSlotDisplay(context, resources, item, entry.actionPayload, isClickSlot = false),
+                            onPickAction = { beginPick(menuIndex = index) },
+                            onNameChange = { newName ->
+                                menuItems = menuItems.toMutableList().also {
+                                    if (index in it.indices) it[index] = it[index].copy(label = newName)
+                                }
+                            },
+                            onWindowModeChange = { mode ->
+                                menuItems = menuItems.toMutableList().also {
+                                    if (index in it.indices) it[index] = it[index].copy(launchMode = mode)
+                                }
+                            },
+                            onDelete = {
+                                menuItems = menuItems.toMutableList().also {
+                                    if (index in it.indices) it.removeAt(index)
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+            item(key = "long-menu-add") {
+                CardSegment(isFirst = true, isLast = true) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { beginPick(menuIndex = menuItems.size) }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = stringResource(R.string.quick_launcher_long_menu_add),
+                            tint = MiuixTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.quick_launcher_long_menu_add),
+                            color = MiuixTheme.colorScheme.primary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                }
+            }
+
         }
         item(key = "swipe-up-slot") {
             SlotCard(

@@ -81,8 +81,10 @@ data class QuickLauncherItem(
     val longPressMenuItems: List<QuickLauncherMenuItem> = emptyList(),
     /** 长按菜单相对图标位置的左右偏移（dp，正数向右）。 */
     val menuOffsetXDp: Int = 0,
-    /** 长按菜单相对图标位置的上下偏移（dp，正数向下）。 */
+    /** 长按菜单相对图标位置的上下偏移（dp，正数向下；旧字段，已改用 [menuPlacement]）。 */
     val menuOffsetYDp: Int = 0,
+    /** 长按菜单弹出方向：0 = 图标上方，1 = 图标下方。 */
+    val menuPlacement: Int = MENU_PLACEMENT_ABOVE,
     /** 图标上划覆盖动作负载（空串表示不拦截上划）。 */
     val swipeUpActionPayload: String = "",
     val swipeUpLaunchMode: Int = LAUNCH_MODE_FOLLOW_GLOBAL,
@@ -105,6 +107,7 @@ data class QuickLauncherItem(
             longPressMenuItems.isNotEmpty() ||
             menuOffsetXDp != 0 ||
             menuOffsetYDp != 0 ||
+            menuPlacement != MENU_PLACEMENT_ABOVE ||
             swipeUpActionPayload.isNotEmpty() ||
             swipeUpLaunchMode != LAUNCH_MODE_FOLLOW_GLOBAL ||
             swipeDownActionPayload.isNotEmpty() ||
@@ -147,6 +150,7 @@ data class QuickLauncherItem(
         longPressMenuItems: List<QuickLauncherMenuItem> = this.longPressMenuItems,
         menuOffsetXDp: Int = this.menuOffsetXDp,
         menuOffsetYDp: Int = this.menuOffsetYDp,
+        menuPlacement: Int = this.menuPlacement,
         swipeUpActionPayload: String = this.swipeUpActionPayload,
         swipeUpLaunchMode: Int = this.swipeUpLaunchMode,
         swipeDownActionPayload: String = this.swipeDownActionPayload,
@@ -159,6 +163,7 @@ data class QuickLauncherItem(
         longPressMenuItems = longPressMenuItems,
         menuOffsetXDp = menuOffsetXDp,
         menuOffsetYDp = menuOffsetYDp,
+        menuPlacement = menuPlacement,
         swipeUpActionPayload = swipeUpActionPayload,
         swipeUpLaunchMode = swipeUpLaunchMode,
         swipeDownActionPayload = swipeDownActionPayload,
@@ -169,6 +174,8 @@ data class QuickLauncherItem(
         const val LAUNCH_MODE_FOLLOW_GLOBAL = 0
         const val LAUNCH_MODE_FULLSCREEN = 1
         const val LAUNCH_MODE_FREEFORM = 5
+        const val MENU_PLACEMENT_ABOVE = 0
+        const val MENU_PLACEMENT_BELOW = 1
         fun app(packageName: String, label: String = "", cloneUserId: Int = 0) =
             QuickLauncherItem(
                 QuickLauncherItemType.APP,
@@ -309,6 +316,7 @@ object QuickLauncherItemCodec {
         val longPressMenuItems: List<QuickLauncherMenuItem> = emptyList(),
         val menuOffsetXDp: Int = 0,
         val menuOffsetYDp: Int = 0,
+        val menuPlacement: Int = QuickLauncherItem.MENU_PLACEMENT_ABOVE,
     )
 
     private fun escapeSlotField(value: String): String {
@@ -378,11 +386,12 @@ object QuickLauncherItemCodec {
         encodeMenuItems(item.longPressMenuItems),
         item.menuOffsetXDp.toString(),
         item.menuOffsetYDp.toString(),
+        item.menuPlacement.toString(),
     ).joinToString(SEP)
 
     fun decodeSlotFields(raw: String): SlotFields? {
         val parts = raw.split(SEP)
-        if (parts.size !in 8..11) return null
+        if (parts.size !in 8..12) return null
         return SlotFields(
             clickActionPayload = unescapeSlotField(parts[0]),
             clickLaunchMode = parts[1].toIntOrNull() ?: QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
@@ -395,6 +404,7 @@ object QuickLauncherItemCodec {
             longPressMenuItems = parts.getOrNull(8)?.let { decodeMenuItems(it) }.orEmpty(),
             menuOffsetXDp = parts.getOrNull(9)?.toIntOrNull() ?: 0,
             menuOffsetYDp = parts.getOrNull(10)?.toIntOrNull() ?: 0,
+            menuPlacement = parts.getOrNull(11)?.toIntOrNull() ?: QuickLauncherItem.MENU_PLACEMENT_ABOVE,
         )
     }
 
@@ -414,6 +424,7 @@ object QuickLauncherItemCodec {
         longPressMenuItems = slots?.longPressMenuItems.orEmpty(),
         menuOffsetXDp = slots?.menuOffsetXDp ?: 0,
         menuOffsetYDp = slots?.menuOffsetYDp ?: 0,
+        menuPlacement = slots?.menuPlacement ?: QuickLauncherItem.MENU_PLACEMENT_ABOVE,
         swipeUpActionPayload = slots?.swipeUpActionPayload.orEmpty(),
         swipeUpLaunchMode = slots?.swipeUpLaunchMode ?: QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
         swipeDownActionPayload = slots?.swipeDownActionPayload.orEmpty(),

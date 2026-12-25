@@ -188,24 +188,6 @@ internal class QuickLauncherFolderHandler(
         localX: Float,
         localY: Float
     ): Boolean {
-        if (ctrl.longPressMenuOpen) {
-            return ctrl.handleLongPressMenuTouch(event, localX, localY) { entry ->
-                val action = QuickLauncherSlotAction.parseOverride(entry.actionPayload)
-                    ?.let { QuickLauncherSlotAction.applyWindowMode(it, entry.launchMode) }
-                if (action != null) {
-                    host.gestureSession().performQuickLauncherAction(
-                        action,
-                        localX,
-                        localY,
-                        event.rawX,
-                        event.rawY,
-                        confirmHaptic = true,
-                    )
-                }
-                // 点击菜单项执行后面板收起。
-                finishFolderAfterAction()
-            }
-        }
         val panelRect = ctrl.quickLauncherPanelRect()
         val folderLayout = layout ?: computeLayout(panelRect)
         ctrl.folderRect.set(folderLayout.rect)
@@ -617,22 +599,7 @@ internal class QuickLauncherFolderHandler(
         val childItem = ctrl.folderSubPanelItems[hit]
         val longPress = ctrl.isFolderLongPressTriggered(event)
         ctrl.cancelFolderLongPress()
-        if (longPress) {
-            val menu = childItem.effectiveLongPressMenuItems()
-            if (menu.isNotEmpty()) {
-                val anchor = ctrl.folderCellBounds.firstOrNull { it.first == hit }?.second
-                if (anchor != null) {
-                    ctrl.openLongPressMenu(
-                        entries = menu,
-                        anchor = anchor,
-                        fromFolder = true,
-                        offsetXDp = childItem.menuOffsetXDp,
-                        offsetYDp = childItem.menuOffsetYDp,
-                    )
-                    return
-                }
-            }
-        }
+        // 文件夹内长按不弹出菜单，沿用原生长按策略（长按开小窗）。
         val overrideAction = if (longPress) {
             null
         } else {

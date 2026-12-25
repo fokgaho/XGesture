@@ -146,8 +146,7 @@ internal class QuickLauncherPickResolver(
                         entries = menu,
                         anchor = anchor,
                         fromFolder = false,
-                        offsetXDp = item.menuOffsetXDp,
-                        offsetYDp = item.menuOffsetYDp,
+                        placement = item.menuPlacement,
                     )
                     return false
                 }

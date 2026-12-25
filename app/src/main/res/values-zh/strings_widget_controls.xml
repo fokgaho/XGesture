@@ -107,7 +107,7 @@
     <string name="quick_launcher_long_menu_empty">还没有菜单项</string>
     <string name="quick_launcher_menu_name_label">显示名称（可选）</string>
     <string name="quick_launcher_menu_position_title">弹出菜单位置</string>
-    <string name="quick_launcher_menu_position_hint">相对图标位置调整长按菜单的左右与上下偏移。</string>
-    <string name="quick_launcher_menu_offset_x">左右偏移</string>
-    <string name="quick_launcher_menu_offset_y">上下偏移</string>
+    <string name="quick_launcher_menu_position_hint">长按菜单在图标上方还是下方弹出。</string>
+    <string name="quick_launcher_menu_above">图标上方</string>
+    <string name="quick_launcher_menu_below">图标下方</string>
 </resources>
