@@ -2,6 +2,7 @@ package com.slideindex.app.overlay
 
 import android.graphics.RectF
 import android.view.MotionEvent
+import com.slideindex.app.launcher.QuickLauncherItem
 import com.slideindex.app.launcher.QuickLauncherItemCodec
 import com.slideindex.app.launcher.QuickLauncherItemType
 import com.slideindex.app.settings.effectiveLongPressDurationMs
