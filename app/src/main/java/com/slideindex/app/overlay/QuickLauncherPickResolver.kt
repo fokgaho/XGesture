@@ -260,8 +260,10 @@ internal class QuickLauncherPickResolver(
                             )
                             return@Runnable
                         }
-                    } else if (longPressEligible()) {
-                        // 没有配置长按菜单的格子：全局「直接触发」时到点立即执行默认长按行为（小窗启动）。
+                    } else if (longPressEligible() &&
+                        host.settings().quickLauncherDisplay.longPressDefaultImmediate
+                    ) {
+                        // 没有配置长按菜单的格子：独立全局开关控制到点立即执行默认长按行为（小窗启动）。
                         ctrl.quickLauncherLongPressArmed = false
                         ctrl.quickLauncherLongPressIndex = -1
                         ctrl.quickLauncherLongPressRunnable = null

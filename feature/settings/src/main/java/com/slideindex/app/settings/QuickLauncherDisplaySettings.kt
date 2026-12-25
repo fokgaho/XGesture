@@ -18,6 +18,8 @@ data class QuickLauncherDisplaySettings(
     val showLabels: Boolean = true,
     /** 长按菜单触发方式（全局）：false = 松手触发，true = 达到长按时长立即触发。 */
     val longPressMenuImmediate: Boolean = false,
+    /** 无长按菜单格子的触发方式（全局）：false = 松手触发，true = 到点立即触发默认长按行为。 */
+    val longPressDefaultImmediate: Boolean = false,
     /** 长按菜单弹出方向（全局）：true = 图标上方，false = 图标下方。 */
     val longPressMenuAboveIcon: Boolean = true,
     val blurRadiusDp: Int = DEFAULT_BLUR_RADIUS_DP,
@@ -210,6 +212,8 @@ data class QuickLauncherDisplaySettings(
                 showLabels = prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_SHOW_LABELS] ?: true,
                 longPressMenuImmediate =
                     prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_LONG_PRESS_MENU_IMMEDIATE] ?: false,
+                longPressDefaultImmediate =
+                    prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_LONG_PRESS_DEFAULT_IMMEDIATE] ?: false,
                 longPressMenuAboveIcon =
                     prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_LONG_PRESS_MENU_ABOVE] ?: true,
                 blurRadiusDp = (prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_BLUR_RADIUS_DP]

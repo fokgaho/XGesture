@@ -112,5 +112,7 @@
     <string name="quick_launcher_menu_below">图标下方</string>
     <string name="quick_launcher_menu_above_switch">在图标上方弹出</string>
     <string name="quick_launcher_menu_trigger_immediate">直接触发</string>
-    <string name="quick_launcher_menu_trigger_immediate_desc">全局设置：打开后所有格子的长按菜单达到时长立即弹出；关闭则松手时弹出。</string>
+    <string name="quick_launcher_menu_trigger_immediate_desc">全局设置：打开后长按菜单达到时长立即弹出；关闭则松手时弹出。</string>
+    <string name="quick_launcher_default_trigger_immediate">无菜单直接触发</string>
+    <string name="quick_launcher_default_trigger_immediate_desc">打开后没配长按菜单的格子长按到点立即触发默认长按行为（小窗启动）；关闭则松手时触发。</string>
 </resources>

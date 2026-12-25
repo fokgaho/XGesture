@@ -1016,6 +1016,7 @@ class OverlaySettingsMutator @Inject constructor(
         prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_SHOW_TOOLBAR] = settings.showToolbar
         prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_SHOW_LABELS] = settings.showLabels
         prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_LONG_PRESS_MENU_IMMEDIATE] = settings.longPressMenuImmediate
+        prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_LONG_PRESS_DEFAULT_IMMEDIATE] = settings.longPressDefaultImmediate
         prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_LONG_PRESS_MENU_ABOVE] = settings.longPressMenuAboveIcon
         prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_MIRROR_ON_RIGHT_SIDE] = settings.mirrorOnRightSide
         prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BARS_ENABLED] =

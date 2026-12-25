@@ -208,6 +208,9 @@ internal object SettingsPreferenceKeys {
     /** 长按菜单触发方式（全局）：false = 松手触发，true = 达到长按时长立即触发。 */
     val QUICK_LAUNCHER_LONG_PRESS_MENU_IMMEDIATE =
         booleanPreferencesKey("quick_launcher_long_press_menu_immediate")
+    /** 无长按菜单的格子触发方式（全局）：false = 松手触发，true = 达到长按时长立即触发默认长按行为。 */
+    val QUICK_LAUNCHER_LONG_PRESS_DEFAULT_IMMEDIATE =
+        booleanPreferencesKey("quick_launcher_long_press_default_immediate")
     /** 长按菜单弹出方向（全局）：true = 图标上方，false = 图标下方。 */
     val QUICK_LAUNCHER_LONG_PRESS_MENU_ABOVE =
         booleanPreferencesKey("quick_launcher_long_press_menu_above")

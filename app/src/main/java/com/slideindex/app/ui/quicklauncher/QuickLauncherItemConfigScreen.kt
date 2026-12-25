@@ -432,6 +432,16 @@ fun QuickLauncherItemConfigScreen(
                             )
                         },
                     )
+                    MiuixSwitchRow(
+                        title = stringResource(R.string.quick_launcher_default_trigger_immediate),
+                        summary = stringResource(R.string.quick_launcher_default_trigger_immediate_desc),
+                        checked = settings.quickLauncherDisplay.longPressDefaultImmediate,
+                        onCheckedChange = { checked ->
+                            viewModel.setQuickLauncherDisplaySettings(
+                                settings.quickLauncherDisplay.copy(longPressDefaultImmediate = checked),
+                            )
+                        },
+                    )
                 }
             }
         }

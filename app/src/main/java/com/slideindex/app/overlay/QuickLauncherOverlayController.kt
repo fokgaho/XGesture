@@ -635,7 +635,8 @@ internal class QuickLauncherOverlayController(
                     } else if (
                         (child.type == QuickLauncherItemType.APP || child.type == QuickLauncherItemType.SHORTCUT) &&
                         host.settings().freeWindowEnabled &&
-                        host.settings().resolvedLaunchPolicy().usesLongPress()
+                        host.settings().resolvedLaunchPolicy().usesLongPress() &&
+                        host.settings().quickLauncherDisplay.longPressDefaultImmediate
                     ) {
                         folderLongPressArmed = false
                         folderPressLocalIndex = -1

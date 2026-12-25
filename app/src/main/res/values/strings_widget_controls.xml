@@ -112,5 +112,7 @@
     <string name="quick_launcher_menu_below">Below icon</string>
     <string name="quick_launcher_menu_above_switch">Show above icon</string>
     <string name="quick_launcher_menu_trigger_immediate">Trigger immediately</string>
-    <string name="quick_launcher_menu_trigger_immediate_desc">Global setting: when enabled, all long-press menus pop up as soon as the long-press duration is reached; otherwise they pop up on release.</string>
+    <string name="quick_launcher_menu_trigger_immediate_desc">Global setting: when enabled, long-press menus pop up as soon as the long-press duration is reached; otherwise they pop up on release.</string>
+    <string name="quick_launcher_default_trigger_immediate">Trigger no-menu long press immediately</string>
+    <string name="quick_launcher_default_trigger_immediate_desc">When enabled, tiles without a long-press menu trigger their default long-press action immediately on holding; otherwise on release.</string>
 </resources>
