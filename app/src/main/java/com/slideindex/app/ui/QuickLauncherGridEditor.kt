@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -157,6 +158,8 @@ fun QuickLauncherGridEditor(
     val context = LocalContext.current
     val actionIconTintArgb = MaterialTheme.colorScheme.onSurface.toArgb()
     val rootItemsState = rememberUpdatedState(items)
+    // 铅笔钮在单元格里的真实窗口位置（由图标右下角的角标上报），供上层点击层命中。
+    val configBadgeRects = remember { mutableStateMapOf<Int, androidx.compose.ui.geometry.Rect>() }
 
     /** 把当前层级的改动写回面板：根层级直接写，文件夹层级回写到所属文件夹。 */
     fun writeLevelItems(newLevelItems: List<QuickLauncherItem>) {
@@ -468,6 +471,10 @@ fun QuickLauncherGridEditor(
                                     } else {
                                         null
                                     },
+                                    showConfigBadge = editMode && onConfigureItem != null,
+                                    onConfigBadgePositioned = { idx, rect ->
+                                        configBadgeRects[idx] = rect
+                                    },
                                     mirrorColumns = rtl,
                                 )
                             }
@@ -705,20 +712,11 @@ fun QuickLauncherGridEditor(
                                         )
                                     },
                                 )
-                                if (onConfigureItem != null) {
+                                if (onConfigureItem != null && dragFromGlobal < 0) {
                                     QuickLauncherConfigButtonLayer(
-                                        columns = columns,
-                                        pageSize = pageSize,
-                                        pageStartIndex = pageStartIndex,
-                                        items = levelItems,
-                                        dragFromGlobal = dragFromGlobal,
-                                        dragSlotGlobal = dragSlotGlobal,
-                                        stepX = stepX,
-                                        stepY = stepY,
-                                        cellWidthPx = cellWidthPx,
+                                        badgeRects = configBadgeRects,
                                         density = density,
-                                        zIndex = if (dragFromGlobal >= 0) 0.6f else 3.5f,
-                                        mirrorColumns = rtl,
+                                        zIndex = 3.5f,
                                         onConfigureAt = { originalIndex ->
                                             if (activeFolderIndex >= 0) {
                                                 onConfigureItem(activeFolderIndex, originalIndex)

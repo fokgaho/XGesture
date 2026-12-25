@@ -28,11 +28,15 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
@@ -196,71 +200,34 @@ private fun QuickLauncherToolbarButton(
     }
 }
 
-/** 编辑态每个格子右下角的铅笔钮：进该格子的配置页（避免贴到右边格子的删除按钮）。 */
+/** 编辑态铅笔钮点击层：命中位置来自单元格内图标右下角角标上报的窗口坐标。 */
 @Composable
 internal fun QuickLauncherConfigButtonLayer(
-    columns: Int,
-    pageSize: Int,
-    pageStartIndex: Int,
-    items: List<QuickLauncherItem>,
-    dragFromGlobal: Int,
-    dragSlotGlobal: Int,
-    stepX: Float,
-    stepY: Float,
-    cellWidthPx: Float,
+    badgeRects: Map<Int, androidx.compose.ui.geometry.Rect>,
     density: Density,
     zIndex: Float = 3.5f,
-    mirrorColumns: Boolean = false,
     onConfigureAt: (Int) -> Unit,
 ) {
-    val displayMapping = remember(items.size, dragFromGlobal, dragSlotGlobal, pageStartIndex, pageSize) {
-        QuickLauncherGridLogic.displayMappingForPage(
-            itemCount = items.size,
-            dragFrom = dragFromGlobal,
-            dragSlotGlobal = dragSlotGlobal,
-            pageStart = pageStartIndex,
-            pageSize = pageSize,
-        )
-    }
+    var origin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .zIndex(zIndex),
+            .zIndex(zIndex)
+            .onGloballyPositioned { coords ->
+                origin = coords.localToWindow(androidx.compose.ui.geometry.Offset.Zero)
+            },
     ) {
-        for (localIndex in 0 until pageSize) {
-            val originalIndex = displayMapping.getOrNull(localIndex) ?: continue
-            val col = localIndex % columns
-            val row = localIndex / columns
-            val visualCol = if (mirrorColumns) columns - 1 - col else col
+        badgeRects.forEach { (index, rect) ->
+            val dx = rect.left - origin.x
+            val dy = rect.top - origin.y
             Box(
                 modifier = Modifier
-                    .offset {
-                        IntOffset(
-                            (visualCol * stepX).roundToInt(),
-                            (row * stepY).roundToInt(),
-                        )
-                    }
-                    .width(with(density) { cellWidthPx.toDp() })
-                    .aspectRatio(0.82f),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(2.dp)
-                        .size(20.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF4285F4))
-                        .clickable { onConfigureAt(originalIndex) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Edit,
-                        contentDescription = stringResource(R.string.widget_item_change_action),
-                        tint = Color.White,
-                        modifier = Modifier.size(12.dp),
-                    )
-                }
-            }
+                    .offset { IntOffset(dx.roundToInt(), dy.roundToInt()) }
+                    .width(with(density) { rect.width.toDp() })
+                    .height(with(density) { rect.height.toDp() })
+                    .clip(CircleShape)
+                    .clickable { onConfigureAt(index) },
+            )
         }
     }
 }

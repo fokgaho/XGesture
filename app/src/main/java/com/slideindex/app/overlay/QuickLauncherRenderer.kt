@@ -1368,8 +1368,17 @@ internal class QuickLauncherRenderer(
                 folderButtonPaint.isFakeBoldText = true
                 canvas.drawText("−", badgeRect.centerX(), badgeRect.centerY() - (folderButtonPaint.descent() + folderButtonPaint.ascent()) / 2f, folderButtonPaint)
 
-                val configLeft = cRect.right - host.dp(6f) - badgeSize
-                val configTop = cRect.bottom - host.dp(2f) - badgeSize
+                val iconTop = if (quickLauncherDisplay.showLabels) {
+                    cRect.top + quickLauncherGridIconTopInset
+                } else {
+                    cRect.top + (cRect.height() - quickLauncherGridIconSize) / 2f
+                }
+                val iconRight = cRect.centerX() + quickLauncherGridIconSize / 2f
+                val iconBottom = iconTop + quickLauncherGridIconSize
+                val configRight = (iconRight + host.dp(2f)).coerceAtMost(cRect.right)
+                val configBottom = (iconBottom + host.dp(2f)).coerceAtMost(cRect.bottom)
+                val configLeft = configRight - badgeSize
+                val configTop = configBottom - badgeSize
                 val configRect = RectF(configLeft, configTop, configLeft + badgeSize, configTop + badgeSize)
                 val cx = configRect.centerX()
                 val cy = configRect.centerY()

@@ -507,11 +507,21 @@ internal class QuickLauncherPanelToolbar(
     fun layoutConfigBadges(cells: List<RectF>, dragFromIndex: Int = -1) {
         configBadgeRects.clear()
         if (!controller.editMode) return
+        val display = host.settings().quickLauncherDisplay
+        val iconSize = host.dp(display.iconSizeDp.toFloat())
+        val showLabels = display.showLabels
         val radius = host.dp(8f)
         cells.forEachIndexed { index, cell ->
             if (index == dragFromIndex && dragFromIndex >= 0) return@forEachIndexed
-            val right = cell.right - host.dp(2f)
-            val bottom = cell.bottom - host.dp(2f)
+            val iconTop = if (showLabels) {
+                cell.top + host.dp(4f)
+            } else {
+                cell.top + (cell.height() - iconSize) / 2f
+            }
+            val iconRight = cell.centerX() + iconSize / 2f
+            val iconBottom = iconTop + iconSize
+            val right = (iconRight + host.dp(2f)).coerceAtMost(cell.right)
+            val bottom = (iconBottom + host.dp(2f)).coerceAtMost(cell.bottom)
             configBadgeRects += RectF(
                 right - radius * 2f,
                 bottom - radius * 2f,

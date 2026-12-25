@@ -72,6 +72,7 @@ import com.slideindex.app.ui.miuix.MiuixAdaptiveDialog
 import com.slideindex.app.ui.miuix.MiuixDialogAction
 import com.slideindex.app.ui.miuix.MiuixDialogActionsRow
 import com.slideindex.app.ui.miuix.MiuixLabeledTextField
+import com.slideindex.app.ui.miuix.MiuixSwitchRow
 import com.slideindex.app.ui.settings.components.SettingsLazyScreenScaffold
 import com.slideindex.app.ui.viewmodel.ExtensionSettingsViewModel
 import com.slideindex.app.util.CloneBadge
@@ -408,41 +409,32 @@ fun QuickLauncherItemConfigScreen(
             return@SettingsLazyScreenScaffold
         }
 
-        if (childIndex < 0) {
-            item(key = "menu-position") {
-                CardSegment(isFirst = true, isLast = true) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(
-                                text = stringResource(R.string.quick_launcher_menu_position_title),
-                                color = MiuixTheme.colorScheme.onSurface,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Text(
-                                text = stringResource(R.string.quick_launcher_menu_position_hint),
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                fontSize = 12.sp,
-                            )
-                        }
-                        SegmentedControl(
-                            items = listOf(
-                                QuickLauncherItem.MENU_PLACEMENT_ABOVE,
-                                QuickLauncherItem.MENU_PLACEMENT_BELOW,
-                            ),
-                            selected = menuPlacement,
-                            labels = listOf(
-                                stringResource(R.string.quick_launcher_menu_above),
-                                stringResource(R.string.quick_launcher_menu_below),
-                            ),
-                            onSelect = { menuPlacement = it },
-                        )
-                    }
+        item(key = "menu-position") {
+            CardSegment(isFirst = true, isLast = true) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.quick_launcher_menu_position_title),
+                        color = MiuixTheme.colorScheme.onSurface,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    MiuixSwitchRow(
+                        title = stringResource(R.string.quick_launcher_menu_above_switch),
+                        summary = stringResource(R.string.quick_launcher_menu_position_hint),
+                        checked = menuPlacement == QuickLauncherItem.MENU_PLACEMENT_ABOVE,
+                        onCheckedChange = { checked ->
+                            menuPlacement = if (checked) {
+                                QuickLauncherItem.MENU_PLACEMENT_ABOVE
+                            } else {
+                                QuickLauncherItem.MENU_PLACEMENT_BELOW
+                            }
+                        },
+                    )
                 }
             }
         }
@@ -456,8 +448,7 @@ fun QuickLauncherItemConfigScreen(
                 onWindowModeChange = { clickMode = it },
             )
         }
-        if (childIndex < 0) {
-            item(key = "long-menu-header") {
+        item(key = "long-menu-header") {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -540,7 +531,6 @@ fun QuickLauncherItemConfigScreen(
                     }
                 }
             }
-
         }
         item(key = "swipe-up-slot") {
             SlotCard(

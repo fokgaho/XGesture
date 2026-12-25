@@ -584,8 +584,10 @@ internal class QuickLauncherOverlayController(
     fun scheduleFolderLongPress(localIndex: Int, eventTime: Long) {
         cancelFolderLongPress()
         val item = folderSubPanelItems.getOrNull(localIndex) ?: return
-        if (item.type == QuickLauncherItemType.ACTION || item.type == QuickLauncherItemType.FOLDER) return
-        if (!host.settings().freeWindowEnabled || !host.settings().resolvedLaunchPolicy().usesLongPress()) return
+        if (!QuickLauncherSlotAction.hasLongPressMenu(item)) {
+            if (item.type == QuickLauncherItemType.ACTION || item.type == QuickLauncherItemType.FOLDER) return
+            if (!host.settings().freeWindowEnabled || !host.settings().resolvedLaunchPolicy().usesLongPress()) return
+        }
         folderPressLocalIndex = localIndex
         folderPressDownTime = eventTime
         val runnable = Runnable {
@@ -602,8 +604,10 @@ internal class QuickLauncherOverlayController(
     fun isFolderLongPressTriggered(event: MotionEvent): Boolean {
         if (folderLongPressArmed) return true
         val item = folderSubPanelItems.getOrNull(folderHighlightLocalIndex) ?: return false
-        if (item.type == QuickLauncherItemType.ACTION || item.type == QuickLauncherItemType.FOLDER) return false
-        if (!host.settings().freeWindowEnabled || !host.settings().resolvedLaunchPolicy().usesLongPress()) return false
+        if (!QuickLauncherSlotAction.hasLongPressMenu(item)) {
+            if (item.type == QuickLauncherItemType.ACTION || item.type == QuickLauncherItemType.FOLDER) return false
+            if (!host.settings().freeWindowEnabled || !host.settings().resolvedLaunchPolicy().usesLongPress()) return false
+        }
         if (folderPressLocalIndex < 0 || folderPressLocalIndex != folderHighlightLocalIndex) return false
         return event.eventTime - folderPressDownTime >= host.settings().effectiveLongPressDurationMs()
     }

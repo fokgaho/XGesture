@@ -432,7 +432,10 @@ object QuickLauncherItemCodec {
     )
 
     fun encode(item: QuickLauncherItem): String {
-        val base = listOf(item.type.id, item.payload, item.label).joinToString(SEP)
+        // 文件夹 payload 里嵌着子项编码（含 SEP 等控制符）：外层必须转义，
+        // 否则外层按 SEP 拆分时会截断 payload，文件夹标题变乱码、子项槽位丢失。
+        val payload = if (item.type == QuickLauncherItemType.FOLDER) escapeSlotField(item.payload) else item.payload
+        val base = listOf(item.type.id, payload, item.label).joinToString(SEP)
         return if (item.hasSlotConfig) "$base$SEP${encodeSlotFields(item)}" else base
     }
 
@@ -441,13 +444,28 @@ object QuickLauncherItemCodec {
         if (parts.size < 3) return null
         val typeId = parts[0].toIntOrNull() ?: return null
         val type = QuickLauncherItemType.fromId(typeId)
+        // 旧版文件夹 payload 未转义，里面带原始 SEP：用首尾分隔符还原完整 payload 与 label。
+        if (type == QuickLauncherItemType.FOLDER && parts.size == 4 && SLOT_ESC !in raw) {
+            val firstSep = raw.indexOf(SEP)
+            val lastSep = raw.lastIndexOf(SEP)
+            if (firstSep > 0 && lastSep > firstSep) {
+                val legacyPayload = raw.substring(firstSep + 1, lastSep)
+                val legacyLabel = raw.substring(lastSep + 1)
+                return withSlotFields(type, legacyPayload, legacyLabel, null)
+            }
+        }
         val slots = parts.getOrNull(3)?.let { decodeSlotFields(it) }
         val label = if (slots == null && parts.size == 4) {
             "${parts[2]}$SEP${parts[3]}"
         } else {
             parts[2]
         }
-        return withSlotFields(type, parts[1], label, slots)
+        val payload = if (type == QuickLauncherItemType.FOLDER) {
+            unescapeSlotField(parts[1])
+        } else {
+            parts[1]
+        }
+        return withSlotFields(type, payload, label, slots)
     }
 
     fun encodeActionPayload(action: GestureAction): String =

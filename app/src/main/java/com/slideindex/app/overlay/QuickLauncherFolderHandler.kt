@@ -188,6 +188,24 @@ internal class QuickLauncherFolderHandler(
         localX: Float,
         localY: Float
     ): Boolean {
+        if (ctrl.longPressMenuOpen) {
+            return ctrl.handleLongPressMenuTouch(event, localX, localY) { entry ->
+                val action = QuickLauncherSlotAction.parseOverride(entry.actionPayload)
+                    ?.let { QuickLauncherSlotAction.applyWindowMode(it, entry.launchMode) }
+                if (action != null) {
+                    host.gestureSession().performQuickLauncherAction(
+                        action,
+                        localX,
+                        localY,
+                        event.rawX,
+                        event.rawY,
+                        confirmHaptic = true,
+                    )
+                }
+                // 点击菜单项执行后面板收起。
+                finishFolderAfterAction()
+            }
+        }
         val panelRect = ctrl.quickLauncherPanelRect()
         val folderLayout = layout ?: computeLayout(panelRect)
         ctrl.folderRect.set(folderLayout.rect)
@@ -484,11 +502,20 @@ internal class QuickLauncherFolderHandler(
 
     /** 与 [QuickLauncherRenderer] 绘制的右上角铅笔钮位置严格对应。 */
     private fun configBadgeGlobalIndex(touchX: Float, localY: Float): Int {
+        val display = host.settings().quickLauncherDisplay
+        val iconSize = host.dp(display.iconSizeDp.toFloat())
         val size = host.dp(16f)
         ctrl.folderCellBounds.forEach { (globalIndex, rect) ->
-            val right = rect.right - host.dp(6f)
+            val iconTop = if (display.showLabels) {
+                rect.top + host.dp(4f)
+            } else {
+                rect.top + (rect.height() - iconSize) / 2f
+            }
+            val iconRight = rect.centerX() + iconSize / 2f
+            val iconBottom = iconTop + iconSize
+            val right = (iconRight + host.dp(2f)).coerceAtMost(rect.right)
+            val bottom = (iconBottom + host.dp(2f)).coerceAtMost(rect.bottom)
             val left = right - size
-            val bottom = rect.bottom - host.dp(2f)
             val top = bottom - size
             if (touchX in left..right && localY in top..bottom) return globalIndex
         }
@@ -599,7 +626,21 @@ internal class QuickLauncherFolderHandler(
         val childItem = ctrl.folderSubPanelItems[hit]
         val longPress = ctrl.isFolderLongPressTriggered(event)
         ctrl.cancelFolderLongPress()
-        // 文件夹内长按不弹出菜单，沿用原生长按策略（长按开小窗）。
+        if (longPress) {
+            val menu = childItem.effectiveLongPressMenuItems()
+            if (menu.isNotEmpty()) {
+                val anchor = ctrl.folderCellBounds.firstOrNull { it.first == hit }?.second
+                if (anchor != null) {
+                    ctrl.openLongPressMenu(
+                        entries = menu,
+                        anchor = anchor,
+                        fromFolder = true,
+                        placement = childItem.menuPlacement,
+                    )
+                    return
+                }
+            }
+        }
         val overrideAction = if (longPress) {
             null
         } else {

@@ -107,7 +107,8 @@
     <string name="quick_launcher_long_menu_empty">还没有菜单项</string>
     <string name="quick_launcher_menu_name_label">显示名称（可选）</string>
     <string name="quick_launcher_menu_position_title">弹出菜单位置</string>
-    <string name="quick_launcher_menu_position_hint">长按菜单在图标上方还是下方弹出。</string>
+    <string name="quick_launcher_menu_position_hint">打开时在图标上方弹出，关闭时在图标下方弹出。</string>
     <string name="quick_launcher_menu_above">图标上方</string>
     <string name="quick_launcher_menu_below">图标下方</string>
+    <string name="quick_launcher_menu_above_switch">在图标上方弹出</string>
 </resources>

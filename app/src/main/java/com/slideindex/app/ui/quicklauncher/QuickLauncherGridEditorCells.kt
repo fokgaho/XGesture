@@ -13,12 +13,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,6 +34,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.style.TextAlign
@@ -82,6 +86,8 @@ internal fun QuickLauncherPageGrid(
     cellHeightDp: Dp = 80.dp,
     shellCommands: List<ShellCommand> = emptyList(),
     onEnterFolder: ((Int) -> Unit)? = null,
+    showConfigBadge: Boolean = false,
+    onConfigBadgePositioned: ((Int, androidx.compose.ui.geometry.Rect) -> Unit)? = null,
     /** RTL：版面仍按物理 LTR 排，但数据列 0 画在最右（原生 RTL 阅读顺序）。 */
     mirrorColumns: Boolean = false,
 ) {
@@ -135,6 +141,10 @@ internal fun QuickLauncherPageGrid(
                                         null
                                     },
                                     showEnterAffordance = enterable,
+                                    showConfigBadge = showConfigBadge,
+                                    onConfigBadgePositioned = onConfigBadgePositioned?.let { cb ->
+                                        { rect -> cb(originalIndex, rect) }
+                                    },
                                 )
                             }
                         }
@@ -170,6 +180,8 @@ internal fun QuickLauncherGridCell(
     shellCommands: List<ShellCommand> = emptyList(),
     onClick: (() -> Unit)? = null,
     showEnterAffordance: Boolean = false,
+    showConfigBadge: Boolean = false,
+    onConfigBadgePositioned: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val label = quickLauncherGridLabel(context, item, appsByPackage, shellCommands)
@@ -269,6 +281,27 @@ internal fun QuickLauncherGridCell(
                         iconSize = iconSize,
                         circular = iconShape == QuickLauncherDisplaySettings.ICON_SHAPE_CIRCLE,
                     )
+                }
+                if (showConfigBadge) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .offset(x = 7.dp, y = 7.dp)
+                            .size(18.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF4285F4))
+                            .onGloballyPositioned { coords ->
+                                onConfigBadgePositioned?.invoke(coords.boundsInWindow())
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Edit,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(11.dp),
+                        )
+                    }
                 }
             }
             if (showLabels) {
