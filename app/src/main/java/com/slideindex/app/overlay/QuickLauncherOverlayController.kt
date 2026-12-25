@@ -395,6 +395,8 @@ internal class QuickLauncherOverlayController(
     internal val longPressMenuRects = mutableListOf<RectF>()
     internal val longPressMenuBounds = RectF()
     internal var longPressMenuFromFolder: Boolean = false
+    internal var longPressMenuOffsetXDp: Int = 0
+    internal var longPressMenuOffsetYDp: Int = 0
     internal val folderCloseButtonBounds = RectF()
     internal val folderAddButtonBounds = RectF()
     internal var folderHoverRunnable: Runnable? = null
@@ -407,10 +409,14 @@ internal class QuickLauncherOverlayController(
         entries: List<QuickLauncherMenuItem>,
         anchor: RectF,
         fromFolder: Boolean,
+        offsetXDp: Int = 0,
+        offsetYDp: Int = 0,
     ) {
         if (entries.isEmpty()) return
         longPressMenuEntries = entries
         longPressMenuFromFolder = fromFolder
+        longPressMenuOffsetXDp = offsetXDp
+        longPressMenuOffsetYDp = offsetYDp
         longPressMenuOpen = true
         layoutLongPressMenu(anchor)
         host.hapticTick()
@@ -439,10 +445,12 @@ internal class QuickLauncherOverlayController(
         val maxRows = ((screenH - edge * 2f - pad * 2f) / rowHeight).toInt().coerceAtLeast(1)
         val visible = longPressMenuEntries.take(maxRows)
         val totalH = visible.size * rowHeight + pad * 2f
-        var left = anchor.centerX() - width / 2f
+        val offsetX = host.dp(longPressMenuOffsetXDp.toFloat())
+        val offsetY = host.dp(longPressMenuOffsetYDp.toFloat())
+        var left = anchor.centerX() - width / 2f + offsetX
         left = left.coerceIn(edge, (screenW - width - edge).coerceAtLeast(edge))
-        var top = anchor.top - gap - totalH
-        if (top < edge) top = anchor.bottom + gap
+        var top = anchor.top - gap - totalH + offsetY
+        if (offsetY == 0f && top < edge) top = anchor.bottom + gap
         top = top.coerceIn(edge, (screenH - totalH - edge).coerceAtLeast(edge))
         longPressMenuBounds.set(left, top, left + width, top + totalH)
         visible.indices.forEach { i ->

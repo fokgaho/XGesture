@@ -142,7 +142,13 @@ internal class QuickLauncherPickResolver(
                 val anchor = host.panelGridSession().cellBounds
                     .getOrNull(host.panelGridSession().highlightedIndex)?.second
                 if (anchor != null) {
-                    ctrl.openLongPressMenu(menu, anchor, fromFolder = false)
+                    ctrl.openLongPressMenu(
+                        entries = menu,
+                        anchor = anchor,
+                        fromFolder = false,
+                        offsetXDp = item.menuOffsetXDp,
+                        offsetYDp = item.menuOffsetYDp,
+                    )
                     return false
                 }
             }

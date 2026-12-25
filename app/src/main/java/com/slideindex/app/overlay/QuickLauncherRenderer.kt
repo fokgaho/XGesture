@@ -247,8 +247,21 @@ internal class QuickLauncherRenderer(
         if (!ctrl.longPressMenuOpen) return
         val bounds = ctrl.longPressMenuBounds
         if (bounds.width() <= 0f || bounds.height() <= 0f) return
-        val radius = host.dp(18f)
-        canvas.drawRoundRect(bounds, radius, radius, menuBgPaint)
+        val radius = host.dp(20f)
+        val spec = OverlayMaterialSpec.fromContext(host.context)
+        val isDark = OverlayPanelTheme.isDarkTheme(host.context)
+        val blurDrawn = menuFrostedGlassDrawable.draw(
+            canvas = canvas,
+            bounds = bounds,
+            spec = spec,
+            density = host.density(),
+            isDark = isDark,
+            cornerRadiusPx = radius,
+        )
+        if (!blurDrawn) {
+            panelBgPaint.color = spec.solidFallbackColor(isDark)
+            canvas.drawRoundRect(bounds, radius, radius, panelBgPaint)
+        }
         menuBorderPaint.strokeWidth = host.dp(1f)
         canvas.drawRoundRect(bounds, radius, radius, menuBorderPaint)
         val context = localizedContext()
@@ -578,6 +591,9 @@ internal class QuickLauncherRenderer(
      */
     private val folderFrostedGlassDrawable = LocalFrostedGlassDrawable { host.overlayView() }
     private var folderBlurActive = false
+
+    /** 长按快捷菜单的模糊层：与快速启动器面板同一套材质（每层一张 drawable，避免互相覆盖）。 */
+    private val menuFrostedGlassDrawable = LocalFrostedGlassDrawable { host.overlayView() }
 
     private fun drawQuickLauncherPanelChrome(canvas: Canvas, grid: RectF) {
         val spec = OverlayMaterialSpec.fromContext(host.context)

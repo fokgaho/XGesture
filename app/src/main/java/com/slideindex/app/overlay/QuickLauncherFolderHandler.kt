@@ -621,7 +621,13 @@ internal class QuickLauncherFolderHandler(
             if (menu.isNotEmpty()) {
                 val anchor = ctrl.folderCellBounds.firstOrNull { it.first == hit }?.second
                 if (anchor != null) {
-                    ctrl.openLongPressMenu(menu, anchor, fromFolder = true)
+                    ctrl.openLongPressMenu(
+                        entries = menu,
+                        anchor = anchor,
+                        fromFolder = true,
+                        offsetXDp = childItem.menuOffsetXDp,
+                        offsetYDp = childItem.menuOffsetYDp,
+                    )
                     return
                 }
             }

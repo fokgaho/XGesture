@@ -79,6 +79,10 @@ data class QuickLauncherItem(
     val longPressLaunchMode: Int = LAUNCH_MODE_FOLLOW_GLOBAL,
     /** 长按弹出的快捷菜单列表；空列表且旧字段为空时沿用全局长按策略。 */
     val longPressMenuItems: List<QuickLauncherMenuItem> = emptyList(),
+    /** 长按菜单相对图标位置的左右偏移（dp，正数向右）。 */
+    val menuOffsetXDp: Int = 0,
+    /** 长按菜单相对图标位置的上下偏移（dp，正数向下）。 */
+    val menuOffsetYDp: Int = 0,
     /** 图标上划覆盖动作负载（空串表示不拦截上划）。 */
     val swipeUpActionPayload: String = "",
     val swipeUpLaunchMode: Int = LAUNCH_MODE_FOLLOW_GLOBAL,
@@ -99,6 +103,8 @@ data class QuickLauncherItem(
             longPressActionPayload.isNotEmpty() ||
             longPressLaunchMode != LAUNCH_MODE_FOLLOW_GLOBAL ||
             longPressMenuItems.isNotEmpty() ||
+            menuOffsetXDp != 0 ||
+            menuOffsetYDp != 0 ||
             swipeUpActionPayload.isNotEmpty() ||
             swipeUpLaunchMode != LAUNCH_MODE_FOLLOW_GLOBAL ||
             swipeDownActionPayload.isNotEmpty() ||
@@ -139,6 +145,8 @@ data class QuickLauncherItem(
         longPressActionPayload: String = this.longPressActionPayload,
         longPressLaunchMode: Int = this.longPressLaunchMode,
         longPressMenuItems: List<QuickLauncherMenuItem> = this.longPressMenuItems,
+        menuOffsetXDp: Int = this.menuOffsetXDp,
+        menuOffsetYDp: Int = this.menuOffsetYDp,
         swipeUpActionPayload: String = this.swipeUpActionPayload,
         swipeUpLaunchMode: Int = this.swipeUpLaunchMode,
         swipeDownActionPayload: String = this.swipeDownActionPayload,
@@ -149,6 +157,8 @@ data class QuickLauncherItem(
         longPressActionPayload = longPressActionPayload,
         longPressLaunchMode = longPressLaunchMode,
         longPressMenuItems = longPressMenuItems,
+        menuOffsetXDp = menuOffsetXDp,
+        menuOffsetYDp = menuOffsetYDp,
         swipeUpActionPayload = swipeUpActionPayload,
         swipeUpLaunchMode = swipeUpLaunchMode,
         swipeDownActionPayload = swipeDownActionPayload,
@@ -297,6 +307,8 @@ object QuickLauncherItemCodec {
         val swipeDownActionPayload: String = "",
         val swipeDownLaunchMode: Int = QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
         val longPressMenuItems: List<QuickLauncherMenuItem> = emptyList(),
+        val menuOffsetXDp: Int = 0,
+        val menuOffsetYDp: Int = 0,
     )
 
     private fun escapeSlotField(value: String): String {
@@ -364,11 +376,13 @@ object QuickLauncherItemCodec {
         escapeSlotField(item.swipeDownActionPayload),
         item.swipeDownLaunchMode.toString(),
         encodeMenuItems(item.longPressMenuItems),
+        item.menuOffsetXDp.toString(),
+        item.menuOffsetYDp.toString(),
     ).joinToString(SEP)
 
     fun decodeSlotFields(raw: String): SlotFields? {
         val parts = raw.split(SEP)
-        if (parts.size != 8 && parts.size != 9) return null
+        if (parts.size !in 8..11) return null
         return SlotFields(
             clickActionPayload = unescapeSlotField(parts[0]),
             clickLaunchMode = parts[1].toIntOrNull() ?: QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
@@ -379,6 +393,8 @@ object QuickLauncherItemCodec {
             swipeDownActionPayload = unescapeSlotField(parts[6]),
             swipeDownLaunchMode = parts[7].toIntOrNull() ?: QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
             longPressMenuItems = parts.getOrNull(8)?.let { decodeMenuItems(it) }.orEmpty(),
+            menuOffsetXDp = parts.getOrNull(9)?.toIntOrNull() ?: 0,
+            menuOffsetYDp = parts.getOrNull(10)?.toIntOrNull() ?: 0,
         )
     }
 
@@ -396,6 +412,8 @@ object QuickLauncherItemCodec {
         longPressActionPayload = slots?.longPressActionPayload.orEmpty(),
         longPressLaunchMode = slots?.longPressLaunchMode ?: QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
         longPressMenuItems = slots?.longPressMenuItems.orEmpty(),
+        menuOffsetXDp = slots?.menuOffsetXDp ?: 0,
+        menuOffsetYDp = slots?.menuOffsetYDp ?: 0,
         swipeUpActionPayload = slots?.swipeUpActionPayload.orEmpty(),
         swipeUpLaunchMode = slots?.swipeUpLaunchMode ?: QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
         swipeDownActionPayload = slots?.swipeDownActionPayload.orEmpty(),

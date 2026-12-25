@@ -67,6 +67,8 @@ import com.slideindex.app.ui.miuix.MiuixAdaptiveDialog
 import com.slideindex.app.ui.miuix.MiuixDialogAction
 import com.slideindex.app.ui.miuix.MiuixDialogActionsRow
 import com.slideindex.app.ui.miuix.MiuixLabeledTextField
+import com.slideindex.app.ui.miuix.MiuixSliderRow
+import kotlin.math.roundToInt
 import com.slideindex.app.ui.settings.components.SettingsLazyScreenScaffold
 import com.slideindex.app.ui.viewmodel.ExtensionSettingsViewModel
 import com.slideindex.app.util.CloneBadge
@@ -149,6 +151,8 @@ fun QuickLauncherItemConfigScreen(
     var menuItems by remember(panelId, globalIndex, childIndex) {
         mutableStateOf<List<QuickLauncherMenuItem>>(emptyList())
     }
+    var menuOffsetXDp by remember(panelId, globalIndex, childIndex) { mutableIntStateOf(0) }
+    var menuOffsetYDp by remember(panelId, globalIndex, childIndex) { mutableIntStateOf(0) }
 
     var savedClickPayload by remember(panelId, globalIndex, childIndex) { mutableStateOf("") }
     var savedClickMode by remember(panelId, globalIndex, childIndex) {
@@ -165,6 +169,8 @@ fun QuickLauncherItemConfigScreen(
     var savedMenuItems by remember(panelId, globalIndex, childIndex) {
         mutableStateOf<List<QuickLauncherMenuItem>>(emptyList())
     }
+    var savedMenuOffsetXDp by remember(panelId, globalIndex, childIndex) { mutableIntStateOf(0) }
+    var savedMenuOffsetYDp by remember(panelId, globalIndex, childIndex) { mutableIntStateOf(0) }
 
     LaunchedEffect(item?.clickActionPayload, item?.clickLaunchMode) {
         val current = item ?: return@LaunchedEffect
@@ -193,6 +199,13 @@ fun QuickLauncherItemConfigScreen(
         menuItems = effective
         savedMenuItems = effective
     }
+    LaunchedEffect(item?.menuOffsetXDp, item?.menuOffsetYDp) {
+        val current = item ?: return@LaunchedEffect
+        menuOffsetXDp = current.menuOffsetXDp
+        menuOffsetYDp = current.menuOffsetYDp
+        savedMenuOffsetXDp = current.menuOffsetXDp
+        savedMenuOffsetYDp = current.menuOffsetYDp
+    }
 
     val isDirty = clickPayload != savedClickPayload ||
         clickMode != savedClickMode ||
@@ -200,7 +213,9 @@ fun QuickLauncherItemConfigScreen(
         swipeUpMode != savedSwipeUpMode ||
         swipeDownPayload != savedSwipeDownPayload ||
         swipeDownMode != savedSwipeDownMode ||
-        menuItems != savedMenuItems
+        menuItems != savedMenuItems ||
+        menuOffsetXDp != savedMenuOffsetXDp ||
+        menuOffsetYDp != savedMenuOffsetYDp
 
     fun saveAndExit() {
         viewModel.updateQuickLauncherItemSlots(panelId, globalIndex, childIndex) { target ->
@@ -210,6 +225,8 @@ fun QuickLauncherItemConfigScreen(
                 longPressActionPayload = "",
                 longPressLaunchMode = QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
                 longPressMenuItems = menuItems,
+                menuOffsetXDp = menuOffsetXDp,
+                menuOffsetYDp = menuOffsetYDp,
                 swipeUpActionPayload = swipeUpPayload,
                 swipeUpLaunchMode = swipeUpMode,
                 swipeDownActionPayload = swipeDownPayload,
@@ -328,6 +345,46 @@ fun QuickLauncherItemConfigScreen(
             return@SettingsLazyScreenScaffold
         }
 
+        item(key = "menu-position") {
+            CardSegment(isFirst = true, isLast = true) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.quick_launcher_menu_position_title),
+                            color = MiuixTheme.colorScheme.onSurface,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = stringResource(R.string.quick_launcher_menu_position_hint),
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            fontSize = 12.sp,
+                        )
+                    }
+                    MiuixSliderRow(
+                        title = stringResource(R.string.quick_launcher_menu_offset_x),
+                        value = menuOffsetXDp.toFloat(),
+                        valueRange = -96f..96f,
+                        steps = 191,
+                        formatLabel = { v -> "${v.roundToInt()} dp" },
+                        onValueChange = { menuOffsetXDp = it.roundToInt().coerceIn(-96, 96) },
+                    )
+                    MiuixSliderRow(
+                        title = stringResource(R.string.quick_launcher_menu_offset_y),
+                        value = menuOffsetYDp.toFloat(),
+                        valueRange = -96f..96f,
+                        steps = 191,
+                        formatLabel = { v -> "${v.roundToInt()} dp" },
+                        onValueChange = { menuOffsetYDp = it.roundToInt().coerceIn(-96, 96) },
+                    )
+                }
+            }
+        }
         item(key = "click-slot") {
             SlotCard(
                 sectionTitle = stringResource(R.string.widget_item_click_action),
