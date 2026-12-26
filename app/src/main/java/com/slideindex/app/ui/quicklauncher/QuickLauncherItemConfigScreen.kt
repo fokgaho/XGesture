@@ -26,6 +26,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -96,8 +98,6 @@ private sealed interface ConfigSubPage {
     data object PickApp : ConfigSubPage
     data class PickActivity(val packageName: String) : ConfigSubPage
     data class ShellCommand(val initialCommand: String) : ConfigSubPage
-    data object BatchHub : ConfigSubPage
-    data object BatchBuiltIn : ConfigSubPage
     data object BatchMyShortcuts : ConfigSubPage
     data object BatchPresetShortcuts : ConfigSubPage
 }
@@ -153,18 +153,22 @@ fun QuickLauncherItemConfigScreen(
 
     var pickingSlot by remember { mutableStateOf<ConfigSlot?>(null) }
     var pickingMenuIndex by remember { mutableIntStateOf(-1) }
+    /** 点「添加菜单项」进入多选模式；编辑已有菜单项或固定槽仍为单选。 */
+    var pickingMenuIsNew by remember { mutableStateOf(false) }
     var subPage by remember { mutableStateOf<ConfigSubPage>(ConfigSubPage.Picker) }
     var showExitDialog by remember { mutableStateOf(false) }
 
-    fun beginPick(slot: ConfigSlot? = null, menuIndex: Int = -1) {
+    fun beginPick(slot: ConfigSlot? = null, menuIndex: Int = -1, isNewMenu: Boolean = false) {
         pickingSlot = slot
         pickingMenuIndex = menuIndex
+        pickingMenuIsNew = isNewMenu
         subPage = ConfigSubPage.Picker
     }
 
     fun clearPick() {
         pickingSlot = null
         pickingMenuIndex = -1
+        pickingMenuIsNew = false
         subPage = ConfigSubPage.Picker
     }
 
@@ -267,15 +271,10 @@ fun QuickLauncherItemConfigScreen(
     }
 
     BackHandler {
-        when {
-            subPage == ConfigSubPage.BatchBuiltIn ||
-                subPage == ConfigSubPage.BatchMyShortcuts ||
-                subPage == ConfigSubPage.BatchPresetShortcuts -> subPage = ConfigSubPage.BatchHub
-            subPage == ConfigSubPage.BatchHub -> clearPick()
-            pickingSlot != null || pickingMenuIndex >= 0 -> {
-                if (subPage != ConfigSubPage.Picker) subPage = ConfigSubPage.Picker else clearPick()
-            }
-            else -> requestExit()
+        if (pickingSlot != null || pickingMenuIndex >= 0) {
+            if (subPage != ConfigSubPage.Picker) subPage = ConfigSubPage.Picker else clearPick()
+        } else {
+            requestExit()
         }
     }
 
@@ -387,9 +386,35 @@ fun QuickLauncherItemConfigScreen(
                 catalogPolicy = ActionPickerCatalogPolicy.Slot(SlotPickerKind.OverlayTap),
                 onDismiss = { clearPick() },
                 onSelect = { action -> applyPickedAction(action) },
-                onOpenMyShortcuts = { subPage = ConfigSubPage.MyShortcuts },
-                onOpenPresetShortcuts = { subPage = ConfigSubPage.PresetShortcuts },
-                onOpenPickApp = { subPage = ConfigSubPage.PickApp },
+                onSelectMultiple = if (pickingMenuIsNew) {
+                    { actions ->
+                        appendMenuActions(actions)
+                        clearPick()
+                    }
+                } else {
+                    null
+                },
+                onOpenMyShortcuts = {
+                    subPage = if (pickingMenuIsNew) {
+                        ConfigSubPage.BatchMyShortcuts
+                    } else {
+                        ConfigSubPage.MyShortcuts
+                    }
+                },
+                onOpenPresetShortcuts = {
+                    subPage = if (pickingMenuIsNew) {
+                        ConfigSubPage.BatchPresetShortcuts
+                    } else {
+                        ConfigSubPage.PresetShortcuts
+                    }
+                },
+                onOpenPickApp = {
+                    subPage = if (pickingMenuIsNew) {
+                        ConfigSubPage.BatchMyShortcuts
+                    } else {
+                        ConfigSubPage.PickApp
+                    }
+                },
                 onOpenExecuteShellCommand = { command ->
                     subPage = ConfigSubPage.ShellCommand(command)
                 },
@@ -428,28 +453,15 @@ fun QuickLauncherItemConfigScreen(
                 onBack = { subPage = ConfigSubPage.Picker },
                 onConfirm = { command -> applyPickedAction(GestureAction.ExecuteShellCommand(command)) },
             )
-            ConfigSubPage.BatchHub -> QuickLauncherMenuBatchHubScreen(
-                onBack = ::clearPick,
-                onBuiltIn = { subPage = ConfigSubPage.BatchBuiltIn },
-                onMyShortcuts = { subPage = ConfigSubPage.BatchMyShortcuts },
-                onPresetShortcuts = { subPage = ConfigSubPage.BatchPresetShortcuts },
-            )
-            ConfigSubPage.BatchBuiltIn -> QuickLauncherMenuBatchActionPicker(
-                onBack = { subPage = ConfigSubPage.BatchHub },
-                onConfirm = { actions ->
-                    appendMenuActions(actions)
-                    clearPick()
-                },
-            )
             ConfigSubPage.BatchMyShortcuts -> MyShortcutsFolderScreen(
                 activityShortcuts = settings.activityShortcuts,
-                onBack = { subPage = ConfigSubPage.BatchHub },
-                onBrowseNewShortcut = { subPage = ConfigSubPage.BatchHub },
+                onBack = { subPage = ConfigSubPage.Picker },
+                onBrowseNewShortcut = { subPage = ConfigSubPage.Picker },
                 configuredShortcutKeys = configuredShortcutKeysFromMenu(),
                 onToggle = { shortcutItem, added -> toggleShortcutMenuItem(shortcutItem, added) },
             )
             ConfigSubPage.BatchPresetShortcuts -> PresetShortcutsFolderScreen(
-                onBack = { subPage = ConfigSubPage.BatchHub },
+                onBack = { subPage = ConfigSubPage.Picker },
                 configuredShortcutKeys = configuredShortcutKeysFromMenu(),
                 onToggle = { shortcutItem, added -> toggleShortcutMenuItem(shortcutItem, added) },
             )
@@ -591,6 +603,28 @@ fun QuickLauncherItemConfigScreen(
                                     if (index in it.indices) it[index] = it[index].copy(launchMode = mode)
                                 }
                             },
+                            canMoveUp = index > 0,
+                            canMoveDown = index < menuItems.lastIndex,
+                            onMoveUp = {
+                                menuItems = menuItems.toMutableList().also {
+                                    if (index > 0 && index < it.size) {
+                                        val prev = index - 1
+                                        val tmp = it[prev]
+                                        it[prev] = it[index]
+                                        it[index] = tmp
+                                    }
+                                }
+                            },
+                            onMoveDown = {
+                                menuItems = menuItems.toMutableList().also {
+                                    if (index >= 0 && index < it.lastIndex) {
+                                        val next = index + 1
+                                        val tmp = it[next]
+                                        it[next] = it[index]
+                                        it[index] = tmp
+                                    }
+                                }
+                            },
                             onDelete = {
                                 menuItems = menuItems.toMutableList().also {
                                     if (index in it.indices) it.removeAt(index)
@@ -600,40 +634,14 @@ fun QuickLauncherItemConfigScreen(
                     }
                 }
             }
-            item(key = "long-menu-batch-add") {
-                CardSegment(isFirst = true, isLast = true) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                beginPick(menuIndex = menuItems.size)
-                                subPage = ConfigSubPage.BatchHub
-                            }
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Add,
-                            contentDescription = stringResource(R.string.quick_launcher_menu_batch_add),
-                            tint = MiuixTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Text(
-                            text = stringResource(R.string.quick_launcher_menu_batch_add),
-                            color = MiuixTheme.colorScheme.primary,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
-                }
-            }
             item(key = "long-menu-add") {
                 CardSegment(isFirst = true, isLast = true) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { beginPick(menuIndex = menuItems.size) }
+                            .clickable {
+                                beginPick(menuIndex = menuItems.size, isNewMenu = true)
+                            }
                             .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -866,6 +874,10 @@ private fun MenuItemCard(
     onPickAction: () -> Unit,
     onNameChange: (String) -> Unit,
     onWindowModeChange: (Int) -> Unit,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
     onDelete: () -> Unit,
 ) {
     CardSegment(isFirst = true, isLast = true) {
@@ -878,7 +890,7 @@ private fun MenuItemCard(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Row(
                     modifier = Modifier
@@ -932,19 +944,60 @@ private fun MenuItemCard(
                         )
                     }
                 }
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .clickable(onClick = onDelete),
-                    contentAlignment = Alignment.Center,
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = stringResource(R.string.widget_item_exit_discard),
-                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier = Modifier.size(18.dp),
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .clickable(enabled = canMoveUp, onClick = onMoveUp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.KeyboardArrowUp,
+                            contentDescription = stringResource(R.string.quick_launcher_menu_move_up),
+                            tint = if (canMoveUp) {
+                                MiuixTheme.colorScheme.onSurface
+                            } else {
+                                MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.35f)
+                            },
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .clickable(enabled = canMoveDown, onClick = onMoveDown),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.KeyboardArrowDown,
+                            contentDescription = stringResource(R.string.quick_launcher_menu_move_down),
+                            tint = if (canMoveDown) {
+                                MiuixTheme.colorScheme.onSurface
+                            } else {
+                                MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.35f)
+                            },
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .clickable(onClick = onDelete),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = stringResource(R.string.widget_item_exit_discard),
+                            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
             }
             MiuixLabeledTextField(

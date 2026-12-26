@@ -314,6 +314,8 @@ fun LazyListScope.actionPickerActionItems(
     columns: Int = ACTION_GRID_COLUMNS,
     /** 非空时只渲染库的该 tab（沿用库的 tab 分类与 subGroups 小标题）；null = 旧行为。 */
     libraryTab: com.slideindex.app.ui.ActionCenterTab? = null,
+    /** 多选模式下已勾选的动作集合，命中项高亮显示。 */
+    selectedActions: Set<GestureAction> = emptySet(),
 ) {
     if (filtered.isEmpty()) {
         item(key = "actions-empty") {
@@ -394,8 +396,15 @@ fun LazyListScope.actionPickerActionItems(
                                 action.type == GestureActionType.LAUNCH_SHORTCUT -> false
                             action is GestureAction.FloatComponent ->
                                 (current as? GestureAction.FloatComponent)?.componentType ==
-                                    action.componentType
-                            else -> action.type == current.type
+                                    action.componentType ||
+                                    selectedActions.any {
+                                        it is GestureAction.FloatComponent &&
+                                            it.componentType == action.componentType
+                                    }
+                            else -> action.type == current.type ||
+                                selectedActions.any {
+                                    it.type == action.type && it.payload == action.payload
+                                }
                         }
                         val cellPulse = if (selected) highlightPulse else 0f
                         val bound = if (action is GestureAction.FloatComponent) {
@@ -490,20 +499,16 @@ fun LazyListScope.actionPickerAppItems(
     /** 定位到"当前已绑定应用"之后闪一下的强度（0..1），只作用在当前那一行上。 */
     highlightPulse: Float = 0f,
     columns: Int = APP_PICKER_GRID_COLUMNS,
+    /** 多选模式下已勾选的应用 key 集合。 */
+    selectedKeys: Set<String> = emptySet(),
 ) {
     val currentApp = current as? GestureAction.LaunchApp
+    val currentKey = currentApp?.let {
+        com.slideindex.app.launcher.AppTarget.encode(it.packageName, it.cloneUserId)
+    }
     appPickerGridItems(
         apps = filtered,
-        selectedKeys = if (currentApp == null) {
-            emptySet()
-        } else {
-            setOf(
-                com.slideindex.app.launcher.AppTarget.encode(
-                    currentApp.packageName,
-                    currentApp.cloneUserId,
-                ),
-            )
-        },
+        selectedKeys = selectedKeys + listOfNotNull(currentKey),
         onAppClick = onSelect,
         columns = columns,
     )

@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
@@ -44,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -66,6 +69,7 @@ import com.slideindex.app.ui.miuix.MiuixDialogAction
 import com.slideindex.app.ui.miuix.LocalMiuixPageBackdrop
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.window.WindowDialog
 import com.slideindex.app.R
@@ -107,6 +111,7 @@ import com.slideindex.app.ui.miuix.consumeExpandableSearchBack
 import com.slideindex.app.ui.miuix.syncCollapseAfterProgrammaticScroll
 import com.slideindex.app.ui.picker.filterShortcutCatalog
 import com.slideindex.app.ui.picker.rememberLoadedShortcutCatalog
+import com.slideindex.app.ui.WidgetPanelGlassBottomBar
 import com.slideindex.app.ui.settings.components.SettingsLazyScreenScaffold
 import com.slideindex.app.ui.viewmodel.ExtensionSettingsViewModel
 import com.slideindex.app.util.AppShortcutLoader
@@ -147,7 +152,13 @@ fun GestureActionPickerScreen(
     listState: LazyListState = rememberLazyListState(),
     /** 从子页返回时传 false，避免再次定位到当前动作而跳动。 */
     revealCurrent: Boolean = true,
+    /**
+     * 非空时进入多选模式：点选只勾选/取消，底部点「添加所选」后一次性回调全部动作。
+     * 用于快速启动器长按菜单「添加菜单项」，一次可添加多个独立菜单项。
+     */
+    onSelectMultiple: ((List<GestureAction>) -> Unit)? = null,
 ) {
+    val multiSelect = onSelectMultiple != null
     // 打开时先落在「当前已绑定动作」所属的那一页，而不是永远从第 0 页开始。
     var selectedTab by remember { mutableIntStateOf(current.pickerTab().ordinal) }
     var searchQuery by remember { mutableStateOf("") }
@@ -361,6 +372,50 @@ fun GestureActionPickerScreen(
         }
         pickerHighlightPulse.snapTo(0f)
     }
+    var hasSelected by remember { mutableStateOf(false) }
+    // 多选模式下的已勾选动作（按勾选顺序保存，确认后逐条转成独立菜单项）。
+    var selectedActions by remember { mutableStateOf<List<GestureAction>>(emptyList()) }
+    val selectedActionSet = remember(selectedActions) { selectedActions.toSet() }
+    val selectedAppKeys = remember(selectedActions) {
+        selectedActions.filterIsInstance<GestureAction.LaunchApp>()
+            .map {
+                com.slideindex.app.launcher.AppTarget.encode(
+                    it.packageName,
+                    it.cloneUserId,
+                )
+            }
+            .toSet()
+    }
+    val selectedShortcutKeys = remember(selectedActions) {
+        selectedActions.filterIsInstance<GestureAction.LaunchShortcut>()
+            .map { it.payloadKey }
+            .toSet()
+    }
+    // 「运行宏」要先挑一条宏：这里只为它开一个二级选择弹窗，选中后再真正回调出去。
+    var macroPickVisible by remember { mutableStateOf(false) }
+    // 「晃动菜单」同理：先选一个已建好的菜单，再回填成带 menuId 的动作。
+    var shakeMenuPickVisible by remember { mutableStateOf(false) }
+    val safeSelect: (GestureAction) -> Unit = { action ->
+        if (action is GestureAction.RunMacro && action.macroId.isBlank()) {
+            macroPickVisible = true
+        } else if (action is GestureAction.OpenShakeMenu && action.menuId.isBlank()) {
+            // 只在「还没选菜单」时开弹窗；选完回填的这份 action 必须落到下面的 onSelect，
+            // 否则会弹窗重开、永远绑不上。
+            shakeMenuPickVisible = true
+        } else if (multiSelect) {
+            if (action != GestureAction.None) {
+                selectedActions = if (action in selectedActionSet) {
+                    selectedActions.filterNot { it == action }
+                } else {
+                    selectedActions + action
+                }
+            }
+        } else if (!hasSelected) {
+            hasSelected = true
+            onSelect(action)
+        }
+    }
+
     var pendingCreateHost by remember { mutableStateOf<AppShortcutLoader.CreateShortcutHost?>(null) }
     val createLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -381,25 +436,7 @@ fun GestureActionPickerScreen(
             createdAction.payloadKey,
             iconPath,
         )
-        onSelect(createdAction)
-    }
-
-    var hasSelected by remember { mutableStateOf(false) }
-    // 「运行宏」要先挑一条宏：这里只为它开一个二级选择弹窗，选中后再真正回调出去。
-    var macroPickVisible by remember { mutableStateOf(false) }
-    // 「晃动菜单」同理：先选一个已建好的菜单，再回填成带 menuId 的动作。
-    var shakeMenuPickVisible by remember { mutableStateOf(false) }
-    val safeSelect: (GestureAction) -> Unit = { action ->
-        if (action is GestureAction.RunMacro && action.macroId.isBlank()) {
-            macroPickVisible = true
-        } else if (action is GestureAction.OpenShakeMenu && action.menuId.isBlank()) {
-            // 只在「还没选菜单」时开弹窗；选完回填的这份 action 必须落到下面的 onSelect，
-            // 否则会弹窗重开、永远绑不上。
-            shakeMenuPickVisible = true
-        } else if (!hasSelected) {
-            hasSelected = true
-            onSelect(action)
-        }
+        safeSelect(createdAction)
     }
 
     val mainNav = LocalMainNavContext.current
@@ -427,6 +464,26 @@ fun GestureActionPickerScreen(
             modifier = Modifier.fillMaxSize(),
             listState = pickerListState,
             scrollBehavior = pickerScrollBehavior,
+            bottomBar = if (multiSelect) {
+                {
+                    WidgetPanelGlassBottomBar(
+                        leftText = stringResource(R.string.cancel),
+                        leftIcon = Icons.Default.Close,
+                        rightText = stringResource(
+                            R.string.quick_launcher_menu_batch_add_count,
+                            selectedActions.size,
+                        ),
+                        onPreview = onDismiss,
+                        onDone = {
+                            if (selectedActions.isNotEmpty()) {
+                                onSelectMultiple?.invoke(selectedActions)
+                            }
+                        },
+                    )
+                }
+            } else {
+                {}
+            },
             actions = {
                 MiuixExpandableSearchIconAction(
                     expanded = searchExpanded,
@@ -444,6 +501,14 @@ fun GestureActionPickerScreen(
                     hintResId = searchHintResId,
                     tabContent = {
                         Column {
+                            if (multiSelect) {
+                                Text(
+                                    text = stringResource(R.string.quick_launcher_menu_multi_hint),
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                                )
+                            }
                             AppPickerPageTabRow(
                                 tabs = listOf(
                                     stringResource(R.string.action_picker_tab_actions),
@@ -557,6 +622,7 @@ fun GestureActionPickerScreen(
                         highlightPulse = pickerHighlightPulse.value,
                         liveRingerMode = liveRingerMode,
                         columns = gridColumns,
+                        selectedActions = selectedActionSet,
                     )
                 }
                 ActionPickerTab.APPS -> {
@@ -566,6 +632,7 @@ fun GestureActionPickerScreen(
                         onSelect = { app -> pendingLaunchApp = app },
                         highlightPulse = pickerHighlightPulse.value,
                         columns = gridColumns,
+                        selectedKeys = selectedAppKeys,
                     )
                 }
                 ActionPickerTab.SHORTCUTS -> {
@@ -595,6 +662,7 @@ fun GestureActionPickerScreen(
                                 current = current,
                                 onSelect = safeSelect,
                                 highlightPulse = pickerHighlightPulse.value,
+                                selectedKeys = selectedShortcutKeys,
                             )
                         }
                     )

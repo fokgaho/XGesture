@@ -250,9 +250,12 @@ internal fun ActionPickerShortcutRow(
     current: GestureAction,
     onSelect: (GestureAction) -> Unit,
     highlightPulse: Float = 0f,
+    /** 多选模式下已勾选的快捷方式 payloadKey 集合。 */
+    selectedKeys: Set<String> = emptySet(),
 ) {
     val action = shortcutToLaunchShortcut(shortcut, packageName)
-    val selected = current is GestureAction.LaunchShortcut && current.payloadKey == action.payloadKey
+    val selected = (current is GestureAction.LaunchShortcut && current.payloadKey == action.payloadKey) ||
+        action.payloadKey in selectedKeys
     val kindChip = shortcutKindChip(shortcut.kind)
     val subtitle = shortcut.targetComponent?.takeIf { it.isNotBlank() }
         ?: shortcut.shortcutId?.takeIf { it.isNotBlank() && !it.contains('/') && !it.contains('(') }
