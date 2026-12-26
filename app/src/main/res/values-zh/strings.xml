@@ -7395,4 +7395,10 @@ RAM</string>
     <string name="quick_launcher_volume_brightness_bars_sensitivity_follow_bar_desc">开启：滑过整条高度对应 0→100%（默认）；关闭：按固定距离换算，与条长无关</string>
     <string name="quick_launcher_volume_brightness_bar_drag_full_range">滑动全程距离</string>
     <string name="quick_launcher_volume_brightness_bar_drag_full_range_value">%1$d dp</string>
+    <string name="adjust_sensitivity_percent_title">滑动灵敏度</string>
+    <string name="adjust_sensitivity_percent_value">%1$d%%</string>
+    <string name="quick_launcher_volume_bar_sensitivity_follow_bar">音量条滑动灵敏度跟随条长</string>
+    <string name="quick_launcher_brightness_bar_sensitivity_follow_bar">亮度条滑动灵敏度跟随条长</string>
+    <string name="quick_launcher_volume_bar_sensitivity_percent">音量条滑动灵敏度</string>
+    <string name="quick_launcher_brightness_bar_sensitivity_percent">亮度条滑动灵敏度</string>
 </resources>

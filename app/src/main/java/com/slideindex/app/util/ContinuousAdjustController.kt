@@ -152,10 +152,12 @@ class ContinuousAdjustController(
 
     private fun fractionFor(mode: Mode, rawY: Float): Float {
         if (anchorRawY.isNaN()) return baselineFraction
+        val percent = ContinuousAdjustSensitivityStore.sensitivityPercent(appContext, mode)
+        if (percent <= 0) return baselineFraction
         val fixedSpan = appContext.resources.displayMetrics.heightPixels
             .coerceAtLeast(1) * DRAG_SPAN_SCREEN_FRACTION
         val span = if (ContinuousAdjustSensitivityStore.followBar(appContext, mode)) {
-            barTrackSpanPx()
+            barTrackSpanPx() * 100f / percent
         } else {
             fixedSpan
         }

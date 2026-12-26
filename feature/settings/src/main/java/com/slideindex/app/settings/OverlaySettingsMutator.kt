@@ -1062,6 +1062,20 @@ class OverlaySettingsMutator @Inject constructor(
             settings.volumeBrightnessBarsInnerSide
         prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BARS_SENSITIVITY_FOLLOW_BAR] =
             settings.volumeBrightnessBarsSensitivityFollowBar
+        prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BAR_SENSITIVITY_FOLLOW_BAR] =
+            settings.volumeBarSensitivityFollowBar
+        prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_BRIGHTNESS_BAR_SENSITIVITY_FOLLOW_BAR] =
+            settings.brightnessBarSensitivityFollowBar
+        prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BAR_SENSITIVITY_PERCENT] =
+            settings.volumeBarSensitivityPercent.coerceIn(
+                QuickLauncherDisplaySettings.MIN_BAR_SENSITIVITY_PERCENT,
+                QuickLauncherDisplaySettings.MAX_BAR_SENSITIVITY_PERCENT,
+            )
+        prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_BRIGHTNESS_BAR_SENSITIVITY_PERCENT] =
+            settings.brightnessBarSensitivityPercent.coerceIn(
+                QuickLauncherDisplaySettings.MIN_BAR_SENSITIVITY_PERCENT,
+                QuickLauncherDisplaySettings.MAX_BAR_SENSITIVITY_PERCENT,
+            )
         prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP] =
             settings.volumeBrightnessBarDragFullRangeDp.coerceIn(
                 QuickLauncherDisplaySettings.MIN_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP,

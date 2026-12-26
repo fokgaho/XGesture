@@ -338,14 +338,75 @@ fun quickLauncherVolumeBrightnessCardItems(
             },
         )
         add(
-            settingsCardScopeItem("volume-brightness-bar-sensitivity-follow-bar") {
+            settingsCardScopeItem("volume-brightness-bar-volume-sensitivity-follow-bar") {
                 MiuixSwitchRow(
-                    title = stringResource(R.string.quick_launcher_volume_brightness_bars_sensitivity_follow_bar),
+                    title = stringResource(R.string.quick_launcher_volume_bar_sensitivity_follow_bar),
                     summary = stringResource(R.string.quick_launcher_volume_brightness_bars_sensitivity_follow_bar_desc),
-                    checked = display.volumeBrightnessBarsSensitivityFollowBar,
+                    checked = display.volumeBarSensitivityFollowBar,
                     enabled = enabled && display.volumeBrightnessBarsEnabled,
                     onCheckedChange = { checked ->
-                        onDisplayChange(display.copy(volumeBrightnessBarsSensitivityFollowBar = checked))
+                        onDisplayChange(display.copy(volumeBarSensitivityFollowBar = checked))
+                    },
+                )
+            },
+        )
+        add(
+            settingsCardScopeItem("volume-brightness-bar-volume-sensitivity-percent") {
+                SettingsSliderRow(
+                    title = stringResource(R.string.quick_launcher_volume_bar_sensitivity_percent),
+                    value = display.volumeBarSensitivityPercent.toFloat(),
+                    valueRange = QuickLauncherDisplaySettings.MIN_BAR_SENSITIVITY_PERCENT.toFloat()..
+                        QuickLauncherDisplaySettings.MAX_BAR_SENSITIVITY_PERCENT.toFloat(),
+                    steps = QuickLauncherDisplaySettings.MAX_BAR_SENSITIVITY_PERCENT -
+                        QuickLauncherDisplaySettings.MIN_BAR_SENSITIVITY_PERCENT - 1,
+                    enabled = enabled && display.volumeBrightnessBarsEnabled &&
+                        display.volumeBarSensitivityFollowBar,
+                    label = stringResource(
+                        R.string.adjust_sensitivity_percent_value,
+                        display.volumeBarSensitivityPercent,
+                    ),
+                    formatLabel = { "${it.roundToInt()}%" },
+                    onValueChange = { value ->
+                        onDisplayChange(
+                            display.copy(volumeBarSensitivityPercent = value.roundToInt())
+                        )
+                    },
+                )
+            },
+        )
+        add(
+            settingsCardScopeItem("volume-brightness-bar-brightness-sensitivity-follow-bar") {
+                MiuixSwitchRow(
+                    title = stringResource(R.string.quick_launcher_brightness_bar_sensitivity_follow_bar),
+                    summary = stringResource(R.string.quick_launcher_volume_brightness_bars_sensitivity_follow_bar_desc),
+                    checked = display.brightnessBarSensitivityFollowBar,
+                    enabled = enabled && display.volumeBrightnessBarsEnabled,
+                    onCheckedChange = { checked ->
+                        onDisplayChange(display.copy(brightnessBarSensitivityFollowBar = checked))
+                    },
+                )
+            },
+        )
+        add(
+            settingsCardScopeItem("volume-brightness-bar-brightness-sensitivity-percent") {
+                SettingsSliderRow(
+                    title = stringResource(R.string.quick_launcher_brightness_bar_sensitivity_percent),
+                    value = display.brightnessBarSensitivityPercent.toFloat(),
+                    valueRange = QuickLauncherDisplaySettings.MIN_BAR_SENSITIVITY_PERCENT.toFloat()..
+                        QuickLauncherDisplaySettings.MAX_BAR_SENSITIVITY_PERCENT.toFloat(),
+                    steps = QuickLauncherDisplaySettings.MAX_BAR_SENSITIVITY_PERCENT -
+                        QuickLauncherDisplaySettings.MIN_BAR_SENSITIVITY_PERCENT - 1,
+                    enabled = enabled && display.volumeBrightnessBarsEnabled &&
+                        display.brightnessBarSensitivityFollowBar,
+                    label = stringResource(
+                        R.string.adjust_sensitivity_percent_value,
+                        display.brightnessBarSensitivityPercent,
+                    ),
+                    formatLabel = { "${it.roundToInt()}%" },
+                    onValueChange = { value ->
+                        onDisplayChange(
+                            display.copy(brightnessBarSensitivityPercent = value.roundToInt())
+                        )
                     },
                 )
             },
@@ -360,7 +421,8 @@ fun quickLauncherVolumeBrightnessCardItems(
                     steps = (QuickLauncherDisplaySettings.MAX_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP -
                         QuickLauncherDisplaySettings.MIN_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP) / 10 - 1,
                     enabled = enabled && display.volumeBrightnessBarsEnabled &&
-                        !display.volumeBrightnessBarsSensitivityFollowBar,
+                        !display.volumeBarSensitivityFollowBar &&
+                        !display.brightnessBarSensitivityFollowBar,
                     label = stringResource(
                         R.string.quick_launcher_volume_brightness_bar_drag_full_range_value,
                         display.volumeBrightnessBarDragFullRangeDp,

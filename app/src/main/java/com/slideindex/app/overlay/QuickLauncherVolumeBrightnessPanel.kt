@@ -519,9 +519,25 @@ internal class QuickLauncherVolumeBrightnessPanel(
     private var dragFullRangePx = 1f
     private var dragMoved = false
 
-    /** 滑动灵敏度是否跟随条长：开 = 方案 A（整条高度 = 全程），关 = 方案 B（固定距离）。 */
-    private fun followBarSensitivity(): Boolean =
-        host.settings().quickLauncherDisplay.volumeBrightnessBarsSensitivityFollowBar
+    /** 滑动灵敏度是否跟随条长：按音量/亮度条各自独立设置。 */
+    private fun followBarSensitivity(target: StripTarget?): Boolean {
+        val display = host.settings().quickLauncherDisplay
+        return when (target) {
+            StripTarget.BRIGHTNESS -> display.brightnessBarSensitivityFollowBar
+            StripTarget.VOLUME -> display.volumeBarSensitivityFollowBar
+            null -> display.volumeBrightnessBarsSensitivityFollowBar
+        }
+    }
+
+    /** 跟随条长时的灵敏度百分比（100 = 整条对应 0→100%，0 = 不随滑动改变，200 = 翻倍）。 */
+    private fun sensitivityPercent(target: StripTarget?): Int {
+        val display = host.settings().quickLauncherDisplay
+        return when (target) {
+            StripTarget.BRIGHTNESS -> display.brightnessBarSensitivityPercent
+            StripTarget.VOLUME -> display.volumeBarSensitivityPercent
+            null -> QuickLauncherDisplaySettings.DEFAULT_BAR_SENSITIVITY_PERCENT
+        }
+    }
 
     /**
      * 消费条面板区域内的触摸（**仅滑动**）：
@@ -551,8 +567,11 @@ internal class QuickLauncherVolumeBrightnessPanel(
             dragTarget = target
             dragStartY = localY
             dragStartFraction = fractionFor(target)
-            dragFullRangePx = if (followBarSensitivity()) {
-                barRect(rect, row).height().coerceAtLeast(1f)
+            val percent = sensitivityPercent(target)
+            dragFullRangePx = if (percent <= 0) {
+                Float.MAX_VALUE
+            } else if (followBarSensitivity(target)) {
+                barRect(rect, row).height().coerceAtLeast(1f) * 100f / percent
             } else {
                 host.dp(
                     host.settings().quickLauncherDisplay.volumeBrightnessBarDragFullRangeDp.toFloat()

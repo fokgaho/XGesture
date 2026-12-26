@@ -7383,4 +7383,10 @@ or revoke permanent Root for Shell in APatch.</string>
     <string name="quick_launcher_volume_brightness_bars_sensitivity_follow_bar_desc">On: dragging across the full bar height covers 0–100% (default). Off: use a fixed drag distance regardless of bar length.</string>
     <string name="quick_launcher_volume_brightness_bar_drag_full_range">Full-range drag distance</string>
     <string name="quick_launcher_volume_brightness_bar_drag_full_range_value">%1$d dp</string>
+    <string name="adjust_sensitivity_percent_title">Slide sensitivity</string>
+    <string name="adjust_sensitivity_percent_value">%1$d%%</string>
+    <string name="quick_launcher_volume_bar_sensitivity_follow_bar">Volume bar sensitivity follows bar length</string>
+    <string name="quick_launcher_brightness_bar_sensitivity_follow_bar">Brightness bar sensitivity follows bar length</string>
+    <string name="quick_launcher_volume_bar_sensitivity_percent">Volume bar slide sensitivity</string>
+    <string name="quick_launcher_brightness_bar_sensitivity_percent">Brightness bar slide sensitivity</string>
 </resources>

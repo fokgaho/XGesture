@@ -15,22 +15,55 @@ object ContinuousAdjustSensitivityStore {
     internal const val PREFS = "continuous_adjust_sensitivity"
     private const val KEY_VOLUME_FOLLOW_BAR = "volume_follow_bar"
     private const val KEY_BRIGHTNESS_FOLLOW_BAR = "brightness_follow_bar"
+    private const val KEY_VOLUME_PERCENT = "volume_percent"
+    private const val KEY_BRIGHTNESS_PERCENT = "brightness_percent"
+
+    const val MIN_SENSITIVITY_PERCENT = 0
+    const val MAX_SENSITIVITY_PERCENT = 200
+    const val DEFAULT_SENSITIVITY_PERCENT = 100
 
     fun followBar(context: Context, mode: ContinuousAdjustController.Mode): Boolean =
         context.applicationContext
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getBoolean(keyFor(mode), true)
+            .getBoolean(followBarKeyFor(mode), true)
 
     fun setFollowBar(context: Context, mode: ContinuousAdjustController.Mode, enabled: Boolean) {
         context.applicationContext
             .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
-            .putBoolean(keyFor(mode), enabled)
+            .putBoolean(followBarKeyFor(mode), enabled)
             .apply()
     }
 
-    private fun keyFor(mode: ContinuousAdjustController.Mode): String = when (mode) {
+    /** 跟随条长时的灵敏度百分比（100 = 滑过整条对应 0→100%，200 = 灵敏度翻倍，0 = 滑动不改数值）。 */
+    fun sensitivityPercent(context: Context, mode: ContinuousAdjustController.Mode): Int =
+        context.applicationContext
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getInt(percentKeyFor(mode), DEFAULT_SENSITIVITY_PERCENT)
+            .coerceIn(MIN_SENSITIVITY_PERCENT, MAX_SENSITIVITY_PERCENT)
+
+    fun setSensitivityPercent(
+        context: Context,
+        mode: ContinuousAdjustController.Mode,
+        percent: Int,
+    ) {
+        context.applicationContext
+            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(
+                percentKeyFor(mode),
+                percent.coerceIn(MIN_SENSITIVITY_PERCENT, MAX_SENSITIVITY_PERCENT),
+            )
+            .apply()
+    }
+
+    private fun followBarKeyFor(mode: ContinuousAdjustController.Mode): String = when (mode) {
         ContinuousAdjustController.Mode.VOLUME -> KEY_VOLUME_FOLLOW_BAR
         ContinuousAdjustController.Mode.BRIGHTNESS -> KEY_BRIGHTNESS_FOLLOW_BAR
+    }
+
+    private fun percentKeyFor(mode: ContinuousAdjustController.Mode): String = when (mode) {
+        ContinuousAdjustController.Mode.VOLUME -> KEY_VOLUME_PERCENT
+        ContinuousAdjustController.Mode.BRIGHTNESS -> KEY_BRIGHTNESS_PERCENT
     }
 }
