@@ -155,6 +155,10 @@ fun QuickLauncherItemConfigScreen(
     var pickingMenuIndex by remember { mutableIntStateOf(-1) }
     /** 点「添加菜单项」进入多选模式；编辑已有菜单项或固定槽仍为单选。 */
     var pickingMenuIsNew by remember { mutableStateOf(false) }
+    /** 多选模式统一已选动作（含动作/应用/目录快捷方式与我的直达/预设快捷方式勾选）。 */
+    var multiSelectedActions by remember(panelId, globalIndex, childIndex) {
+        mutableStateOf<List<GestureAction>>(emptyList())
+    }
     var subPage by remember { mutableStateOf<ConfigSubPage>(ConfigSubPage.Picker) }
     var showExitDialog by remember { mutableStateOf(false) }
 
@@ -162,6 +166,7 @@ fun QuickLauncherItemConfigScreen(
         pickingSlot = slot
         pickingMenuIndex = menuIndex
         pickingMenuIsNew = isNewMenu
+        multiSelectedActions = emptyList()
         subPage = ConfigSubPage.Picker
     }
 
@@ -169,6 +174,7 @@ fun QuickLauncherItemConfigScreen(
         pickingSlot = null
         pickingMenuIndex = -1
         pickingMenuIsNew = false
+        multiSelectedActions = emptyList()
         subPage = ConfigSubPage.Picker
     }
 
@@ -324,13 +330,12 @@ fun QuickLauncherItemConfigScreen(
         if (entries.isNotEmpty()) menuItems = menuItems + entries
     }
 
-    fun configuredShortcutKeysFromMenu(): Set<String> = menuItems
-        .mapNotNull { parseActionPayloadCompat(it.actionPayload) }
+    fun configuredShortcutKeysFromMulti(): Set<String> = multiSelectedActions
         .filterIsInstance<GestureAction.LaunchShortcut>()
         .mapNotNull { GestureShortcutPayload.shortcutToggleKey(it.payloadKey) }
         .toSet()
 
-    fun toggleShortcutMenuItem(shortcutItem: QuickLauncherItem, added: Boolean) {
+    fun toggleMultiSelectedShortcut(shortcutItem: QuickLauncherItem, added: Boolean) {
         val payload = shortcutItem.payload
         val action = when {
             QuickLauncherItemCodec.parseIntentListPayload(payload) != null ->
@@ -349,18 +354,20 @@ fun QuickLauncherItemConfigScreen(
             }
             else -> GestureAction.LaunchShortcut.component(payload, shortcutItem.label)
         }
+        val namedAction = action.copy(
+            label = shortcutItem.label.ifBlank { gestureActionLabelText(context, action) },
+        )
         val key = QuickLauncherItemCodec.shortcutItemKey(shortcutItem)
         if (!added) {
-            menuItems = menuItems + QuickLauncherMenuItem(
-                label = shortcutItem.label.ifBlank { gestureActionLabelText(context, action) },
-                actionPayload = QuickLauncherItemCodec.encodeActionPayload(action),
-                launchMode = QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
-            )
+            val exists = multiSelectedActions.any { existing ->
+                existing is GestureAction.LaunchShortcut &&
+                    GestureShortcutPayload.shortcutToggleKey(existing.payloadKey) == key
+            }
+            if (!exists) multiSelectedActions = multiSelectedActions + namedAction
         } else {
-            menuItems = menuItems.filterNot { entry ->
-                val existing = parseActionPayloadCompat(entry.actionPayload) as? GestureAction.LaunchShortcut
-                    ?: return@filterNot false
-                GestureShortcutPayload.shortcutToggleKey(existing.payloadKey) == key
+            multiSelectedActions = multiSelectedActions.filterNot { existing ->
+                existing is GestureAction.LaunchShortcut &&
+                    GestureShortcutPayload.shortcutToggleKey(existing.payloadKey) == key
             }
         }
     }
@@ -391,6 +398,12 @@ fun QuickLauncherItemConfigScreen(
                         appendMenuActions(actions)
                         clearPick()
                     }
+                } else {
+                    null
+                },
+                hostSelectedActions = if (pickingMenuIsNew) multiSelectedActions else null,
+                onSelectedActionsChange = if (pickingMenuIsNew) {
+                    { actions -> multiSelectedActions = actions }
                 } else {
                     null
                 },
@@ -457,13 +470,13 @@ fun QuickLauncherItemConfigScreen(
                 activityShortcuts = settings.activityShortcuts,
                 onBack = { subPage = ConfigSubPage.Picker },
                 onBrowseNewShortcut = { subPage = ConfigSubPage.Picker },
-                configuredShortcutKeys = configuredShortcutKeysFromMenu(),
-                onToggle = { shortcutItem, added -> toggleShortcutMenuItem(shortcutItem, added) },
+                configuredShortcutKeys = configuredShortcutKeysFromMulti(),
+                onToggle = { shortcutItem, added -> toggleMultiSelectedShortcut(shortcutItem, added) },
             )
             ConfigSubPage.BatchPresetShortcuts -> PresetShortcutsFolderScreen(
                 onBack = { subPage = ConfigSubPage.Picker },
-                configuredShortcutKeys = configuredShortcutKeysFromMenu(),
-                onToggle = { shortcutItem, added -> toggleShortcutMenuItem(shortcutItem, added) },
+                configuredShortcutKeys = configuredShortcutKeysFromMulti(),
+                onToggle = { shortcutItem, added -> toggleMultiSelectedShortcut(shortcutItem, added) },
             )
         }
         return

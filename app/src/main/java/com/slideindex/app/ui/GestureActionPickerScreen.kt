@@ -157,6 +157,12 @@ fun GestureActionPickerScreen(
      * 用于快速启动器长按菜单「添加菜单项」，一次可添加多个独立菜单项。
      */
     onSelectMultiple: ((List<GestureAction>) -> Unit)? = null,
+    /**
+     * 多选模式下由宿主持有的已选动作（含「我的直达 / 预设快捷方式库」勾选结果）。
+     * 不传则由本页内部持有；传入时 [onSelectedActionsChange] 应同步更新该状态。
+     */
+    hostSelectedActions: List<GestureAction>? = null,
+    onSelectedActionsChange: ((List<GestureAction>) -> Unit)? = null,
 ) {
     val multiSelect = onSelectMultiple != null
     // 打开时先落在「当前已绑定动作」所属的那一页，而不是永远从第 0 页开始。
@@ -374,7 +380,12 @@ fun GestureActionPickerScreen(
     }
     var hasSelected by remember { mutableStateOf(false) }
     // 多选模式下的已勾选动作（按勾选顺序保存，确认后逐条转成独立菜单项）。
-    var selectedActions by remember { mutableStateOf<List<GestureAction>>(emptyList()) }
+    var internalSelectedActions by remember { mutableStateOf<List<GestureAction>>(emptyList()) }
+    val selectedActions = hostSelectedActions ?: internalSelectedActions
+    fun setSelectedActions(next: List<GestureAction>) {
+        if (onSelectedActionsChange != null) onSelectedActionsChange(next)
+        else internalSelectedActions = next
+    }
     val selectedActionSet = remember(selectedActions) { selectedActions.toSet() }
     val selectedAppKeys = remember(selectedActions) {
         selectedActions.filterIsInstance<GestureAction.LaunchApp>()
@@ -404,11 +415,13 @@ fun GestureActionPickerScreen(
             shakeMenuPickVisible = true
         } else if (multiSelect) {
             if (action != GestureAction.None) {
-                selectedActions = if (action in selectedActionSet) {
-                    selectedActions.filterNot { it == action }
-                } else {
-                    selectedActions + action
-                }
+                setSelectedActions(
+                    if (action in selectedActionSet) {
+                        selectedActions.filterNot { it == action }
+                    } else {
+                        selectedActions + action
+                    },
+                )
             }
         } else if (!hasSelected) {
             hasSelected = true
