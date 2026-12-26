@@ -183,6 +183,22 @@ fun ActionDetailScreen(
     var volumePanelVisible by remember(context) {
         mutableStateOf(com.slideindex.app.util.VolumeAdjustPanelStore.isPanelVisible(context))
     }
+    var volumeFollowBar by remember(context) {
+        mutableStateOf(
+            com.slideindex.app.util.ContinuousAdjustSensitivityStore.followBar(
+                context,
+                com.slideindex.app.util.ContinuousAdjustController.Mode.VOLUME,
+            )
+        )
+    }
+    var brightnessFollowBar by remember(context) {
+        mutableStateOf(
+            com.slideindex.app.util.ContinuousAdjustSensitivityStore.followBar(
+                context,
+                com.slideindex.app.util.ContinuousAdjustController.Mode.BRIGHTNESS,
+            )
+        )
+    }
     var remindMinutes by rememberSaveable(action.type) { mutableIntStateOf(5) }
     var pageScroll by remember(context) { mutableStateOf(PageScrollPrefs.read(context)) }
     var screenDrawDefaultTool by remember(context) {
@@ -597,6 +613,28 @@ fun ActionDetailScreen(
                     }
                     entry.type == GestureActionType.ADJUST_VOLUME -> {
                         add(
+                            settingsCardScopeItem("volume-sensitivity-follow-bar") {
+                                SettingSwitchRow(
+                                    title = stringResource(
+                                        R.string.quick_launcher_volume_brightness_bars_sensitivity_follow_bar
+                                    ),
+                                    subtitle = stringResource(
+                                        R.string.quick_launcher_volume_brightness_bars_sensitivity_follow_bar_desc
+                                    ),
+                                    checked = volumeFollowBar,
+                                    enabled = true,
+                                    onCheckedChange = {
+                                        volumeFollowBar = it
+                                        com.slideindex.app.util.ContinuousAdjustSensitivityStore.setFollowBar(
+                                            context,
+                                            com.slideindex.app.util.ContinuousAdjustController.Mode.VOLUME,
+                                            it,
+                                        )
+                                    },
+                                )
+                            },
+                        )
+                        add(
                             settingsCardScopeItem("volume-panel-visible") {
                                 SettingSwitchRow(
                                     title = stringResource(R.string.volume_panel_visible_title),
@@ -615,6 +653,28 @@ fun ActionDetailScreen(
                         )
                     }
                     entry.type == GestureActionType.ADJUST_BRIGHTNESS -> {
+                        add(
+                            settingsCardScopeItem("brightness-sensitivity-follow-bar") {
+                                SettingSwitchRow(
+                                    title = stringResource(
+                                        R.string.quick_launcher_volume_brightness_bars_sensitivity_follow_bar
+                                    ),
+                                    subtitle = stringResource(
+                                        R.string.quick_launcher_volume_brightness_bars_sensitivity_follow_bar_desc
+                                    ),
+                                    checked = brightnessFollowBar,
+                                    enabled = true,
+                                    onCheckedChange = {
+                                        brightnessFollowBar = it
+                                        com.slideindex.app.util.ContinuousAdjustSensitivityStore.setFollowBar(
+                                            context,
+                                            com.slideindex.app.util.ContinuousAdjustController.Mode.BRIGHTNESS,
+                                            it,
+                                        )
+                                    },
+                                )
+                            },
+                        )
                         add(
                             settingsCardScopeItem("brightness-curve") {
                                 SettingDropdownRow(

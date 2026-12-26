@@ -73,7 +73,7 @@ class ContinuousAdjustController(
 
     fun update(mode: Mode, rawY: Float) {
         if (activeMode != mode) return
-        applyFraction(mode, fractionFor(rawY))
+        applyFraction(mode, fractionFor(mode, rawY))
     }
 
     fun applyOnce(mode: Mode, anchorRawY: Float, targetRawY: Float): Float? {
@@ -150,11 +150,24 @@ class ContinuousAdjustController(
         Mode.BRIGHTNESS -> BrightnessControlHelper.describeScale(appContext)
     }
 
-    private fun fractionFor(rawY: Float): Float {
+    private fun fractionFor(mode: Mode, rawY: Float): Float {
         if (anchorRawY.isNaN()) return baselineFraction
-        val span = appContext.resources.displayMetrics.heightPixels
+        val fixedSpan = appContext.resources.displayMetrics.heightPixels
             .coerceAtLeast(1) * DRAG_SPAN_SCREEN_FRACTION
+        val span = if (ContinuousAdjustSensitivityStore.followBar(appContext, mode)) {
+            barTrackSpanPx()
+        } else {
+            fixedSpan
+        }
         return (baselineFraction + (anchorRawY - rawY) / span).coerceIn(0f, 1f)
+    }
+
+    /** 调节面板主条轨道高度：与 [AdjustLevelIndicatorLayoutEngine.layout] 中 track 保持一致。 */
+    private fun barTrackSpanPx(): Float {
+        val density = appContext.resources.displayMetrics.density.coerceAtLeast(1f)
+        return (com.slideindex.app.overlay.AdjustLevelIndicator.PILL_HEIGHT_DP -
+            TRACK_ICON_AREA_DP - TRACK_LABEL_AREA_DP)
+            .coerceAtLeast(1f) * density
     }
 
     private fun applyFraction(mode: Mode, fraction: Float) {
@@ -305,6 +318,9 @@ class ContinuousAdjustController(
 
     private companion object {
         private const val DRAG_SPAN_SCREEN_FRACTION = 0.5f
+        /** 与 AdjustLevelIndicatorLayoutEngine.layout 的 iconArea / labelArea 对齐。 */
+        private const val TRACK_ICON_AREA_DP = 36f
+        private const val TRACK_LABEL_AREA_DP = 22f
         private const val VOLUME_TRACE_INTERVAL_MS = 500L
         private const val FRACTION_DEDUP_EPSILON = 0.004f
 
