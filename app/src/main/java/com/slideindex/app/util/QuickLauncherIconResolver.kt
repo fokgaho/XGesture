@@ -258,10 +258,10 @@ object QuickLauncherIconResolver {
                             com.slideindex.app.ui.ActionIconBitmap.loadByKey(
                                 context = ctx,
                                 key = iconKey,
-                                sizePx = size,
+                                sizePx = 128,
                                 tintArgb = Color.WHITE,
                                 withPlate = true,
-                            )?.let { return it }
+                            )?.toDrawable(ctx.resources)?.let { return it }
                         }
                     }
                     ManagedShortcutIconResolver.drawableForQuickItem(ctx, item, activityShortcuts, "quickLauncher")
