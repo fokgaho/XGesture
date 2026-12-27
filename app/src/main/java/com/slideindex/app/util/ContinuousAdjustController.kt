@@ -6,7 +6,6 @@ import com.slideindex.app.diagnostic.EdgeDiag
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
-import kotlin.jvm.Volatile
 import kotlin.math.abs
 
 /**
@@ -35,7 +34,6 @@ class ContinuousAdjustController(
     private var activeMode: Mode? = null
     private var anchorRawY = Float.NaN
     private var baselineFraction = 0f
-    @Volatile
     private var lastFraction = Float.NaN
     private var lastCommittedFraction = Float.NaN
     private var lastWriteWasDuringGesture = false
@@ -125,7 +123,16 @@ class ContinuousAdjustController(
         val clamped = fraction.coerceIn(0f, 1f)
         lastFraction = clamped
         when (mode) {
-            Mode.VOLUME -> writeVolumeFraction(clamped)
+            Mode.VOLUME -> if (VolumeSyncAlgorithmStore.isEnabled(appContext)) {
+                lastFraction = VolumeControlHelper.setFractionExact(
+                    appContext,
+                    VolumeControlHelper.Stream.MEDIA,
+                    clamped,
+                )
+            } else {
+                // 关闭时逐行等同作者原版：直接进原异步队列。
+                queueVolumeWrite(clamped)
+            }
             Mode.BRIGHTNESS -> {
                 if (!BrightnessControlHelper.hasAccess(appContext)) return
                 if (previewOnly) {
@@ -177,7 +184,16 @@ class ContinuousAdjustController(
     private fun applyFraction(mode: Mode, fraction: Float) {
         lastFraction = fraction.coerceIn(0f, 1f)
         when (mode) {
-            Mode.VOLUME -> writeVolumeFraction(lastFraction)
+            Mode.VOLUME -> if (VolumeSyncAlgorithmStore.isEnabled(appContext)) {
+                lastFraction = VolumeControlHelper.setFractionExact(
+                    appContext,
+                    VolumeControlHelper.Stream.MEDIA,
+                    lastFraction,
+                )
+            } else {
+                // 关闭时逐行等同作者原版：直接进原异步队列。
+                queueVolumeWrite(lastFraction)
+            }
             Mode.BRIGHTNESS -> queueBrightnessWrite(
                 BrightnessRequest(lastFraction, commitAutoAdj = false)
             )
@@ -185,20 +201,6 @@ class ContinuousAdjustController(
     }
 
     // ---------------------------------------------------------------- 音量
-
-    /** 同步算法开：一次绝对设置 + 至多一次单步修正，直接拿系统真实档位；否则走原异步队列。 */
-    private fun writeVolumeFraction(fraction: Float) {
-        if (!VolumeControlHelper.hasAccess(appContext)) return
-        if (VolumeSyncAlgorithmStore.isEnabled(appContext)) {
-            lastFraction = VolumeControlHelper.setFractionExact(
-                appContext,
-                VolumeControlHelper.Stream.MEDIA,
-                fraction,
-            )
-        } else {
-            queueVolumeWrite(fraction)
-        }
-    }
 
     private fun queueVolumeWrite(fraction: Float) {
         if (!VolumeControlHelper.hasAccess(appContext)) return
