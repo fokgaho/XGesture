@@ -351,24 +351,25 @@ fun quickLauncherVolumeBrightnessCardItems(
             },
         )
         add(
-            settingsCardScopeItem("volume-brightness-bar-volume-sensitivity-percent") {
+            settingsCardScopeItem("volume-brightness-bar-volume-steps") {
                 SettingsSliderRow(
-                    title = stringResource(R.string.quick_launcher_volume_bar_sensitivity_percent),
-                    value = display.volumeBarSensitivityPercent.toFloat(),
-                    valueRange = QuickLauncherDisplaySettings.MIN_BAR_SENSITIVITY_PERCENT.toFloat()..
-                        QuickLauncherDisplaySettings.MAX_BAR_SENSITIVITY_PERCENT.toFloat(),
-                    steps = QuickLauncherDisplaySettings.MAX_BAR_SENSITIVITY_PERCENT -
-                        QuickLauncherDisplaySettings.MIN_BAR_SENSITIVITY_PERCENT - 1,
+                    title = stringResource(R.string.quick_launcher_volume_bar_steps),
+                    summary = stringResource(R.string.adjust_steps_desc),
+                    value = display.volumeBarSteps.toFloat(),
+                    valueRange = QuickLauncherDisplaySettings.MIN_BAR_STEPS.toFloat()..
+                        QuickLauncherDisplaySettings.MAX_BAR_STEPS.toFloat(),
+                    steps = QuickLauncherDisplaySettings.MAX_BAR_STEPS -
+                        QuickLauncherDisplaySettings.MIN_BAR_STEPS - 1,
                     enabled = enabled && display.volumeBrightnessBarsEnabled &&
                         display.volumeBarSensitivityFollowBar,
                     label = stringResource(
-                        R.string.adjust_sensitivity_percent_value,
-                        display.volumeBarSensitivityPercent,
+                        R.string.adjust_steps_value,
+                        display.volumeBarSteps,
                     ),
-                    formatLabel = { "${it.roundToInt()}%" },
+                    formatLabel = { "${it.roundToInt()} 级" },
                     onValueChange = { value ->
                         onDisplayChange(
-                            display.copy(volumeBarSensitivityPercent = value.roundToInt())
+                            display.copy(volumeBarSteps = value.roundToInt())
                         )
                     },
                 )
@@ -388,24 +389,25 @@ fun quickLauncherVolumeBrightnessCardItems(
             },
         )
         add(
-            settingsCardScopeItem("volume-brightness-bar-brightness-sensitivity-percent") {
+            settingsCardScopeItem("volume-brightness-bar-brightness-steps") {
                 SettingsSliderRow(
-                    title = stringResource(R.string.quick_launcher_brightness_bar_sensitivity_percent),
-                    value = display.brightnessBarSensitivityPercent.toFloat(),
-                    valueRange = QuickLauncherDisplaySettings.MIN_BAR_SENSITIVITY_PERCENT.toFloat()..
-                        QuickLauncherDisplaySettings.MAX_BAR_SENSITIVITY_PERCENT.toFloat(),
-                    steps = QuickLauncherDisplaySettings.MAX_BAR_SENSITIVITY_PERCENT -
-                        QuickLauncherDisplaySettings.MIN_BAR_SENSITIVITY_PERCENT - 1,
+                    title = stringResource(R.string.quick_launcher_brightness_bar_steps),
+                    summary = stringResource(R.string.adjust_steps_desc),
+                    value = display.brightnessBarSteps.toFloat(),
+                    valueRange = QuickLauncherDisplaySettings.MIN_BAR_STEPS.toFloat()..
+                        QuickLauncherDisplaySettings.MAX_BAR_STEPS.toFloat(),
+                    steps = QuickLauncherDisplaySettings.MAX_BAR_STEPS -
+                        QuickLauncherDisplaySettings.MIN_BAR_STEPS - 1,
                     enabled = enabled && display.volumeBrightnessBarsEnabled &&
                         display.brightnessBarSensitivityFollowBar,
                     label = stringResource(
-                        R.string.adjust_sensitivity_percent_value,
-                        display.brightnessBarSensitivityPercent,
+                        R.string.adjust_steps_value,
+                        display.brightnessBarSteps,
                     ),
-                    formatLabel = { "${it.roundToInt()}%" },
+                    formatLabel = { "${it.roundToInt()} 级" },
                     onValueChange = { value ->
                         onDisplayChange(
-                            display.copy(brightnessBarSensitivityPercent = value.roundToInt())
+                            display.copy(brightnessBarSteps = value.roundToInt())
                         )
                     },
                 )

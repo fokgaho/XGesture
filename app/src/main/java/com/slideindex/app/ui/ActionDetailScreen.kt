@@ -199,17 +199,17 @@ fun ActionDetailScreen(
             )
         )
     }
-    var volumeSensitivityPercent by remember(context) {
+    var volumeSteps by remember(context) {
         mutableIntStateOf(
-            com.slideindex.app.util.ContinuousAdjustSensitivityStore.sensitivityPercent(
+            com.slideindex.app.util.ContinuousAdjustSensitivityStore.sensitivitySteps(
                 context,
                 com.slideindex.app.util.ContinuousAdjustController.Mode.VOLUME,
             )
         )
     }
-    var brightnessSensitivityPercent by remember(context) {
+    var brightnessSteps by remember(context) {
         mutableIntStateOf(
-            com.slideindex.app.util.ContinuousAdjustSensitivityStore.sensitivityPercent(
+            com.slideindex.app.util.ContinuousAdjustSensitivityStore.sensitivitySteps(
                 context,
                 com.slideindex.app.util.ContinuousAdjustController.Mode.BRIGHTNESS,
             )
@@ -651,26 +651,27 @@ fun ActionDetailScreen(
                             },
                         )
                         add(
-                            settingsCardScopeItem("volume-sensitivity-percent") {
+                            settingsCardScopeItem("volume-steps") {
                                 SettingsSliderRow(
-                                    title = stringResource(R.string.adjust_sensitivity_percent_title),
-                                    value = volumeSensitivityPercent.toFloat(),
+                                    title = stringResource(R.string.adjust_steps_title),
+                                    summary = stringResource(R.string.adjust_steps_desc),
+                                    value = volumeSteps.toFloat(),
                                     valueRange =
-                                        com.slideindex.app.util.ContinuousAdjustSensitivityStore.MIN_SENSITIVITY_PERCENT.toFloat()..
-                                            com.slideindex.app.util.ContinuousAdjustSensitivityStore.MAX_SENSITIVITY_PERCENT.toFloat(),
+                                        com.slideindex.app.util.ContinuousAdjustSensitivityStore.MIN_STEPS.toFloat()..
+                                            com.slideindex.app.util.ContinuousAdjustSensitivityStore.MAX_STEPS.toFloat(),
                                     steps =
-                                        com.slideindex.app.util.ContinuousAdjustSensitivityStore.MAX_SENSITIVITY_PERCENT -
-                                            com.slideindex.app.util.ContinuousAdjustSensitivityStore.MIN_SENSITIVITY_PERCENT - 1,
+                                        com.slideindex.app.util.ContinuousAdjustSensitivityStore.MAX_STEPS -
+                                            com.slideindex.app.util.ContinuousAdjustSensitivityStore.MIN_STEPS - 1,
                                     enabled = volumeFollowBar,
                                     label = stringResource(
-                                        R.string.adjust_sensitivity_percent_value,
-                                        volumeSensitivityPercent,
+                                        R.string.adjust_steps_value,
+                                        volumeSteps,
                                     ),
-                                    formatLabel = { "${it.roundToInt()}%" },
+                                    formatLabel = { "${it.roundToInt()} 级" },
                                     onValueChange = { value ->
                                         val next = value.roundToInt()
-                                        volumeSensitivityPercent = next
-                                        com.slideindex.app.util.ContinuousAdjustSensitivityStore.setSensitivityPercent(
+                                        volumeSteps = next
+                                        com.slideindex.app.util.ContinuousAdjustSensitivityStore.setSensitivitySteps(
                                             context,
                                             com.slideindex.app.util.ContinuousAdjustController.Mode.VOLUME,
                                             next,
@@ -721,26 +722,27 @@ fun ActionDetailScreen(
                             },
                         )
                         add(
-                            settingsCardScopeItem("brightness-sensitivity-percent") {
+                            settingsCardScopeItem("brightness-steps") {
                                 SettingsSliderRow(
-                                    title = stringResource(R.string.adjust_sensitivity_percent_title),
-                                    value = brightnessSensitivityPercent.toFloat(),
+                                    title = stringResource(R.string.adjust_steps_title),
+                                    summary = stringResource(R.string.adjust_steps_desc),
+                                    value = brightnessSteps.toFloat(),
                                     valueRange =
-                                        com.slideindex.app.util.ContinuousAdjustSensitivityStore.MIN_SENSITIVITY_PERCENT.toFloat()..
-                                            com.slideindex.app.util.ContinuousAdjustSensitivityStore.MAX_SENSITIVITY_PERCENT.toFloat(),
+                                        com.slideindex.app.util.ContinuousAdjustSensitivityStore.MIN_STEPS.toFloat()..
+                                            com.slideindex.app.util.ContinuousAdjustSensitivityStore.MAX_STEPS.toFloat(),
                                     steps =
-                                        com.slideindex.app.util.ContinuousAdjustSensitivityStore.MAX_SENSITIVITY_PERCENT -
-                                            com.slideindex.app.util.ContinuousAdjustSensitivityStore.MIN_SENSITIVITY_PERCENT - 1,
+                                        com.slideindex.app.util.ContinuousAdjustSensitivityStore.MAX_STEPS -
+                                            com.slideindex.app.util.ContinuousAdjustSensitivityStore.MIN_STEPS - 1,
                                     enabled = brightnessFollowBar,
                                     label = stringResource(
-                                        R.string.adjust_sensitivity_percent_value,
-                                        brightnessSensitivityPercent,
+                                        R.string.adjust_steps_value,
+                                        brightnessSteps,
                                     ),
-                                    formatLabel = { "${it.roundToInt()}%" },
+                                    formatLabel = { "${it.roundToInt()} 级" },
                                     onValueChange = { value ->
                                         val next = value.roundToInt()
-                                        brightnessSensitivityPercent = next
-                                        com.slideindex.app.util.ContinuousAdjustSensitivityStore.setSensitivityPercent(
+                                        brightnessSteps = next
+                                        com.slideindex.app.util.ContinuousAdjustSensitivityStore.setSensitivitySteps(
                                             context,
                                             com.slideindex.app.util.ContinuousAdjustController.Mode.BRIGHTNESS,
                                             next,

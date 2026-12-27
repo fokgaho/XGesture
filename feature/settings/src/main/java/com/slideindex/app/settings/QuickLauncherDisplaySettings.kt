@@ -90,10 +90,10 @@ data class QuickLauncherDisplaySettings(
     val volumeBarSensitivityFollowBar: Boolean = true,
     /** 亮度条滑动灵敏度是否跟随条长（旧合并开关不传时作为兜底）。 */
     val brightnessBarSensitivityFollowBar: Boolean = true,
-    /** 音量条滑动灵敏度百分比（100 = 整条对应 0→100%，0 = 不随滑动改变，200 = 翻倍）。 */
-    val volumeBarSensitivityPercent: Int = DEFAULT_BAR_SENSITIVITY_PERCENT,
-    /** 亮度条滑动灵敏度百分比。 */
-    val brightnessBarSensitivityPercent: Int = DEFAULT_BAR_SENSITIVITY_PERCENT,
+    /** 音量条调节级数（0 = 不分级连续；N = 0→100% 均分 N 级，每档 1/N）。 */
+    val volumeBarSteps: Int = DEFAULT_BAR_STEPS,
+    /** 亮度条调节级数。 */
+    val brightnessBarSteps: Int = DEFAULT_BAR_STEPS,
     /** 方案 B（固定距离）下滑完 0→100% 需要的手指位移（dp）。 */
     val volumeBrightnessBarDragFullRangeDp: Int = DEFAULT_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP,
     /**
@@ -184,10 +184,10 @@ data class QuickLauncherDisplaySettings(
         /** 默认滑动全程距离 200dp。 */
         const val DEFAULT_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP = 200
 
-        /** 条面板滑动灵敏度百分比范围（0-200，100 = 整条对应 0→100%）。 */
-        const val MIN_BAR_SENSITIVITY_PERCENT = 0
-        const val MAX_BAR_SENSITIVITY_PERCENT = 200
-        const val DEFAULT_BAR_SENSITIVITY_PERCENT = 100
+        /** 条面板调节级数范围（0-200，0 = 连续，100 = 每档 1%）。 */
+        const val MIN_BAR_STEPS = 0
+        const val MAX_BAR_STEPS = 200
+        const val DEFAULT_BAR_STEPS = 100
 
         fun coerceIconShape(shape: Int): Int = when (shape) {
             ICON_SHAPE_CIRCLE, ICON_SHAPE_ADAPTIVE -> shape
@@ -280,14 +280,14 @@ data class QuickLauncherDisplaySettings(
                     prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_BRIGHTNESS_BAR_SENSITIVITY_FOLLOW_BAR]
                         ?: prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BARS_SENSITIVITY_FOLLOW_BAR]
                         ?: true,
-                volumeBarSensitivityPercent =
-                    (prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BAR_SENSITIVITY_PERCENT]
-                        ?: DEFAULT_BAR_SENSITIVITY_PERCENT)
-                        .coerceIn(MIN_BAR_SENSITIVITY_PERCENT, MAX_BAR_SENSITIVITY_PERCENT),
-                brightnessBarSensitivityPercent =
-                    (prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_BRIGHTNESS_BAR_SENSITIVITY_PERCENT]
-                        ?: DEFAULT_BAR_SENSITIVITY_PERCENT)
-                        .coerceIn(MIN_BAR_SENSITIVITY_PERCENT, MAX_BAR_SENSITIVITY_PERCENT),
+                volumeBarSteps =
+                    (prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BAR_STEPS]
+                        ?: DEFAULT_BAR_STEPS)
+                        .coerceIn(MIN_BAR_STEPS, MAX_BAR_STEPS),
+                brightnessBarSteps =
+                    (prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_BRIGHTNESS_BAR_STEPS]
+                        ?: DEFAULT_BAR_STEPS)
+                        .coerceIn(MIN_BAR_STEPS, MAX_BAR_STEPS),
                 volumeBrightnessBarDragFullRangeDp =
                     (prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP]
                         ?: DEFAULT_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP)

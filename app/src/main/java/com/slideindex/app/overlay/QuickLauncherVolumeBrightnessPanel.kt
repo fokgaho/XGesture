@@ -22,6 +22,7 @@ import com.slideindex.app.util.BrightnessControlHelper
 import com.slideindex.app.util.ContinuousAdjustController
 import com.slideindex.app.util.GestureActionIconBitmap
 import com.slideindex.app.util.VolumeControlHelper
+import kotlin.math.roundToInt
 
 /**
  * 独立于快速启动器面板的「亮度 / 音量条面板」（竖向版）。
@@ -529,13 +530,13 @@ internal class QuickLauncherVolumeBrightnessPanel(
         }
     }
 
-    /** 跟随条长时的灵敏度百分比（100 = 整条对应 0→100%，0 = 不随滑动改变，200 = 翻倍）。 */
-    private fun sensitivityPercent(target: StripTarget?): Int {
+    /** 调节级数（0 = 不分级连续；N = 0→100% 均分 N 级，每档 1/N）。 */
+    private fun stepsFor(target: StripTarget?): Int {
         val display = host.settings().quickLauncherDisplay
         return when (target) {
-            StripTarget.BRIGHTNESS -> display.brightnessBarSensitivityPercent
-            StripTarget.VOLUME -> display.volumeBarSensitivityPercent
-            null -> QuickLauncherDisplaySettings.DEFAULT_BAR_SENSITIVITY_PERCENT
+            StripTarget.BRIGHTNESS -> display.brightnessBarSteps
+            StripTarget.VOLUME -> display.volumeBarSteps
+            null -> QuickLauncherDisplaySettings.DEFAULT_BAR_STEPS
         }
     }
 
@@ -567,11 +568,8 @@ internal class QuickLauncherVolumeBrightnessPanel(
             dragTarget = target
             dragStartY = localY
             dragStartFraction = fractionFor(target)
-            val percent = sensitivityPercent(target)
-            dragFullRangePx = if (percent <= 0) {
-                Float.MAX_VALUE
-            } else if (followBarSensitivity(target)) {
-                barRect(rect, row).height().coerceAtLeast(1f) * 100f / percent
+            dragFullRangePx = if (followBarSensitivity(target)) {
+                barRect(rect, row).height().coerceAtLeast(1f)
             } else {
                 host.dp(
                     host.settings().quickLauncherDisplay.volumeBrightnessBarDragFullRangeDp.toFloat()
@@ -620,8 +618,14 @@ internal class QuickLauncherVolumeBrightnessPanel(
             if (kotlin.math.abs(localY - dragStartY) < host.dp(DRAG_SLOP_DP)) return true
             dragMoved = true
         }
-        val fraction = (dragStartFraction + (dragStartY - localY) / dragFullRangePx)
+        val rawFraction = (dragStartFraction + (dragStartY - localY) / dragFullRangePx)
             .coerceIn(0f, 1f)
+        val steps = stepsFor(target)
+        val fraction = if (steps > 0) {
+            (rawFraction * steps).roundToInt() / steps.toFloat()
+        } else {
+            rawFraction
+        }
         when (target) {
             StripTarget.BRIGHTNESS -> {
                 brightnessFraction = fraction

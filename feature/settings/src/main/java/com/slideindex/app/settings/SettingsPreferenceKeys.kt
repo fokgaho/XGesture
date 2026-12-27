@@ -259,11 +259,11 @@ internal object SettingsPreferenceKeys {
     /** 条面板亮度条滑动灵敏度是否跟随条长（见 [QuickLauncherDisplaySettings.brightnessBarSensitivityFollowBar]）。 */
     val QUICK_LAUNCHER_BRIGHTNESS_BAR_SENSITIVITY_FOLLOW_BAR =
         booleanPreferencesKey("quick_launcher_brightness_bar_sensitivity_follow_bar")
-    /** 条面板音量条滑动灵敏度百分比（0-200，见 [QuickLauncherDisplaySettings.volumeBarSensitivityPercent]）。 */
-    val QUICK_LAUNCHER_VOLUME_BAR_SENSITIVITY_PERCENT =
+    /** 条面板音量条调节级数（0-200，见 [QuickLauncherDisplaySettings.volumeBarSteps]；复用历史键名兼容旧值）。 */
+    val QUICK_LAUNCHER_VOLUME_BAR_STEPS =
         intPreferencesKey("quick_launcher_volume_bar_sensitivity_percent")
-    /** 条面板亮度条滑动灵敏度百分比（0-200，见 [QuickLauncherDisplaySettings.brightnessBarSensitivityPercent]）。 */
-    val QUICK_LAUNCHER_BRIGHTNESS_BAR_SENSITIVITY_PERCENT =
+    /** 条面板亮度条调节级数（0-200，见 [QuickLauncherDisplaySettings.brightnessBarSteps]；复用历史键名兼容旧值）。 */
+    val QUICK_LAUNCHER_BRIGHTNESS_BAR_STEPS =
         intPreferencesKey("quick_launcher_brightness_bar_sensitivity_percent")
     /** 条面板固定距离模式的滑动全程距离（dp，见 [QuickLauncherDisplaySettings.volumeBrightnessBarDragFullRangeDp]）。 */
     val QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP =

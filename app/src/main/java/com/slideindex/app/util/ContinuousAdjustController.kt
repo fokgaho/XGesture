@@ -7,6 +7,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * 亮度 / 音量的连续调节控制器。
@@ -152,17 +153,20 @@ class ContinuousAdjustController(
 
     private fun fractionFor(mode: Mode, rawY: Float): Float {
         if (anchorRawY.isNaN()) return baselineFraction
-        val percent = ContinuousAdjustSensitivityStore.sensitivityPercent(appContext, mode)
-        if (percent <= 0) return baselineFraction
         val fixedSpan = appContext.resources.displayMetrics.heightPixels
             .coerceAtLeast(1) * DRAG_SPAN_SCREEN_FRACTION
         val span = if (ContinuousAdjustSensitivityStore.followBar(appContext, mode)) {
-            barTrackSpanPx() * 100f / percent
+            barTrackSpanPx()
         } else {
             fixedSpan
         }
-        return (baselineFraction + (anchorRawY - rawY) / span).coerceIn(0f, 1f)
+        val raw = (baselineFraction + (anchorRawY - rawY) / span).coerceIn(0f, 1f)
+        return quantizeSteps(raw, ContinuousAdjustSensitivityStore.sensitivitySteps(appContext, mode))
     }
+
+    /** 0 = 连续；N = 均分为 N 级，每档 1/N。 */
+    private fun quantizeSteps(fraction: Float, steps: Int): Float =
+        if (steps > 0) (fraction * steps).roundToInt() / steps.toFloat() else fraction
 
     /** 调节面板主条轨道高度：与 [AdjustLevelIndicatorLayoutEngine.layout] 中 track 保持一致。 */
     private fun barTrackSpanPx(): Float {
