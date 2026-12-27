@@ -6,6 +6,7 @@ import com.slideindex.app.diagnostic.EdgeDiag
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.jvm.Volatile
 import kotlin.math.abs
 
 /**
