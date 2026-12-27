@@ -7383,11 +7383,6 @@ or revoke permanent Root for Shell in APatch.</string>
     <string name="quick_launcher_volume_brightness_bars_sensitivity_follow_bar_desc">On: dragging across the full bar height covers 0–100% (default). Off: use a fixed drag distance regardless of bar length.</string>
     <string name="quick_launcher_volume_brightness_bar_drag_full_range">Full-range drag distance</string>
     <string name="quick_launcher_volume_brightness_bar_drag_full_range_value">%1$d dp</string>
-    <string name="adjust_steps_title">Adjustment steps</string>
-    <string name="adjust_steps_value">%1$d steps</string>
-    <string name="adjust_steps_desc">0 = continuous; N = N evenly spaced levels (e.g. 100 = 1% per step).</string>
-    <string name="quick_launcher_volume_bar_sensitivity_follow_bar">Volume bar sensitivity follows bar length</string>
-    <string name="quick_launcher_brightness_bar_sensitivity_follow_bar">Brightness bar sensitivity follows bar length</string>
-    <string name="quick_launcher_volume_bar_steps">Volume bar adjustment steps</string>
-    <string name="quick_launcher_brightness_bar_steps">Brightness bar adjustment steps</string>
+    <string name="volume_sync_algorithm_title">Volume sync algorithm</string>
+    <string name="volume_sync_algorithm_desc">On: follow the system 150-level scale with readback correction and inertia smoothing. Off: plain linear mapping.</string>
 </resources>

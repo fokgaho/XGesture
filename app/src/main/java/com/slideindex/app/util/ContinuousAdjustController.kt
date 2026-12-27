@@ -7,7 +7,6 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 /**
  * 亮度 / 音量的连续调节控制器。
@@ -35,6 +34,7 @@ class ContinuousAdjustController(
     private var activeMode: Mode? = null
     private var anchorRawY = Float.NaN
     private var baselineFraction = 0f
+    @Volatile
     private var lastFraction = Float.NaN
     private var lastCommittedFraction = Float.NaN
     private var lastWriteWasDuringGesture = false
@@ -155,18 +155,10 @@ class ContinuousAdjustController(
         if (anchorRawY.isNaN()) return baselineFraction
         val fixedSpan = appContext.resources.displayMetrics.heightPixels
             .coerceAtLeast(1) * DRAG_SPAN_SCREEN_FRACTION
-        val span = if (ContinuousAdjustSensitivityStore.followBar(appContext, mode)) {
-            barTrackSpanPx()
-        } else {
-            fixedSpan
-        }
-        val raw = (baselineFraction + (anchorRawY - rawY) / span).coerceIn(0f, 1f)
-        return quantizeSteps(raw, ContinuousAdjustSensitivityStore.sensitivitySteps(appContext, mode))
+        // 亮度沿用作者原版固定距离；音量按整条轨道高度换算（系统 150 级线性映射）。
+        val span = if (mode == Mode.VOLUME) barTrackSpanPx() else fixedSpan
+        return (baselineFraction + (anchorRawY - rawY) / span).coerceIn(0f, 1f)
     }
-
-    /** 0 = 连续；N = 均分为 N 级，每档 1/N。 */
-    private fun quantizeSteps(fraction: Float, steps: Int): Float =
-        if (steps > 0) (fraction * steps).roundToInt() / steps.toFloat() else fraction
 
     /** 调节面板主条轨道高度：与 [AdjustLevelIndicatorLayoutEngine.layout] 中 track 保持一致。 */
     private fun barTrackSpanPx(): Float {
@@ -211,7 +203,13 @@ class ContinuousAdjustController(
                     EdgeDiag.log("volume", "写入抛异常 ${it.javaClass.simpleName}: ${it.message}") // i18n-ignore
                 }
                 maybeFlushVolumeTrace()
-                if (pendingVolumeFraction.get() == null) break
+                if (pendingVolumeFraction.get() == null) {
+                    // 同步算法开：按系统 150 级回读真实音量校正内部状态，避免显示与系统脱节。
+                    if (VolumeSyncAlgorithmStore.isEnabled(appContext)) {
+                        lastFraction = readCurrentFraction(Mode.VOLUME)
+                    }
+                    break
+                }
             }
         } finally {
             volumeWriteRunning.set(false)

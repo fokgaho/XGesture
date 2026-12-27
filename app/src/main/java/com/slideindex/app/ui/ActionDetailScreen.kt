@@ -183,37 +183,8 @@ fun ActionDetailScreen(
     var volumePanelVisible by remember(context) {
         mutableStateOf(com.slideindex.app.util.VolumeAdjustPanelStore.isPanelVisible(context))
     }
-    var volumeFollowBar by remember(context) {
-        mutableStateOf(
-            com.slideindex.app.util.ContinuousAdjustSensitivityStore.followBar(
-                context,
-                com.slideindex.app.util.ContinuousAdjustController.Mode.VOLUME,
-            )
-        )
-    }
-    var brightnessFollowBar by remember(context) {
-        mutableStateOf(
-            com.slideindex.app.util.ContinuousAdjustSensitivityStore.followBar(
-                context,
-                com.slideindex.app.util.ContinuousAdjustController.Mode.BRIGHTNESS,
-            )
-        )
-    }
-    var volumeSteps by remember(context) {
-        mutableIntStateOf(
-            com.slideindex.app.util.ContinuousAdjustSensitivityStore.sensitivitySteps(
-                context,
-                com.slideindex.app.util.ContinuousAdjustController.Mode.VOLUME,
-            )
-        )
-    }
-    var brightnessSteps by remember(context) {
-        mutableIntStateOf(
-            com.slideindex.app.util.ContinuousAdjustSensitivityStore.sensitivitySteps(
-                context,
-                com.slideindex.app.util.ContinuousAdjustController.Mode.BRIGHTNESS,
-            )
-        )
+    var volumeSyncAlgorithm by remember(context) {
+        mutableStateOf(com.slideindex.app.util.VolumeSyncAlgorithmStore.isEnabled(context))
     }
     var remindMinutes by rememberSaveable(action.type) { mutableIntStateOf(5) }
     var pageScroll by remember(context) { mutableStateOf(PageScrollPrefs.read(context)) }
@@ -629,52 +600,17 @@ fun ActionDetailScreen(
                     }
                     entry.type == GestureActionType.ADJUST_VOLUME -> {
                         add(
-                            settingsCardScopeItem("volume-sensitivity-follow-bar") {
+                            settingsCardScopeItem("volume-sync-algorithm") {
                                 SettingSwitchRow(
-                                    title = stringResource(
-                                        R.string.quick_launcher_volume_brightness_bars_sensitivity_follow_bar
-                                    ),
-                                    subtitle = stringResource(
-                                        R.string.quick_launcher_volume_brightness_bars_sensitivity_follow_bar_desc
-                                    ),
-                                    checked = volumeFollowBar,
+                                    title = stringResource(R.string.volume_sync_algorithm_title),
+                                    subtitle = stringResource(R.string.volume_sync_algorithm_desc),
+                                    checked = volumeSyncAlgorithm,
                                     enabled = true,
                                     onCheckedChange = {
-                                        volumeFollowBar = it
-                                        com.slideindex.app.util.ContinuousAdjustSensitivityStore.setFollowBar(
+                                        volumeSyncAlgorithm = it
+                                        com.slideindex.app.util.VolumeSyncAlgorithmStore.setEnabled(
                                             context,
-                                            com.slideindex.app.util.ContinuousAdjustController.Mode.VOLUME,
                                             it,
-                                        )
-                                    },
-                                )
-                            },
-                        )
-                        add(
-                            settingsCardScopeItem("volume-steps") {
-                                SettingsSliderRow(
-                                    title = stringResource(R.string.adjust_steps_title),
-                                    summary = stringResource(R.string.adjust_steps_desc),
-                                    value = volumeSteps.toFloat(),
-                                    valueRange =
-                                        com.slideindex.app.util.ContinuousAdjustSensitivityStore.MIN_STEPS.toFloat()..
-                                            com.slideindex.app.util.ContinuousAdjustSensitivityStore.MAX_STEPS.toFloat(),
-                                    steps =
-                                        com.slideindex.app.util.ContinuousAdjustSensitivityStore.MAX_STEPS -
-                                            com.slideindex.app.util.ContinuousAdjustSensitivityStore.MIN_STEPS - 1,
-                                    enabled = volumeFollowBar,
-                                    label = stringResource(
-                                        R.string.adjust_steps_value,
-                                        volumeSteps,
-                                    ),
-                                    formatLabel = { "${it.roundToInt()} 级" },
-                                    onValueChange = { value ->
-                                        val next = value.roundToInt()
-                                        volumeSteps = next
-                                        com.slideindex.app.util.ContinuousAdjustSensitivityStore.setSensitivitySteps(
-                                            context,
-                                            com.slideindex.app.util.ContinuousAdjustController.Mode.VOLUME,
-                                            next,
                                         )
                                     },
                                 )
@@ -699,58 +635,6 @@ fun ActionDetailScreen(
                         )
                     }
                     entry.type == GestureActionType.ADJUST_BRIGHTNESS -> {
-                        add(
-                            settingsCardScopeItem("brightness-sensitivity-follow-bar") {
-                                SettingSwitchRow(
-                                    title = stringResource(
-                                        R.string.quick_launcher_volume_brightness_bars_sensitivity_follow_bar
-                                    ),
-                                    subtitle = stringResource(
-                                        R.string.quick_launcher_volume_brightness_bars_sensitivity_follow_bar_desc
-                                    ),
-                                    checked = brightnessFollowBar,
-                                    enabled = true,
-                                    onCheckedChange = {
-                                        brightnessFollowBar = it
-                                        com.slideindex.app.util.ContinuousAdjustSensitivityStore.setFollowBar(
-                                            context,
-                                            com.slideindex.app.util.ContinuousAdjustController.Mode.BRIGHTNESS,
-                                            it,
-                                        )
-                                    },
-                                )
-                            },
-                        )
-                        add(
-                            settingsCardScopeItem("brightness-steps") {
-                                SettingsSliderRow(
-                                    title = stringResource(R.string.adjust_steps_title),
-                                    summary = stringResource(R.string.adjust_steps_desc),
-                                    value = brightnessSteps.toFloat(),
-                                    valueRange =
-                                        com.slideindex.app.util.ContinuousAdjustSensitivityStore.MIN_STEPS.toFloat()..
-                                            com.slideindex.app.util.ContinuousAdjustSensitivityStore.MAX_STEPS.toFloat(),
-                                    steps =
-                                        com.slideindex.app.util.ContinuousAdjustSensitivityStore.MAX_STEPS -
-                                            com.slideindex.app.util.ContinuousAdjustSensitivityStore.MIN_STEPS - 1,
-                                    enabled = brightnessFollowBar,
-                                    label = stringResource(
-                                        R.string.adjust_steps_value,
-                                        brightnessSteps,
-                                    ),
-                                    formatLabel = { "${it.roundToInt()} 级" },
-                                    onValueChange = { value ->
-                                        val next = value.roundToInt()
-                                        brightnessSteps = next
-                                        com.slideindex.app.util.ContinuousAdjustSensitivityStore.setSensitivitySteps(
-                                            context,
-                                            com.slideindex.app.util.ContinuousAdjustController.Mode.BRIGHTNESS,
-                                            next,
-                                        )
-                                    },
-                                )
-                            },
-                        )
                         add(
                             settingsCardScopeItem("brightness-curve") {
                                 SettingDropdownRow(

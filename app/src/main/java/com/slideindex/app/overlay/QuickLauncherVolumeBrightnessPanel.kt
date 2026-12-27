@@ -22,7 +22,7 @@ import com.slideindex.app.util.BrightnessControlHelper
 import com.slideindex.app.util.ContinuousAdjustController
 import com.slideindex.app.util.GestureActionIconBitmap
 import com.slideindex.app.util.VolumeControlHelper
-import kotlin.math.roundToInt
+import kotlin.math.abs
 
 /**
  * 独立于快速启动器面板的「亮度 / 音量条面板」（竖向版）。
@@ -54,6 +54,9 @@ internal class QuickLauncherVolumeBrightnessPanel(
 
         /** 认定为「开始滑动」的最小位移（dp）；阈值内的小抖动不改数值。 */
         private const val DRAG_SLOP_DP = 8f
+        /** 音量条惯性平滑参数：欠阻尼弹簧，快划时同方向轻微过冲再收敛到系统真实值。 */
+        private const val INERTIA_STIFFNESS = 0.22f
+        private const val INERTIA_DAMPING = 0.80f
     }
 
     /** 设置开关：库 → 快速启动器 → 外观里的「音量条/亮度条面板」。 */
@@ -108,6 +111,48 @@ internal class QuickLauncherVolumeBrightnessPanel(
     // ---------------- 状态 ----------------
     private var brightnessFraction = 0.5f
     private var volumeFraction = 0.5f
+    /** 音量条惯性平滑显示值（算法开时用于绘制，快划时与系统音量条同向惯性一致）。 */
+    private var volumeDisplayFraction = 0.5f
+    private var volumeDisplayVelocity = 0f
+    private var volumeInertiaRunning = false
+    private val volumeInertiaTick = object : Runnable {
+        override fun run() {
+            if (!com.slideindex.app.util.VolumeSyncAlgorithmStore.isEnabled(appContext)) {
+                volumeInertiaRunning = false
+                volumeDisplayFraction = volumeFraction
+                volumeDisplayVelocity = 0f
+                host.invalidate()
+                return
+            }
+            val diff = volumeFraction - volumeDisplayFraction
+            volumeDisplayVelocity = (volumeDisplayVelocity + diff * INERTIA_STIFFNESS) * INERTIA_DAMPING
+            volumeDisplayFraction = (volumeDisplayFraction + volumeDisplayVelocity).coerceIn(0f, 1f)
+            host.invalidate()
+            if (abs(diff) > 0.0005f || abs(volumeDisplayVelocity) > 0.0005f) {
+                mainHandler.postDelayed(this, 16L)
+            } else {
+                volumeDisplayFraction = volumeFraction
+                volumeDisplayVelocity = 0f
+                volumeInertiaRunning = false
+                host.invalidate()
+            }
+        }
+    }
+
+    private fun startVolumeInertia() {
+        if (!com.slideindex.app.util.VolumeSyncAlgorithmStore.isEnabled(appContext)) {
+            volumeInertiaRunning = false
+            volumeDisplayFraction = volumeFraction
+            volumeDisplayVelocity = 0f
+            host.invalidate()
+            return
+        }
+        if (!volumeInertiaRunning) {
+            volumeInertiaRunning = true
+            mainHandler.post(volumeInertiaTick)
+        }
+    }
+
     private var brightnessUserAdjusting = false
     private var dragTarget: StripTarget? = null
 
@@ -163,6 +208,8 @@ internal class QuickLauncherVolumeBrightnessPanel(
         brightnessFraction = BrightnessControlHelper.readBrightnessFraction(appContext)
         volumeFraction = host.actionExecutor()
             .readVolumeFraction(VolumeControlHelper.Stream.MEDIA)
+        if (!volumeInertiaRunning) volumeDisplayFraction = volumeFraction
+        else startVolumeInertia()
         host.invalidate()
     }
 
@@ -175,7 +222,12 @@ internal class QuickLauncherVolumeBrightnessPanel(
                 if (streamType == AudioManager.STREAM_MUSIC) {
                     volumeFraction = host.actionExecutor()
                         .readVolumeFraction(VolumeControlHelper.Stream.MEDIA)
-                    host.invalidate()
+                    if (com.slideindex.app.util.VolumeSyncAlgorithmStore.isEnabled(appContext)) {
+                        startVolumeInertia()
+                    } else {
+                        volumeDisplayFraction = volumeFraction
+                        host.invalidate()
+                    }
                 }
             }
         }
@@ -348,8 +400,11 @@ internal class QuickLauncherVolumeBrightnessPanel(
         drawIconFor(canvas, bottomBar, bottomTarget, bottomFraction)
     }
 
-    private fun fractionFor(target: StripTarget): Float =
-        if (target == StripTarget.BRIGHTNESS) brightnessFraction else volumeFraction
+    private fun fractionFor(target: StripTarget): Float = when {
+        target == StripTarget.BRIGHTNESS -> brightnessFraction
+        com.slideindex.app.util.VolumeSyncAlgorithmStore.isEnabled(appContext) -> volumeDisplayFraction
+        else -> volumeFraction
+    }
 
     /**
      * 面板底：与快速启动器面板同款毛玻璃材质（[OverlayMaterialSpec] 的模糊半径、着色、
@@ -520,26 +575,6 @@ internal class QuickLauncherVolumeBrightnessPanel(
     private var dragFullRangePx = 1f
     private var dragMoved = false
 
-    /** 滑动灵敏度是否跟随条长：按音量/亮度条各自独立设置。 */
-    private fun followBarSensitivity(target: StripTarget?): Boolean {
-        val display = host.settings().quickLauncherDisplay
-        return when (target) {
-            StripTarget.BRIGHTNESS -> display.brightnessBarSensitivityFollowBar
-            StripTarget.VOLUME -> display.volumeBarSensitivityFollowBar
-            null -> display.volumeBrightnessBarsSensitivityFollowBar
-        }
-    }
-
-    /** 调节级数（0 = 不分级连续；N = 0→100% 均分 N 级，每档 1/N）。 */
-    private fun stepsFor(target: StripTarget?): Int {
-        val display = host.settings().quickLauncherDisplay
-        return when (target) {
-            StripTarget.BRIGHTNESS -> display.brightnessBarSteps
-            StripTarget.VOLUME -> display.volumeBarSteps
-            null -> QuickLauncherDisplaySettings.DEFAULT_BAR_STEPS
-        }
-    }
-
     /**
      * 消费条面板区域内的触摸（**仅滑动**）：
      * - 只有从条面板内按下的手势才归条面板，面板外按下后滑进来的 MOVE / UP 一律放行；
@@ -565,15 +600,20 @@ internal class QuickLauncherVolumeBrightnessPanel(
             val row = if (localY < rect.top + rect.height() / 2f) 0 else 1
             val target = targetForRow(row)
             refresh()
+            // 拖动开始先把惯性显示值对齐真实音量，避免手指起点和视觉起点错位。
+            volumeDisplayFraction = volumeFraction
+            volumeDisplayVelocity = 0f
+            volumeInertiaRunning = false
             dragTarget = target
             dragStartY = localY
             dragStartFraction = fractionFor(target)
-            dragFullRangePx = if (followBarSensitivity(target)) {
-                barRect(rect, row).height().coerceAtLeast(1f)
+            val display = host.settings().quickLauncherDisplay
+            dragFullRangePx = if (target == StripTarget.BRIGHTNESS &&
+                !display.volumeBrightnessBarsSensitivityFollowBar
+            ) {
+                host.dp(display.volumeBrightnessBarDragFullRangeDp.toFloat()).coerceAtLeast(1f)
             } else {
-                host.dp(
-                    host.settings().quickLauncherDisplay.volumeBrightnessBarDragFullRangeDp.toFloat()
-                ).coerceAtLeast(1f)
+                barRect(rect, row).height().coerceAtLeast(1f)
             }
             dragMoved = false
             return true
@@ -606,6 +646,14 @@ internal class QuickLauncherVolumeBrightnessPanel(
                             volumeFraction,
                         )
                     }
+                    if (com.slideindex.app.util.VolumeSyncAlgorithmStore.isEnabled(appContext)) {
+                        volumeFraction = host.actionExecutor()
+                            .readVolumeFraction(VolumeControlHelper.Stream.MEDIA)
+                        startVolumeInertia()
+                    } else {
+                        volumeDisplayFraction = volumeFraction
+                        host.invalidate()
+                    }
                 }
                 null -> Unit
             }
@@ -618,14 +666,8 @@ internal class QuickLauncherVolumeBrightnessPanel(
             if (kotlin.math.abs(localY - dragStartY) < host.dp(DRAG_SLOP_DP)) return true
             dragMoved = true
         }
-        val rawFraction = (dragStartFraction + (dragStartY - localY) / dragFullRangePx)
+        val fraction = (dragStartFraction + (dragStartY - localY) / dragFullRangePx)
             .coerceIn(0f, 1f)
-        val steps = stepsFor(target)
-        val fraction = if (steps > 0) {
-            (rawFraction * steps).roundToInt() / steps.toFloat()
-        } else {
-            rawFraction
-        }
         when (target) {
             StripTarget.BRIGHTNESS -> {
                 brightnessFraction = fraction
@@ -636,8 +678,17 @@ internal class QuickLauncherVolumeBrightnessPanel(
                 )
             }
             StripTarget.VOLUME -> {
-                volumeFraction = fraction
+                val algorithm = com.slideindex.app.util.VolumeSyncAlgorithmStore.isEnabled(appContext)
                 continuousAdjust.setFraction(ContinuousAdjustController.Mode.VOLUME, fraction)
+                if (algorithm) {
+                    // 按系统 150 级回读真实音量，校正目标值并用惯性平滑跟进。
+                    volumeFraction = host.actionExecutor()
+                        .readVolumeFraction(VolumeControlHelper.Stream.MEDIA)
+                    startVolumeInertia()
+                } else {
+                    volumeFraction = fraction
+                    volumeDisplayFraction = fraction
+                }
             }
         }
         host.invalidate()

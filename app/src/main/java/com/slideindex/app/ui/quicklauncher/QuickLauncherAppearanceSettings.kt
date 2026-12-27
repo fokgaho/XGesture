@@ -1,6 +1,11 @@
 package com.slideindex.app.ui.quicklauncher
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.slideindex.app.R
 import com.slideindex.app.overlay.layout.PanelIconShape
@@ -19,6 +24,10 @@ fun quickLauncherAppearanceCardItems(
     enabled: Boolean,
     onDisplayChange: (QuickLauncherDisplaySettings) -> Unit,
 ): List<CardItem> {
+    val context = LocalContext.current
+    var volumeSyncAlgorithm by remember(context) {
+        mutableStateOf(com.slideindex.app.util.VolumeSyncAlgorithmStore.isEnabled(context))
+    }
     return buildList {
         add(
             settingsCardScopeItem("show-toolbar") {
@@ -338,77 +347,28 @@ fun quickLauncherVolumeBrightnessCardItems(
             },
         )
         add(
-            settingsCardScopeItem("volume-brightness-bar-volume-sensitivity-follow-bar") {
+            settingsCardScopeItem("volume-sync-algorithm") {
                 MiuixSwitchRow(
-                    title = stringResource(R.string.quick_launcher_volume_bar_sensitivity_follow_bar),
-                    summary = stringResource(R.string.quick_launcher_volume_brightness_bars_sensitivity_follow_bar_desc),
-                    checked = display.volumeBarSensitivityFollowBar,
+                    title = stringResource(R.string.volume_sync_algorithm_title),
+                    summary = stringResource(R.string.volume_sync_algorithm_desc),
+                    checked = volumeSyncAlgorithm,
                     enabled = enabled && display.volumeBrightnessBarsEnabled,
                     onCheckedChange = { checked ->
-                        onDisplayChange(display.copy(volumeBarSensitivityFollowBar = checked))
+                        volumeSyncAlgorithm = checked
+                        com.slideindex.app.util.VolumeSyncAlgorithmStore.setEnabled(context, checked)
                     },
                 )
             },
         )
         add(
-            settingsCardScopeItem("volume-brightness-bar-volume-steps") {
-                SettingsSliderRow(
-                    title = stringResource(R.string.quick_launcher_volume_bar_steps),
-                    summary = stringResource(R.string.adjust_steps_desc),
-                    value = display.volumeBarSteps.toFloat(),
-                    valueRange = QuickLauncherDisplaySettings.MIN_BAR_STEPS.toFloat()..
-                        QuickLauncherDisplaySettings.MAX_BAR_STEPS.toFloat(),
-                    steps = QuickLauncherDisplaySettings.MAX_BAR_STEPS -
-                        QuickLauncherDisplaySettings.MIN_BAR_STEPS - 1,
-                    enabled = enabled && display.volumeBrightnessBarsEnabled &&
-                        display.volumeBarSensitivityFollowBar,
-                    label = stringResource(
-                        R.string.adjust_steps_value,
-                        display.volumeBarSteps,
-                    ),
-                    formatLabel = { "${it.roundToInt()} 级" },
-                    onValueChange = { value ->
-                        onDisplayChange(
-                            display.copy(volumeBarSteps = value.roundToInt())
-                        )
-                    },
-                )
-            },
-        )
-        add(
-            settingsCardScopeItem("volume-brightness-bar-brightness-sensitivity-follow-bar") {
+            settingsCardScopeItem("volume-brightness-bar-sensitivity-follow-bar") {
                 MiuixSwitchRow(
-                    title = stringResource(R.string.quick_launcher_brightness_bar_sensitivity_follow_bar),
+                    title = stringResource(R.string.quick_launcher_volume_brightness_bars_sensitivity_follow_bar),
                     summary = stringResource(R.string.quick_launcher_volume_brightness_bars_sensitivity_follow_bar_desc),
-                    checked = display.brightnessBarSensitivityFollowBar,
+                    checked = display.volumeBrightnessBarsSensitivityFollowBar,
                     enabled = enabled && display.volumeBrightnessBarsEnabled,
                     onCheckedChange = { checked ->
-                        onDisplayChange(display.copy(brightnessBarSensitivityFollowBar = checked))
-                    },
-                )
-            },
-        )
-        add(
-            settingsCardScopeItem("volume-brightness-bar-brightness-steps") {
-                SettingsSliderRow(
-                    title = stringResource(R.string.quick_launcher_brightness_bar_steps),
-                    summary = stringResource(R.string.adjust_steps_desc),
-                    value = display.brightnessBarSteps.toFloat(),
-                    valueRange = QuickLauncherDisplaySettings.MIN_BAR_STEPS.toFloat()..
-                        QuickLauncherDisplaySettings.MAX_BAR_STEPS.toFloat(),
-                    steps = QuickLauncherDisplaySettings.MAX_BAR_STEPS -
-                        QuickLauncherDisplaySettings.MIN_BAR_STEPS - 1,
-                    enabled = enabled && display.volumeBrightnessBarsEnabled &&
-                        display.brightnessBarSensitivityFollowBar,
-                    label = stringResource(
-                        R.string.adjust_steps_value,
-                        display.brightnessBarSteps,
-                    ),
-                    formatLabel = { "${it.roundToInt()} 级" },
-                    onValueChange = { value ->
-                        onDisplayChange(
-                            display.copy(brightnessBarSteps = value.roundToInt())
-                        )
+                        onDisplayChange(display.copy(volumeBrightnessBarsSensitivityFollowBar = checked))
                     },
                 )
             },
@@ -423,8 +383,7 @@ fun quickLauncherVolumeBrightnessCardItems(
                     steps = (QuickLauncherDisplaySettings.MAX_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP -
                         QuickLauncherDisplaySettings.MIN_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP) / 10 - 1,
                     enabled = enabled && display.volumeBrightnessBarsEnabled &&
-                        !display.volumeBarSensitivityFollowBar &&
-                        !display.brightnessBarSensitivityFollowBar,
+                        !display.volumeBrightnessBarsSensitivityFollowBar,
                     label = stringResource(
                         R.string.quick_launcher_volume_brightness_bar_drag_full_range_value,
                         display.volumeBrightnessBarDragFullRangeDp,

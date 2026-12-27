@@ -86,14 +86,6 @@ data class QuickLauncherDisplaySettings(
      * 关 = 方案 B，按固定距离（[volumeBrightnessBarDragFullRangeDp]）换算，手感与条长无关。
      */
     val volumeBrightnessBarsSensitivityFollowBar: Boolean = true,
-    /** 音量条滑动灵敏度是否跟随条长（旧合并开关不传时作为兜底）。 */
-    val volumeBarSensitivityFollowBar: Boolean = true,
-    /** 亮度条滑动灵敏度是否跟随条长（旧合并开关不传时作为兜底）。 */
-    val brightnessBarSensitivityFollowBar: Boolean = true,
-    /** 音量条调节级数（0 = 不分级连续；N = 0→100% 均分 N 级，每档 1/N）。 */
-    val volumeBarSteps: Int = DEFAULT_BAR_STEPS,
-    /** 亮度条调节级数。 */
-    val brightnessBarSteps: Int = DEFAULT_BAR_STEPS,
     /** 方案 B（固定距离）下滑完 0→100% 需要的手指位移（dp）。 */
     val volumeBrightnessBarDragFullRangeDp: Int = DEFAULT_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP,
     /**
@@ -184,10 +176,6 @@ data class QuickLauncherDisplaySettings(
         /** 默认滑动全程距离 200dp。 */
         const val DEFAULT_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP = 200
 
-        /** 条面板调节级数范围（0-200，0 = 连续，100 = 每档 1%）。 */
-        const val MIN_BAR_STEPS = 0
-        const val MAX_BAR_STEPS = 200
-        const val DEFAULT_BAR_STEPS = 100
 
         fun coerceIconShape(shape: Int): Int = when (shape) {
             ICON_SHAPE_CIRCLE, ICON_SHAPE_ADAPTIVE -> shape
@@ -272,22 +260,6 @@ data class QuickLauncherDisplaySettings(
                     prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BARS_INNER_SIDE] ?: false,
                 volumeBrightnessBarsSensitivityFollowBar =
                     prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BARS_SENSITIVITY_FOLLOW_BAR] ?: true,
-                volumeBarSensitivityFollowBar =
-                    prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BAR_SENSITIVITY_FOLLOW_BAR]
-                        ?: prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BARS_SENSITIVITY_FOLLOW_BAR]
-                        ?: true,
-                brightnessBarSensitivityFollowBar =
-                    prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_BRIGHTNESS_BAR_SENSITIVITY_FOLLOW_BAR]
-                        ?: prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BARS_SENSITIVITY_FOLLOW_BAR]
-                        ?: true,
-                volumeBarSteps =
-                    (prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BAR_STEPS]
-                        ?: DEFAULT_BAR_STEPS)
-                        .coerceIn(MIN_BAR_STEPS, MAX_BAR_STEPS),
-                brightnessBarSteps =
-                    (prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_BRIGHTNESS_BAR_STEPS]
-                        ?: DEFAULT_BAR_STEPS)
-                        .coerceIn(MIN_BAR_STEPS, MAX_BAR_STEPS),
                 volumeBrightnessBarDragFullRangeDp =
                     (prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP]
                         ?: DEFAULT_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP)
