@@ -223,10 +223,11 @@ fun quickLauncherVolumeBrightnessCardItems(
                 MiuixSwitchRow(
                     title = stringResource(R.string.quick_launcher_volume_brightness_bars_inner_side),
                     summary = stringResource(R.string.quick_launcher_volume_brightness_bars_inner_side_desc),
-                    checked = display.volumeBrightnessBarsInnerSide,
+                    // 开关默认开 = 贴近屏幕边缘（内部 innerSide=false 表示靠外侧/贴边）。
+                    checked = !display.volumeBrightnessBarsInnerSide,
                     enabled = enabled && display.volumeBrightnessBarsEnabled,
                     onCheckedChange = { checked ->
-                        onDisplayChange(display.copy(volumeBrightnessBarsInnerSide = checked))
+                        onDisplayChange(display.copy(volumeBrightnessBarsInnerSide = !checked))
                     },
                 )
             },
@@ -258,6 +259,7 @@ fun quickLauncherVolumeBrightnessCardItems(
             settingsCardScopeItem("volume-brightness-bar-inner-padding") {
                 SettingsSliderRow(
                     title = stringResource(R.string.quick_launcher_volume_brightness_bar_inner_padding),
+                    summary = stringResource(R.string.quick_launcher_volume_brightness_bar_inner_padding_desc),
                     value = display.volumeBrightnessBarInnerPaddingDp.toFloat(),
                     valueRange = QuickLauncherDisplaySettings.MIN_VOLUME_BRIGHTNESS_BAR_INNER_PADDING_DP.toFloat()..
                         QuickLauncherDisplaySettings.MAX_VOLUME_BRIGHTNESS_BAR_INNER_PADDING_DP.toFloat(),
@@ -281,6 +283,7 @@ fun quickLauncherVolumeBrightnessCardItems(
             settingsCardScopeItem("volume-brightness-bar-corner-radius") {
                 SettingsSliderRow(
                     title = stringResource(R.string.quick_launcher_volume_brightness_bar_corner_radius),
+                    summary = stringResource(R.string.quick_launcher_volume_brightness_bar_corner_radius_desc),
                     value = display.volumeBrightnessBarCornerRadiusDp.toFloat(),
                     valueRange = QuickLauncherDisplaySettings.MIN_VOLUME_BRIGHTNESS_BAR_CORNER_RADIUS_DP.toFloat()..
                         QuickLauncherDisplaySettings.MAX_VOLUME_BRIGHTNESS_BAR_CORNER_RADIUS_DP.toFloat(),
