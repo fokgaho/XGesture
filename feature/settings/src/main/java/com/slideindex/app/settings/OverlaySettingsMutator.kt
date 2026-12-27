@@ -1060,13 +1060,6 @@ class OverlaySettingsMutator @Inject constructor(
             settings.volumeBrightnessBarsSwapped
         prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BARS_INNER_SIDE] =
             settings.volumeBrightnessBarsInnerSide
-        prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BARS_SENSITIVITY_FOLLOW_BAR] =
-            settings.volumeBrightnessBarsSensitivityFollowBar
-        prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP] =
-            settings.volumeBrightnessBarDragFullRangeDp.coerceIn(
-                QuickLauncherDisplaySettings.MIN_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP,
-                QuickLauncherDisplaySettings.MAX_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP,
-            )
         prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_CYCLIC_PAGING] = settings.cyclicPaging
     }
 

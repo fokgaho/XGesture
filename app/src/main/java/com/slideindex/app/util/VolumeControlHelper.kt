@@ -260,6 +260,37 @@ object VolumeControlHelper {
     }
 
     /**
+     * 同步算法路径：一次绝对设置 + 回读 + 至多一次单步修正，直接返回系统真实档位（0..1）。
+     *
+     * 不做退避、不做 10 级网格吸附、不循环步进，每次拖动只做最轻的同步写入，
+     * 150 级逐 1 级可达，显示值即系统真实值。
+     */
+    fun setFractionExact(context: Context, stream: Stream, fraction: Float): Float {
+        if (stream.requiresPolicyAccess() && !hasAccess(context)) {
+            return readFraction(context, stream)
+        }
+        val manager = audioManager(context) ?: return 0f
+        val audioStream = toAudioStream(stream)
+        val min = streamMin(manager, audioStream)
+        val max = streamMax(manager, audioStream, min)
+        val want = (fraction.coerceIn(0f, 1f) * (max - min)).roundToInt() + min
+        runCatching { manager.setStreamVolume(audioStream, want, 0) }
+            .onFailure { Log.w(TAG, "setStreamVolume exact failed stream=$audioStream want=$want", it) }
+        var actual = manager.getStreamVolume(audioStream).coerceIn(min, max)
+        if (actual != want) {
+            runCatching {
+                manager.adjustStreamVolume(
+                    audioStream,
+                    if (want > actual) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER,
+                    0,
+                )
+            }.onFailure { Log.w(TAG, "adjustStreamVolume exact failed stream=$audioStream", it) }
+            actual = manager.getStreamVolume(audioStream).coerceIn(min, max)
+        }
+        return (actual - min).toFloat() / (max - min)
+    }
+
+    /**
      * 分层写入音量（**一次调用最多推进一个档位预算内的步数，且绝不反向**）：
      *
      * 1. 先用 [AudioManager.setStreamVolume] 做绝对设置 —— 正常 ROM 一次到位；

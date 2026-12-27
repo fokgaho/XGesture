@@ -250,12 +250,6 @@ internal object SettingsPreferenceKeys {
     /** 条面板靠内侧/靠外侧（见 [QuickLauncherDisplaySettings.volumeBrightnessBarsInnerSide]）。 */
     val QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BARS_INNER_SIDE =
         booleanPreferencesKey("quick_launcher_volume_brightness_bars_inner_side")
-    /** 条面板滑动灵敏度是否跟随条长（见 [QuickLauncherDisplaySettings.volumeBrightnessBarsSensitivityFollowBar]）。 */
-    val QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BARS_SENSITIVITY_FOLLOW_BAR =
-        booleanPreferencesKey("quick_launcher_volume_brightness_bars_sensitivity_follow_bar")
-    /** 条面板固定距离模式的滑动全程距离（dp，见 [QuickLauncherDisplaySettings.volumeBrightnessBarDragFullRangeDp]）。 */
-    val QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP =
-        intPreferencesKey("quick_launcher_volume_brightness_bar_drag_full_range_dp")
     /** 快速启动器多页时是否首尾循环翻页（见 [QuickLauncherDisplaySettings.cyclicPaging]）。 */
     val QUICK_LAUNCHER_CYCLIC_PAGING = booleanPreferencesKey("quick_launcher_cyclic_paging")
     val QUICK_LAUNCHER_LEFT = stringSetPreferencesKey("quick_launcher_left")

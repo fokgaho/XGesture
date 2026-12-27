@@ -125,7 +125,7 @@ class ContinuousAdjustController(
         val clamped = fraction.coerceIn(0f, 1f)
         lastFraction = clamped
         when (mode) {
-            Mode.VOLUME -> queueVolumeWrite(clamped)
+            Mode.VOLUME -> writeVolumeFraction(clamped)
             Mode.BRIGHTNESS -> {
                 if (!BrightnessControlHelper.hasAccess(appContext)) return
                 if (previewOnly) {
@@ -172,7 +172,7 @@ class ContinuousAdjustController(
     private fun applyFraction(mode: Mode, fraction: Float) {
         lastFraction = fraction.coerceIn(0f, 1f)
         when (mode) {
-            Mode.VOLUME -> queueVolumeWrite(lastFraction)
+            Mode.VOLUME -> writeVolumeFraction(lastFraction)
             Mode.BRIGHTNESS -> queueBrightnessWrite(
                 BrightnessRequest(lastFraction, commitAutoAdj = false)
             )
@@ -180,6 +180,20 @@ class ContinuousAdjustController(
     }
 
     // ---------------------------------------------------------------- 音量
+
+    /** 同步算法开：一次绝对设置 + 至多一次单步修正，直接拿系统真实档位；否则走原异步队列。 */
+    private fun writeVolumeFraction(fraction: Float) {
+        if (!VolumeControlHelper.hasAccess(appContext)) return
+        if (VolumeSyncAlgorithmStore.isEnabled(appContext)) {
+            lastFraction = VolumeControlHelper.setFractionExact(
+                appContext,
+                VolumeControlHelper.Stream.MEDIA,
+                fraction,
+            )
+        } else {
+            queueVolumeWrite(fraction)
+        }
+    }
 
     private fun queueVolumeWrite(fraction: Float) {
         if (!VolumeControlHelper.hasAccess(appContext)) return
@@ -204,13 +218,7 @@ class ContinuousAdjustController(
                     EdgeDiag.log("volume", "写入抛异常 ${it.javaClass.simpleName}: ${it.message}") // i18n-ignore
                 }
                 maybeFlushVolumeTrace()
-                if (pendingVolumeFraction.get() == null) {
-                    // 同步算法开：按系统 150 级回读真实音量校正内部状态，避免显示与系统脱节。
-                    if (VolumeSyncAlgorithmStore.isEnabled(appContext)) {
-                        lastFraction = readCurrentFraction(Mode.VOLUME)
-                    }
-                    break
-                }
+                if (pendingVolumeFraction.get() == null) break
             }
         } finally {
             volumeWriteRunning.set(false)

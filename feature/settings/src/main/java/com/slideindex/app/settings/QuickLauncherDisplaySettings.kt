@@ -81,14 +81,6 @@ data class QuickLauncherDisplaySettings(
      */
     val volumeBrightnessBarsInnerSide: Boolean = false,
     /**
-     * 条面板滑动灵敏度是否跟随条长：
-     * 开（默认）= 方案 A，滑过整条高度对应 0→100%；
-     * 关 = 方案 B，按固定距离（[volumeBrightnessBarDragFullRangeDp]）换算，手感与条长无关。
-     */
-    val volumeBrightnessBarsSensitivityFollowBar: Boolean = true,
-    /** 方案 B（固定距离）下滑完 0→100% 需要的手指位移（dp）。 */
-    val volumeBrightnessBarDragFullRangeDp: Int = DEFAULT_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP,
-    /**
      * 多页时是否首尾相接循环翻页。
      *
      * 默认开启；关掉后恢复边界行为：第一页/最后一页继续向边界外拖会带边缘阻尼，
@@ -168,14 +160,6 @@ data class QuickLauncherDisplaySettings(
         const val MAX_VOLUME_BRIGHTNESS_BAR_OPACITY_PERCENT = 100
         /** 默认不透明度 60%。 */
         const val DEFAULT_VOLUME_BRIGHTNESS_BAR_OPACITY_PERCENT = 60
-
-        /** 条面板滑动全程距离（固定距离模式）下限（dp）。 */
-        const val MIN_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP = 100
-        /** 条面板滑动全程距离（固定距离模式）上限（dp）。 */
-        const val MAX_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP = 400
-        /** 默认滑动全程距离 200dp。 */
-        const val DEFAULT_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP = 200
-
 
         fun coerceIconShape(shape: Int): Int = when (shape) {
             ICON_SHAPE_CIRCLE, ICON_SHAPE_ADAPTIVE -> shape
@@ -258,15 +242,6 @@ data class QuickLauncherDisplaySettings(
                     prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BARS_SWAPPED] ?: false,
                 volumeBrightnessBarsInnerSide =
                     prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BARS_INNER_SIDE] ?: false,
-                volumeBrightnessBarsSensitivityFollowBar =
-                    prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BARS_SENSITIVITY_FOLLOW_BAR] ?: true,
-                volumeBrightnessBarDragFullRangeDp =
-                    (prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP]
-                        ?: DEFAULT_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP)
-                        .coerceIn(
-                            MIN_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP,
-                            MAX_VOLUME_BRIGHTNESS_BAR_DRAG_FULL_RANGE_DP,
-                        ),
                 cyclicPaging = prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_CYCLIC_PAGING] ?: true,
             )
         }
