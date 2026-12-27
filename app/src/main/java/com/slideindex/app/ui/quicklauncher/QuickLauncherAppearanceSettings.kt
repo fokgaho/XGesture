@@ -24,10 +24,6 @@ fun quickLauncherAppearanceCardItems(
     enabled: Boolean,
     onDisplayChange: (QuickLauncherDisplaySettings) -> Unit,
 ): List<CardItem> {
-    val context = LocalContext.current
-    var volumeSyncAlgorithm by remember(context) {
-        mutableStateOf(com.slideindex.app.util.VolumeSyncAlgorithmStore.isEnabled(context))
-    }
     return buildList {
         add(
             settingsCardScopeItem("show-toolbar") {
@@ -144,6 +140,10 @@ fun quickLauncherVolumeBrightnessCardItems(
     enabled: Boolean,
     onDisplayChange: (QuickLauncherDisplaySettings) -> Unit,
 ): List<CardItem> {
+    val context = LocalContext.current
+    var volumeSyncAlgorithm by remember(context) {
+        mutableStateOf(com.slideindex.app.util.VolumeSyncAlgorithmStore.isEnabled(context))
+    }
     return buildList {
         // 顺序：左右边缘距离 → 触发点垂直位置 → 条面板开关 → 上下互换 → 靠内侧 → 其余（按原顺序）。
         add(
