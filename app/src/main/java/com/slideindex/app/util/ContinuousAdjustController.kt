@@ -73,7 +73,7 @@ class ContinuousAdjustController(
 
     fun update(mode: Mode, rawY: Float) {
         if (activeMode != mode) return
-        applyFraction(mode, fractionFor(mode, rawY))
+        applyFraction(mode, fractionFor(rawY))
     }
 
     fun applyOnce(mode: Mode, anchorRawY: Float, targetRawY: Float): Float? {
@@ -123,14 +123,10 @@ class ContinuousAdjustController(
         val clamped = fraction.coerceIn(0f, 1f)
         lastFraction = clamped
         when (mode) {
+            // 新算法开关：开 = 直连系统档位；关 = 原版异步队列（原逻辑不动）。
             Mode.VOLUME -> if (VolumeSyncAlgorithmStore.isEnabled(appContext)) {
-                lastFraction = VolumeControlHelper.setFractionExact(
-                    appContext,
-                    VolumeControlHelper.Stream.MEDIA,
-                    clamped,
-                )
+                lastFraction = DirectVolumeAdjust.write(appContext, clamped)
             } else {
-                // 关闭时逐行等同作者原版：直接进原异步队列。
                 queueVolumeWrite(clamped)
             }
             Mode.BRIGHTNESS -> {
@@ -159,39 +155,25 @@ class ContinuousAdjustController(
         Mode.BRIGHTNESS -> BrightnessControlHelper.describeScale(appContext)
     }
 
-    private fun fractionFor(mode: Mode, rawY: Float): Float {
+    private fun fractionFor(rawY: Float): Float {
         if (anchorRawY.isNaN()) return baselineFraction
-        val fixedSpan = appContext.resources.displayMetrics.heightPixels
-            .coerceAtLeast(1) * DRAG_SPAN_SCREEN_FRACTION
-        // 亮度沿用作者原版固定距离；音量在「音量直连系统档位」开启时按整条轨道高度换算，
-        // 关闭时完整还原作者原版的半屏固定距离。
-        val span = if (mode == Mode.VOLUME && VolumeSyncAlgorithmStore.isEnabled(appContext)) {
-            barTrackSpanPx()
+        // 新算法开关：开 = 音量按条长行程；关 = 原版半屏固定行程（原逻辑不动）。
+        val span = if (activeMode == Mode.VOLUME && VolumeSyncAlgorithmStore.isEnabled(appContext)) {
+            DirectVolumeAdjust.spanPx(appContext)
         } else {
-            fixedSpan
+            appContext.resources.displayMetrics.heightPixels
+                .coerceAtLeast(1) * DRAG_SPAN_SCREEN_FRACTION
         }
         return (baselineFraction + (anchorRawY - rawY) / span).coerceIn(0f, 1f)
-    }
-
-    /** 调节面板主条轨道高度：与 [AdjustLevelIndicatorLayoutEngine.layout] 中 track 保持一致。 */
-    private fun barTrackSpanPx(): Float {
-        val density = appContext.resources.displayMetrics.density.coerceAtLeast(1f)
-        return (com.slideindex.app.overlay.AdjustLevelIndicator.PILL_HEIGHT_DP -
-            TRACK_ICON_AREA_DP - TRACK_LABEL_AREA_DP)
-            .coerceAtLeast(1f) * density
     }
 
     private fun applyFraction(mode: Mode, fraction: Float) {
         lastFraction = fraction.coerceIn(0f, 1f)
         when (mode) {
+            // 新算法开关：开 = 直连系统档位；关 = 原版异步队列（原逻辑不动）。
             Mode.VOLUME -> if (VolumeSyncAlgorithmStore.isEnabled(appContext)) {
-                lastFraction = VolumeControlHelper.setFractionExact(
-                    appContext,
-                    VolumeControlHelper.Stream.MEDIA,
-                    lastFraction,
-                )
+                lastFraction = DirectVolumeAdjust.write(appContext, lastFraction)
             } else {
-                // 关闭时逐行等同作者原版：直接进原异步队列。
                 queueVolumeWrite(lastFraction)
             }
             Mode.BRIGHTNESS -> queueBrightnessWrite(
@@ -338,9 +320,6 @@ class ContinuousAdjustController(
 
     private companion object {
         private const val DRAG_SPAN_SCREEN_FRACTION = 0.5f
-        /** 与 AdjustLevelIndicatorLayoutEngine.layout 的 iconArea / labelArea 对齐。 */
-        private const val TRACK_ICON_AREA_DP = 36f
-        private const val TRACK_LABEL_AREA_DP = 22f
         private const val VOLUME_TRACE_INTERVAL_MS = 500L
         private const val FRACTION_DEDUP_EPSILON = 0.004f
 

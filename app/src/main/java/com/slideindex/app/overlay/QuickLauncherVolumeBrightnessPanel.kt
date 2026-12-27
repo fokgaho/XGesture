@@ -607,10 +607,9 @@ internal class QuickLauncherVolumeBrightnessPanel(
             }
             StripTarget.VOLUME -> {
                 if (com.slideindex.app.util.VolumeSyncAlgorithmStore.isEnabled(appContext)) {
-                    // 同步算法：一次绝对设置 + 回读 + 至多一次单步修正，显示即系统真实值。
-                    volumeFraction = VolumeControlHelper.setFractionExact(
+                    // 新算法：一次绝对设置 + 回读 + 至多一次单步修正，显示即系统真实值。
+                    volumeFraction = com.slideindex.app.util.DirectVolumeAdjust.write(
                         appContext,
-                        VolumeControlHelper.Stream.MEDIA,
                         fraction,
                     )
                 } else {
