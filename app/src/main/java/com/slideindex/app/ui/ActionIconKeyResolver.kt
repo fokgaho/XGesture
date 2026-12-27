@@ -8,8 +8,9 @@ import com.slideindex.app.gesture.GestureAction
  *
  * 优先级（越具体越优先）：
  * 1. **启动面板**图标：`GestureAction.QuickLauncher(panelId)` 对应的面板自己设的图标；
- * 2. **动作类型**图标：扩展 → 图标库 → 动作；
- * 3. **应用**图标：扩展 → 图标库 → 应用（只对「打开应用」有意义）。
+ * 2. **单个快捷方式**图标：`GestureAction.LaunchShortcut` 按 payloadKey 指定的自定义图标；
+ * 3. **动作类型**图标：扩展 → 图标库 → 动作；
+ * 4. **应用**图标：扩展 → 图标库 → 应用（只对「打开应用」有意义）。
  *
  * 为什么收敛成一处：这段 `actionIcon ?: appIcon` 原来在 `ActionIconBitmap`（Canvas）、
  * `ActionIconSlot`（Compose）、`GestureSlotActionIcon`（槽位行）各写一份，
@@ -21,6 +22,7 @@ object ActionIconKeyResolver {
 
     fun resolve(context: Context, action: GestureAction): String? =
         panelIconKey(context, action)
+            ?: shortcutIconKey(context, action)
             ?: GlobalIconStore.actionIcon(context, action.type.name)
             ?: (action as? GestureAction.LaunchApp)?.let {
                 GlobalIconStore.appIcon(context, it.packageName)
@@ -32,5 +34,10 @@ object ActionIconKeyResolver {
             ?.takeIf { it.isNotBlank() }
             ?: return null
         return GlobalIconStore.panelIcon(context, panelId)
+    }
+
+    private fun shortcutIconKey(context: Context, action: GestureAction): String? {
+        val payloadKey = (action as? GestureAction.LaunchShortcut)?.payloadKey ?: return null
+        return GlobalIconStore.shortcutIcon(context, payloadKey)
     }
 }

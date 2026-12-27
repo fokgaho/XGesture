@@ -62,8 +62,10 @@ import com.slideindex.app.ui.gesturepicker.gestureActionLabelText
 import com.slideindex.app.launcher.QuickLauncherItem
 import com.slideindex.app.launcher.QuickLauncherItemCodec
 import com.slideindex.app.launcher.QuickLauncherMenuItem
+import com.slideindex.app.ui.ActionIconPickerHost
 import com.slideindex.app.ui.GestureActionPickerScreen
 import com.slideindex.app.ui.GestureExecuteShellCommandScreen
+import com.slideindex.app.ui.GlobalIconStore
 import com.slideindex.app.ui.SegmentedControl
 import com.slideindex.app.ui.picker.ActivityShortcutPickActivityScreen
 import com.slideindex.app.ui.picker.ActivityShortcutPickAppScreen
@@ -82,6 +84,7 @@ import com.slideindex.app.ui.viewmodel.ExtensionSettingsViewModel
 import com.slideindex.app.util.CloneBadge
 import com.slideindex.app.util.GestureActionIconBitmap
 import com.slideindex.app.util.GestureActionPlateShape
+import com.slideindex.app.util.QuickLauncherIconResolver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Text
@@ -848,10 +851,11 @@ private fun SlotActionIcon(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val iconRevision = GlobalIconStore.revision
     val slotIconBitmap by produceState<ImageBitmap?>(
         initialValue = null,
         key1 = display.appPackage,
-        key2 = display.action,
+        key2 = Pair(display.action, iconRevision),
         key3 = display.showCloneBadge,
     ) {
         value = withContext(Dispatchers.IO) {
@@ -878,14 +882,21 @@ private fun SlotActionIcon(
                 }.getOrNull()
             } else if (display.action != null) {
                 runCatching {
-                    GestureActionIconBitmap.get(
+                    val shortcutIcon = (display.action as? GestureAction.LaunchShortcut)?.let { action ->
+                        QuickLauncherIconResolver.menuShortcutIconBitmap(
+                            action = action,
+                            sizePx = 128,
+                            context = context,
+                        )
+                    }
+                    (shortcutIcon ?: GestureActionIconBitmap.get(
                         action = display.action,
                         sizePx = 128,
                         tintArgb = AndroidColor.WHITE,
                         outlined = true,
                         withPlate = true,
                         plateShape = GestureActionPlateShape.ROUNDED_RECT,
-                    ).asImageBitmap()
+                    )).asImageBitmap()
                 }.getOrNull()
             } else {
                 null
@@ -1049,6 +1060,38 @@ private fun MenuItemCard(
                 label = stringResource(R.string.quick_launcher_menu_name_label),
                 modifier = Modifier.fillMaxWidth(),
             )
+            val context = LocalContext.current
+            val shortcutAction = remember(entry.actionPayload) {
+                QuickLauncherItemCodec.parseActionPayload(entry.actionPayload)
+                    ?.takeIf { it is GestureAction.LaunchShortcut } as? GestureAction.LaunchShortcut
+            }
+            if (shortcutAction != null) {
+                val iconRevision = GlobalIconStore.revision
+                val currentIconKey = remember(shortcutAction.payloadKey, iconRevision) {
+                    GlobalIconStore.shortcutIcon(context, shortcutAction.payloadKey)
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.quick_launcher_shortcut_custom_icon),
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        fontSize = 12.sp,
+                        modifier = Modifier.weight(1f),
+                    )
+                    ActionIconPickerHost(
+                        action = shortcutAction,
+                        iconKey = currentIconKey,
+                        sizeDp = 36,
+                        storageKey = "global:shortcut:${shortcutAction.payloadKey}",
+                        onIconChange = { key ->
+                            GlobalIconStore.setShortcutIcon(context, shortcutAction.payloadKey, key)
+                        },
+                    )
+                }
+            }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = stringResource(R.string.widget_item_window_mode),

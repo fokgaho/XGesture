@@ -83,9 +83,6 @@ internal class QuickLauncherRenderer(
     private val menuTitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
     }
-    private val menuSubPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(170, 255, 255, 255)
-    }
     private val menuIconPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val menuIconCache = HashMap<String, Bitmap?>()
     private val folderButtonPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -267,7 +264,6 @@ internal class QuickLauncherRenderer(
         val context = localizedContext()
         val iconSize = host.dp(30f)
         menuTitlePaint.textSize = host.sp(14f)
-        menuSubPaint.textSize = host.sp(11f)
         ctrl.longPressMenuRects.forEachIndexed { index, rect ->
             val entry = ctrl.longPressMenuEntries.getOrNull(index) ?: return@forEachIndexed
             val action = QuickLauncherSlotAction.parseOverride(entry.actionPayload)
@@ -285,21 +281,10 @@ internal class QuickLauncherRenderer(
             val titleX = iconLeft + iconSize + host.dp(10f)
             val maxWidth = (rect.right - host.dp(8f) - titleX).coerceAtLeast(1f)
             val actionLabel = action?.let { gestureActionLabelText(context, it) } ?: "—"
+            // 填了显示名称就只显示它，不再把原有动作名作为副标题并列出来。
             val title = entry.label.ifBlank { actionLabel }
-            val hasSub = entry.label.isNotBlank()
-            if (hasSub) {
-                val baseline = rect.centerY() - host.dp(2f)
-                canvas.drawText(fitMenuText(title, menuTitlePaint, maxWidth), titleX, baseline, menuTitlePaint)
-                canvas.drawText(
-                    fitMenuText(actionLabel, menuSubPaint, maxWidth),
-                    titleX,
-                    rect.centerY() + host.dp(13f),
-                    menuSubPaint,
-                )
-            } else {
-                val baseline = rect.centerY() - (menuTitlePaint.descent() + menuTitlePaint.ascent()) / 2f
-                canvas.drawText(fitMenuText(title, menuTitlePaint, maxWidth), titleX, baseline, menuTitlePaint)
-            }
+            val baseline = rect.centerY() - (menuTitlePaint.descent() + menuTitlePaint.ascent()) / 2f
+            canvas.drawText(fitMenuText(title, menuTitlePaint, maxWidth), titleX, baseline, menuTitlePaint)
         }
     }
 
@@ -315,21 +300,41 @@ internal class QuickLauncherRenderer(
     }
 
     private fun menuIconFor(context: Context, action: GestureAction): Bitmap? {
-        val key = when (action) {
-            is GestureAction.LaunchApp -> "app:${action.packageName}:${action.cloneUserId}"
-            else -> "act:${action.type.id}:${action.payload}"
+        val shortcutPayloadKey = (action as? GestureAction.LaunchShortcut)?.payloadKey
+        val key = buildString {
+            when (action) {
+                is GestureAction.LaunchApp -> append("app:").append(action.packageName).append(':').append(action.cloneUserId)
+                else -> append("act:").append(action.type.id).append(':').append(action.payload)
+            }
+            // 自定义图标 / 创建快捷方式抓的图标变更后必须换缓存 key。
+            append('|').append(com.slideindex.app.ui.GlobalIconStore.revision)
+            if (shortcutPayloadKey != null) {
+                append('|').append(
+                    com.slideindex.app.activity.ShortcutIconOverrideStore.iconPath(context, shortcutPayloadKey)
+                )
+            }
         }
         if (menuIconCache.containsKey(key)) return menuIconCache[key]
         val bitmap = runCatching {
             when (action) {
                 is GestureAction.LaunchApp -> {
-                    val pkg = if (action.cloneUserId > 0) {
-                        action.packageName
-                    } else {
-                        action.packageName
-                    }
+                    val pkg = action.packageName
                     context.packageManager.getApplicationIcon(pkg).toBitmap(96, 96, Bitmap.Config.ARGB_8888)
                 }
+                is GestureAction.LaunchShortcut ->
+                    QuickLauncherIconResolver.menuShortcutIconBitmap(
+                        action = action,
+                        sizePx = 96,
+                        context = context,
+                        activityShortcuts = host.settings().activityShortcuts,
+                    ) ?: GestureActionIconBitmap.get(
+                        action = action,
+                        sizePx = 96,
+                        tintArgb = android.graphics.Color.WHITE,
+                        outlined = true,
+                        withPlate = true,
+                        plateShape = GestureActionPlateShape.ROUNDED_RECT,
+                    )
                 else -> GestureActionIconBitmap.get(
                     action = action,
                     sizePx = 96,

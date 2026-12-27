@@ -102,6 +102,33 @@ object QuickLauncherIconResolver {
         return bitmap
     }
 
+    /**
+     * 长按菜单里「启动快捷方式」的图标：
+     * 自定义覆盖 → 创建快捷方式抓的图标 / 目录 / 快照 → 宿主 App 图标。
+     * 返回 null 时由调用方回退到内置箭头矢量图标。
+     */
+    fun menuShortcutIconBitmap(
+        action: com.slideindex.app.gesture.GestureAction.LaunchShortcut,
+        sizePx: Int,
+        context: Context?,
+        activityShortcuts: List<ActivityShortcut> = emptyList(),
+    ): Bitmap? {
+        if (context == null) return null
+        com.slideindex.app.ui.GlobalIconStore.shortcutIcon(context, action.payloadKey)?.let { key ->
+            com.slideindex.app.ui.ActionIconBitmap.loadByKey(
+                context = context,
+                key = key,
+                sizePx = sizePx,
+                tintArgb = Color.WHITE,
+                withPlate = false,
+            )?.let { return it }
+        }
+        ManagedShortcutIconResolver.drawableForLaunchShortcut(context, action, activityShortcuts)
+            ?.let { return iconBitmapFromDrawable(it, sizePx) }
+        return gestureShortcutDrawable(action.payloadKey, context)
+            ?.let { iconBitmapFromDrawable(it, sizePx) }
+    }
+
     private fun resolveIconBitmap(
         item: QuickLauncherItem,
         appsByPackage: Map<String, AppInfo>,
@@ -225,6 +252,18 @@ object QuickLauncherIconResolver {
             }
             QuickLauncherItemType.SHORTCUT -> {
                 context?.let { ctx ->
+                    // 用户给这条快捷方式单独设的图标优先于创建时抓的图标与宿主 App 图标。
+                    QuickLauncherItemCodec.shortcutItemKey(item)?.let { key ->
+                        com.slideindex.app.ui.GlobalIconStore.shortcutIcon(ctx, key)?.let { iconKey ->
+                            com.slideindex.app.ui.ActionIconBitmap.loadByKey(
+                                context = ctx,
+                                key = iconKey,
+                                sizePx = size,
+                                tintArgb = Color.WHITE,
+                                withPlate = true,
+                            )?.let { return it }
+                        }
+                    }
                     ManagedShortcutIconResolver.drawableForQuickItem(ctx, item, activityShortcuts, "quickLauncher")
                         ?.let { return it }
                     // 导入时抓的图标快照优先于"宿主 App 图标"兜底（反馈 #6）。

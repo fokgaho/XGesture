@@ -62,6 +62,7 @@ object GlobalIconStore {
     private const val ACTION_PREFIX = "action:"
     private const val APP_PREFIX = "app:"
     private const val PANEL_PREFIX = "panel:"
+    private const val SHORTCUT_PREFIX = "shortcut:"
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -106,6 +107,27 @@ object GlobalIconStore {
         val editor = prefs(context).edit()
         if (iconKey.isNullOrBlank()) editor.remove(PANEL_PREFIX + panelId)
         else editor.putString(PANEL_PREFIX + panelId, iconKey)
+        editor.apply()
+        revision++
+        notifyIconChanged()
+    }
+
+    /**
+     * 单个快捷方式的自定义图标（key = 快捷方式 payloadKey）。
+     *
+     * 优先级高于「创建快捷方式」抓到的图标与宿主 App 图标，长按菜单与快速启动器格子共用；
+     * 与面板图标共用同一份覆盖表和失效通知链，改完立刻刷新两处渲染。
+     */
+    fun shortcutIcon(context: Context, payloadKey: String?): String? {
+        if (payloadKey.isNullOrBlank()) return null
+        return prefs(context).getString(SHORTCUT_PREFIX + payloadKey, null)?.takeIf { it.isNotBlank() }
+    }
+
+    fun setShortcutIcon(context: Context, payloadKey: String?, iconKey: String?) {
+        if (payloadKey.isNullOrBlank()) return
+        val editor = prefs(context).edit()
+        if (iconKey.isNullOrBlank()) editor.remove(SHORTCUT_PREFIX + payloadKey)
+        else editor.putString(SHORTCUT_PREFIX + payloadKey, iconKey)
         editor.apply()
         revision++
         notifyIconChanged()
