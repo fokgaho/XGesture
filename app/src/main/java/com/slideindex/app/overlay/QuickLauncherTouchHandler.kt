@@ -178,6 +178,17 @@ internal class QuickLauncherTouchHandler(
                     return true
                 }
                 host.panelGridSession().updateHighlight(touchX, localY)
+                // 双击窗口内按下另一个格子/空白：立即结算上次待判定的单击，避免单击丢失。
+                val pendingIndex = pickResolver.pendingDoubleTapIndex()
+                if (pendingIndex >= 0) {
+                    val downIndex = ctrl.quickLauncherPanelController.itemPageOffset +
+                        host.panelGridSession().highlightedIndex
+                    if (downIndex >= 0 && downIndex != pendingIndex) {
+                        pickResolver.flushPendingDoubleTap()
+                    } else if (downIndex < 0) {
+                        pickResolver.cancelPendingDoubleTap()
+                    }
+                }
                 pickResolver.syncPressTracking(event.eventTime)
                 if (host.panelGridSession().highlightedIndex >= 0) {
                     host.hapticTick()
@@ -372,13 +383,14 @@ internal class QuickLauncherTouchHandler(
                         val panelModeBeforeAction = host.gestureSession().panelMode()
                         val launchedApp = host.panelGridSession().highlightedIndex >= 0 &&
                             pickResolver.performUpAction(event, touchX, localX, localY)
+                        val waitingForDoubleTap = pickResolver.doubleTapWaiting
                         val isHeaderArea = ctrl.quickLauncherHeaderHeight > 0f &&
                             localY >= panelRect.top && localY <= panelRect.top + ctrl.quickLauncherHeaderHeight &&
                             localX >= panelRect.left && localX <= panelRect.right
                         if (launchedApp) {
                             endQuickLauncherAfterLaunch(ctrl.quickLauncherLaunchEndDeferMs)
                             ctrl.quickLauncherLaunchEndDeferMs = 0L
-                        } else if (!ctrl.quickLauncherPanelController.editMode &&
+                        } else if (!waitingForDoubleTap && !ctrl.quickLauncherPanelController.editMode &&
                             !ctrl.quickLauncherOverlayDialogHost.isShowing &&
                             host.panelGridSession().highlightedIndex < 0 &&
                             !toolbarTouchThisGesture &&
@@ -386,7 +398,8 @@ internal class QuickLauncherTouchHandler(
                             host.gestureSession().panelMode() == panelModeBeforeAction
                         ) {
                             endQuickLauncherSessionAnimated()
-                        } else if (host.gestureSession().quickLauncherPinned() &&
+                        } else if (!waitingForDoubleTap &&
+                            host.gestureSession().quickLauncherPinned() &&
                             host.gestureSession().panelMode() == OverlayPanelMode.QUICK_LAUNCHER
                         ) {
                             // 钉住：条目已经执行（面板要留下），这里把手势收尾掉 —— 面板才进入
@@ -428,10 +441,11 @@ internal class QuickLauncherTouchHandler(
                 val panelModeBeforeAction = host.gestureSession().panelMode()
                 val launchedApp = !ctrl.quickLauncherPageChangedThisGesture &&
                     pickResolver.performUpAction(event, touchX, localX, localY)
+                val waitingForDoubleTap = pickResolver.doubleTapWaiting
                 if (launchedApp) {
                     endQuickLauncherAfterLaunch(ctrl.quickLauncherLaunchEndDeferMs)
                     ctrl.quickLauncherLaunchEndDeferMs = 0L
-                } else if (!ctrl.quickLauncherPanelController.editMode &&
+                } else if (!waitingForDoubleTap && !ctrl.quickLauncherPanelController.editMode &&
                     !ctrl.quickLauncherOverlayDialogHost.isShowing &&
                     host.panelGridSession().highlightedIndex < 0 &&
                     !ctrl.quickLauncherPageChangedThisGesture &&
@@ -440,7 +454,8 @@ internal class QuickLauncherTouchHandler(
                     host.gestureSession().panelMode() == panelModeBeforeAction
                 ) {
                     endQuickLauncherSessionAnimated()
-                } else if (host.gestureSession().quickLauncherPinned() &&
+                } else if (!waitingForDoubleTap &&
+                    host.gestureSession().quickLauncherPinned() &&
                     host.gestureSession().panelMode() == OverlayPanelMode.QUICK_LAUNCHER
                 ) {
                     // 钉住 + 松手触发：条目执行完面板留下，手势必须收尾（否则窗口不会缩）。
@@ -464,14 +479,14 @@ internal class QuickLauncherTouchHandler(
      * 这是「窗口缩到面板矩形」的前提：[GestureSession.quickLauncherPinnedIdle] 要求 `!active`；
      * 只清面板状态而不清 active，会让面板一直停在"手势进行中"，全屏窗也就一直盖着整屏。
      */
-    private fun finishGestureKeepingPinnedPanel() {
+    internal fun finishGestureKeepingPinnedPanel() {
         host.gestureSession().clearQuickLauncherContinuousPick()
         host.gestureSession().finishLeaveOpenFingerTracking()
         host.notifyPresentationTouchRequirementChanged()
         host.invalidate()
     }
 
-    private fun endQuickLauncherAfterLaunch(deferMs: Long) {
+    internal fun endQuickLauncherAfterLaunch(deferMs: Long) {
         if (deferMs > 0L) {
             host.postDelayed({ host.gestureSession().endSession() }, deferMs)
         } else {
@@ -480,6 +495,7 @@ internal class QuickLauncherTouchHandler(
     }
 
     private fun endQuickLauncherSessionAnimated() {
+        pickResolver.cancelPendingDoubleTap()
         EdgeDiag.logStack("qlTouch", "endQuickLauncherSessionAnimated：关闭快速启动器面板") // i18n-ignore
         // 钉住：点面板外 / 面板空白处**不再收起面板**（这正是「钉住」的定义之一）。
         // 但必须把手指跟踪收尾掉 —— 否则会话一直 active，面板永远进不了「钉住空闲态」，

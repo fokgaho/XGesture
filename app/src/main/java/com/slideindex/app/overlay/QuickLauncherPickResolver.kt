@@ -16,6 +16,42 @@ internal class QuickLauncherPickResolver(
     private val host get() = touch.host
     private val scrollHandler get() = touch.scrollHandler
 
+    private class PendingSingleTap(
+        val globalIndex: Int,
+        val downTime: Long,
+        val eventTime: Long,
+        val rawX: Float,
+        val rawY: Float,
+        val touchX: Float,
+        val localX: Float,
+        val localY: Float,
+        val runnable: Runnable,
+    )
+
+    /** 仅配置了双击动作的格子才启用：第一次单击等这个窗口判断有没有第二下。 */
+    private val doubleTapWindowMs = 280L
+    private var pendingSingleTap: PendingSingleTap? = null
+
+    /** 是否正在等双击窗口；等待期间 touchHandler 不应因为单击未启动而收起面板。 */
+    val doubleTapWaiting: Boolean get() = pendingSingleTap != null
+
+    /** 等待中的格子全局索引，用于判断下一次按下是否落在同一格。 */
+    fun pendingDoubleTapIndex(): Int = pendingSingleTap?.globalIndex ?: -1
+
+    fun cancelPendingDoubleTap() {
+        val pending = pendingSingleTap ?: return
+        pendingSingleTap = null
+        host.removeCallbacks(pending.runnable)
+    }
+
+    /** 用户点了别的格子时，立即结算此前待判定的单击，避免单击丢失。 */
+    fun flushPendingDoubleTap() {
+        val pending = pendingSingleTap ?: return
+        pendingSingleTap = null
+        host.removeCallbacks(pending.runnable)
+        commitPendingSingleTap(pending)
+    }
+
     fun continuousPickReady(): Boolean = host.panelEnterProgress() >= 1f
 
     fun clearHighlight() {
@@ -23,6 +59,7 @@ internal class QuickLauncherPickResolver(
         ctrl.quickLauncherContinuousHapticIndex = -1
         ctrl.cancelFolderHover()
         cancelLongPress()
+        cancelPendingDoubleTap()
     }
 
     fun updateHighlight(
@@ -129,15 +166,65 @@ internal class QuickLauncherPickResolver(
         event: MotionEvent,
         touchX: Float,
         localX: Float,
-        localY: Float
+        localY: Float,
+        forceSingleTap: Boolean = false,
     ): Boolean {
         if (ctrl.quickLauncherPanelController.editMode) return false
         if (ctrl.longPressMenuOpen) return false
         val panelRect = ctrl.quickLauncherPanelRect()
         if (!isSelectableTouch(localX, localY, panelRect)) return false
         val item = host.panelGridSession().highlightedQuickItem() ?: return false
-        val longPress = longPressTriggered(event)
+        val longPress = !forceSingleTap && longPressTriggered(event)
         cancelLongPress()
+
+        // 双击槽：仅当该格子配置了双击动作时启用，避免给所有格子引入单击延迟。
+        val doubleClickAction = if (!longPress && !forceSingleTap) {
+            QuickLauncherSlotAction.parseOverride(
+                QuickLauncherSlotAction.payloadOf(item, QuickLauncherSlotAction.Slot.DOUBLE_CLICK),
+            )?.let {
+                QuickLauncherSlotAction.applyWindowMode(
+                    it,
+                    QuickLauncherSlotAction.modeOf(item, QuickLauncherSlotAction.Slot.DOUBLE_CLICK),
+                )
+            }
+        } else {
+            null
+        }
+        if (doubleClickAction != null) {
+            val globalIndex = ctrl.quickLauncherPanelController.itemPageOffset +
+                host.panelGridSession().highlightedIndex
+            val previous = pendingSingleTap
+            cancelPendingDoubleTap()
+            if (previous != null && previous.globalIndex == globalIndex &&
+                event.eventTime - previous.eventTime <= doubleTapWindowMs
+            ) {
+                return executeActionAndFinishSession(
+                    doubleClickAction,
+                    event,
+                    localX,
+                    localY,
+                    confirmHaptic = false,
+                )
+            }
+            val runnable = Runnable {
+                val pending = pendingSingleTap ?: return@Runnable
+                if (pending.globalIndex == globalIndex) commitPendingSingleTap(pending)
+            }
+            pendingSingleTap = PendingSingleTap(
+                globalIndex = globalIndex,
+                downTime = event.downTime,
+                eventTime = event.eventTime,
+                rawX = event.rawX,
+                rawY = event.rawY,
+                touchX = touchX,
+                localX = localX,
+                localY = localY,
+                runnable = runnable,
+            )
+            host.postDelayed(runnable, doubleTapWindowMs)
+            return false
+        }
+        cancelPendingDoubleTap()
         if (longPress) {
             val menu = item.effectiveLongPressMenuItems()
             if (menu.isNotEmpty()) {
@@ -204,6 +291,38 @@ internal class QuickLauncherPickResolver(
                 ctrl.quickLauncherLaunchEndDeferMs = if (launched) 280L else 0L
                 true
             }
+        }
+    }
+
+    /** 双击窗口超时：按第一次单击的语义执行原单击动作并做会话收尾。 */
+    private fun commitPendingSingleTap(pending: PendingSingleTap) {
+        pendingSingleTap = null
+        val synthetic = MotionEvent.obtain(
+            pending.downTime,
+            pending.eventTime,
+            MotionEvent.ACTION_UP,
+            pending.rawX,
+            pending.rawY,
+            0,
+        )
+        val launched = try {
+            performUpAction(
+                synthetic,
+                pending.touchX,
+                pending.localX,
+                pending.localY,
+                forceSingleTap = true,
+            )
+        } finally {
+            synthetic.recycle()
+        }
+        if (launched) {
+            touch.endQuickLauncherAfterLaunch(ctrl.quickLauncherLaunchEndDeferMs)
+            ctrl.quickLauncherLaunchEndDeferMs = 0L
+        } else if (host.gestureSession().quickLauncherPinned() &&
+            host.gestureSession().panelMode() == OverlayPanelMode.QUICK_LAUNCHER
+        ) {
+            touch.finishGestureKeepingPinnedPanel()
         }
     }
 

@@ -43,6 +43,51 @@ internal class QuickLauncherFolderHandler(
     /** 本次手势是否已经为文件夹空白处起过「长按切换编辑态」计时，避免 MOVE 反复重置。 */
     private var blankPressScheduled: Boolean = false
 
+    private class PendingDoubleTap(
+        val index: Int,
+        val downTime: Long,
+        val eventTime: Long,
+        val rawX: Float,
+        val rawY: Float,
+        val localX: Float,
+        val localY: Float,
+        val runnable: Runnable,
+    )
+
+    /** 文件夹子项双击窗口；仅配置了双击动作的子项启用，避免单击延迟。 */
+    private val doubleTapWindowMs = 280L
+    private var pendingDoubleTap: PendingDoubleTap? = null
+
+    private fun cancelPendingDoubleTap() {
+        val pending = pendingDoubleTap ?: return
+        pendingDoubleTap = null
+        host.removeCallbacks(pending.runnable)
+    }
+
+    private fun flushPendingDoubleTap() {
+        val pending = pendingDoubleTap ?: return
+        pendingDoubleTap = null
+        host.removeCallbacks(pending.runnable)
+        commitPendingDoubleTap(pending)
+    }
+
+    private fun commitPendingDoubleTap(pending: PendingDoubleTap) {
+        pendingDoubleTap = null
+        val synthetic = MotionEvent.obtain(
+            pending.downTime,
+            pending.eventTime,
+            MotionEvent.ACTION_UP,
+            pending.rawX,
+            pending.rawY,
+            0,
+        )
+        try {
+            launchFolderChild(pending.index, synthetic, pending.localX, pending.localY, forceSingleTap = true)
+        } finally {
+            synthetic.recycle()
+        }
+    }
+
     internal var layout: FolderLayout? = null
 
     internal data class FolderLayout(
@@ -71,6 +116,7 @@ internal class QuickLauncherFolderHandler(
         edgePageZone = 0
         edgeAutoPageSeeded = false
         cancelFolderDrag()
+        cancelPendingDoubleTap()
         layout = null
     }
 
@@ -278,6 +324,15 @@ internal class QuickLauncherFolderHandler(
                 if (insideFolder) {
                     val hit = hitCellGlobalIndex(touchX, localY)
                     ctrl.folderHighlightLocalIndex = hit
+                    // 双击窗口内按下另一个子项/空白：先结算或取消上次待判定的单击。
+                    val pending = pendingDoubleTap
+                    if (pending != null) {
+                        if (hit >= 0 && hit != pending.index) {
+                            flushPendingDoubleTap()
+                        } else if (hit < 0) {
+                            cancelPendingDoubleTap()
+                        }
+                    }
                     if (hit >= 0) {
                         host.hapticTick()
                         ctrl.cancelBlankLongPress()
@@ -632,12 +687,60 @@ internal class QuickLauncherFolderHandler(
         hit: Int,
         event: MotionEvent,
         localX: Float,
-        localY: Float
+        localY: Float,
+        forceSingleTap: Boolean = false,
     ) {
         if (ctrl.longPressMenuOpen) return
         val childItem = ctrl.folderSubPanelItems[hit]
-        val longPress = ctrl.isFolderLongPressTriggered(event)
+        val longPress = !forceSingleTap && ctrl.isFolderLongPressTriggered(event)
         ctrl.cancelFolderLongPress()
+        val doubleClickAction = if (!longPress && !forceSingleTap) {
+            QuickLauncherSlotAction.parseOverride(
+                QuickLauncherSlotAction.payloadOf(childItem, QuickLauncherSlotAction.Slot.DOUBLE_CLICK),
+            )?.let {
+                QuickLauncherSlotAction.applyWindowMode(
+                    it,
+                    QuickLauncherSlotAction.modeOf(childItem, QuickLauncherSlotAction.Slot.DOUBLE_CLICK),
+                )
+            }
+        } else {
+            null
+        }
+        if (doubleClickAction != null) {
+            val previous = pendingDoubleTap
+            cancelPendingDoubleTap()
+            if (previous != null && previous.index == hit &&
+                event.eventTime - previous.eventTime <= doubleTapWindowMs
+            ) {
+                host.gestureSession().performQuickLauncherAction(
+                    doubleClickAction,
+                    localX,
+                    localY,
+                    event.rawX,
+                    event.rawY,
+                    confirmHaptic = false,
+                )
+                finishFolderAfterAction()
+                return
+            }
+            val runnable = Runnable {
+                val pending = pendingDoubleTap ?: return@Runnable
+                if (pending.index == hit) commitPendingDoubleTap(pending)
+            }
+            pendingDoubleTap = PendingDoubleTap(
+                index = hit,
+                downTime = event.downTime,
+                eventTime = event.eventTime,
+                rawX = event.rawX,
+                rawY = event.rawY,
+                localX = localX,
+                localY = localY,
+                runnable = runnable,
+            )
+            host.postDelayed(runnable, doubleTapWindowMs)
+            return
+        }
+        cancelPendingDoubleTap()
         if (longPress) {
             val menu = childItem.effectiveLongPressMenuItems()
             if (menu.isNotEmpty()) {
@@ -711,6 +814,7 @@ internal class QuickLauncherFolderHandler(
     }
 
     private fun finishFolderAfterAction() {
+        cancelPendingDoubleTap()
         ctrl.closeFolder()
         if (ctrl.quickLauncherLaunchEndDeferMs > 0L) {
             host.postDelayed({ host.gestureSession().endSession() }, ctrl.quickLauncherLaunchEndDeferMs)

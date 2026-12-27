@@ -14,7 +14,7 @@ import com.slideindex.app.launcher.QuickLauncherItemCodec
  */
 internal object QuickLauncherSlotAction {
     enum class Slot {
-        CLICK, LONG_PRESS, SWIPE_UP, SWIPE_DOWN,
+        CLICK, LONG_PRESS, SWIPE_UP, SWIPE_DOWN, DOUBLE_CLICK,
     }
 
     fun payloadOf(item: QuickLauncherItem, slot: Slot): String = when (slot) {
@@ -22,6 +22,7 @@ internal object QuickLauncherSlotAction {
         Slot.LONG_PRESS -> item.longPressActionPayload
         Slot.SWIPE_UP -> item.swipeUpActionPayload
         Slot.SWIPE_DOWN -> item.swipeDownActionPayload
+        Slot.DOUBLE_CLICK -> item.doubleClickActionPayload
     }
 
     fun modeOf(item: QuickLauncherItem, slot: Slot): Int = when (slot) {
@@ -29,6 +30,7 @@ internal object QuickLauncherSlotAction {
         Slot.LONG_PRESS -> item.longPressLaunchMode
         Slot.SWIPE_UP -> item.swipeUpLaunchMode
         Slot.SWIPE_DOWN -> item.swipeDownLaunchMode
+        Slot.DOUBLE_CLICK -> item.doubleClickLaunchMode
     }
 
     fun hasPayload(item: QuickLauncherItem, slot: Slot): Boolean =

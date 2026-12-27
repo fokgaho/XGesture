@@ -93,6 +93,9 @@ data class QuickLauncherItem(
     /** 图标下划覆盖动作负载（空串表示不拦截下划）。 */
     val swipeDownActionPayload: String = "",
     val swipeDownLaunchMode: Int = LAUNCH_MODE_FOLLOW_GLOBAL,
+    /** 图标双击覆盖动作负载（空串表示不启用双击槽，单击保持零延迟）。 */
+    val doubleClickActionPayload: String = "",
+    val doubleClickLaunchMode: Int = LAUNCH_MODE_FOLLOW_GLOBAL,
 ) {
     /** 是否已经有摆放位置（蜂窝专用）。 */
     val hasPosition: Boolean
@@ -114,7 +117,9 @@ data class QuickLauncherItem(
             swipeUpActionPayload.isNotEmpty() ||
             swipeUpLaunchMode != LAUNCH_MODE_FOLLOW_GLOBAL ||
             swipeDownActionPayload.isNotEmpty() ||
-            swipeDownLaunchMode != LAUNCH_MODE_FOLLOW_GLOBAL
+            swipeDownLaunchMode != LAUNCH_MODE_FOLLOW_GLOBAL ||
+            doubleClickActionPayload.isNotEmpty() ||
+            doubleClickLaunchMode != LAUNCH_MODE_FOLLOW_GLOBAL
 
     /** 仅 APP 条目有意义；其他类型返回 null。 */
     val appTarget: AppTarget?
@@ -159,6 +164,8 @@ data class QuickLauncherItem(
         swipeUpLaunchMode: Int = this.swipeUpLaunchMode,
         swipeDownActionPayload: String = this.swipeDownActionPayload,
         swipeDownLaunchMode: Int = this.swipeDownLaunchMode,
+        doubleClickActionPayload: String = this.doubleClickActionPayload,
+        doubleClickLaunchMode: Int = this.doubleClickLaunchMode,
     ): QuickLauncherItem = copy(
         clickActionPayload = clickActionPayload,
         clickLaunchMode = clickLaunchMode,
@@ -173,6 +180,8 @@ data class QuickLauncherItem(
         swipeUpLaunchMode = swipeUpLaunchMode,
         swipeDownActionPayload = swipeDownActionPayload,
         swipeDownLaunchMode = swipeDownLaunchMode,
+        doubleClickActionPayload = doubleClickActionPayload,
+        doubleClickLaunchMode = doubleClickLaunchMode,
     )
 
     companion object {
@@ -323,6 +332,8 @@ object QuickLauncherItemCodec {
         val menuOffsetYDp: Int = 0,
         val menuPlacement: Int = QuickLauncherItem.MENU_PLACEMENT_ABOVE,
         val menuTriggerImmediate: Boolean = false,
+        val doubleClickActionPayload: String = "",
+        val doubleClickLaunchMode: Int = QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
     )
 
     private fun escapeSlotField(value: String): String {
@@ -379,7 +390,7 @@ object QuickLauncherItemCodec {
         }
     }
 
-    /** 8 个固定槽字段 + 1 个长按菜单列表字段，按固定顺序以 [SEP] 拼接，供面板条目与文件夹子项共用。 */
+    /** 8 个固定槽字段 + 长按菜单列表 + 菜单显示参数 + 双击槽字段，按固定顺序以 [SEP] 拼接，供面板条目与文件夹子项共用。 */
     fun encodeSlotFields(item: QuickLauncherItem): String = listOf(
         escapeSlotField(item.clickActionPayload),
         item.clickLaunchMode.toString(),
@@ -394,11 +405,13 @@ object QuickLauncherItemCodec {
         item.menuOffsetYDp.toString(),
         item.menuPlacement.toString(),
         if (item.menuTriggerImmediate) "1" else "0",
+        escapeSlotField(item.doubleClickActionPayload),
+        item.doubleClickLaunchMode.toString(),
     ).joinToString(SEP)
 
     fun decodeSlotFields(raw: String): SlotFields? {
         val parts = raw.split(SEP)
-        if (parts.size !in 8..13) return null
+        if (parts.size !in 8..15) return null
         return SlotFields(
             clickActionPayload = unescapeSlotField(parts[0]),
             clickLaunchMode = parts[1].toIntOrNull() ?: QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
@@ -413,6 +426,9 @@ object QuickLauncherItemCodec {
             menuOffsetYDp = parts.getOrNull(10)?.toIntOrNull() ?: 0,
             menuPlacement = parts.getOrNull(11)?.toIntOrNull() ?: QuickLauncherItem.MENU_PLACEMENT_ABOVE,
             menuTriggerImmediate = parts.getOrNull(12)?.let { it == "1" } ?: false,
+            doubleClickActionPayload = parts.getOrNull(13)?.let { unescapeSlotField(it) }.orEmpty(),
+            doubleClickLaunchMode = parts.getOrNull(14)?.toIntOrNull()
+                ?: QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
         )
     }
 
@@ -438,6 +454,8 @@ object QuickLauncherItemCodec {
         swipeUpLaunchMode = slots?.swipeUpLaunchMode ?: QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
         swipeDownActionPayload = slots?.swipeDownActionPayload.orEmpty(),
         swipeDownLaunchMode = slots?.swipeDownLaunchMode ?: QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
+        doubleClickActionPayload = slots?.doubleClickActionPayload.orEmpty(),
+        doubleClickLaunchMode = slots?.doubleClickLaunchMode ?: QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
     )
 
     fun encode(item: QuickLauncherItem): String {

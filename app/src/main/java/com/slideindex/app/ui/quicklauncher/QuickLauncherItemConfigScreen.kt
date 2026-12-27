@@ -88,7 +88,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private enum class ConfigSlot {
-    CLICK, SWIPE_UP, SWIPE_DOWN,
+    CLICK, SWIPE_UP, SWIPE_DOWN, DOUBLE_CLICK,
 }
 
 private sealed interface ConfigSubPage {
@@ -126,7 +126,7 @@ private data class SlotDisplay(
 
 /**
  * 快速启动器格子配置页：
- * - 单击 / 上划 / 下划：固定单槽（动作 + 窗口模式三档）；
+ * - 单击 / 上划 / 下划 / 双击：固定单槽（动作 + 窗口模式三档）；
  * - 长按：动态快捷菜单列表（可增减条目、每项自定义名称/动作/窗口模式），长按图标弹出该列表；
  * - 清空某槽后该手势回退到原行为（长按菜单为空时长按沿用全局「长按开小窗」策略）。
  */
@@ -190,6 +190,10 @@ fun QuickLauncherItemConfigScreen(
     var swipeDownMode by remember(panelId, globalIndex, childIndex) {
         mutableIntStateOf(QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL)
     }
+    var doubleClickPayload by remember(panelId, globalIndex, childIndex) { mutableStateOf("") }
+    var doubleClickMode by remember(panelId, globalIndex, childIndex) {
+        mutableIntStateOf(QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL)
+    }
     var menuItems by remember(panelId, globalIndex, childIndex) {
         mutableStateOf<List<QuickLauncherMenuItem>>(emptyList())
     }
@@ -204,6 +208,10 @@ fun QuickLauncherItemConfigScreen(
     }
     var savedSwipeDownPayload by remember(panelId, globalIndex, childIndex) { mutableStateOf("") }
     var savedSwipeDownMode by remember(panelId, globalIndex, childIndex) {
+        mutableIntStateOf(QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL)
+    }
+    var savedDoubleClickPayload by remember(panelId, globalIndex, childIndex) { mutableStateOf("") }
+    var savedDoubleClickMode by remember(panelId, globalIndex, childIndex) {
         mutableIntStateOf(QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL)
     }
     var savedMenuItems by remember(panelId, globalIndex, childIndex) {
@@ -231,6 +239,13 @@ fun QuickLauncherItemConfigScreen(
         savedSwipeDownPayload = current.swipeDownActionPayload
         savedSwipeDownMode = current.swipeDownLaunchMode
     }
+    LaunchedEffect(item?.doubleClickActionPayload, item?.doubleClickLaunchMode) {
+        val current = item ?: return@LaunchedEffect
+        doubleClickPayload = current.doubleClickActionPayload
+        doubleClickMode = current.doubleClickLaunchMode
+        savedDoubleClickPayload = current.doubleClickActionPayload
+        savedDoubleClickMode = current.doubleClickLaunchMode
+    }
     LaunchedEffect(item?.longPressMenuItems, item?.longPressActionPayload, item?.longPressLaunchMode) {
         val current = item ?: return@LaunchedEffect
         val effective = current.effectiveLongPressMenuItems()
@@ -244,6 +259,8 @@ fun QuickLauncherItemConfigScreen(
         swipeUpMode != savedSwipeUpMode ||
         swipeDownPayload != savedSwipeDownPayload ||
         swipeDownMode != savedSwipeDownMode ||
+        doubleClickPayload != savedDoubleClickPayload ||
+        doubleClickMode != savedDoubleClickMode ||
         menuItems != savedMenuItems
 
     fun saveAndExit() {
@@ -262,6 +279,8 @@ fun QuickLauncherItemConfigScreen(
                 swipeUpLaunchMode = swipeUpMode,
                 swipeDownActionPayload = swipeDownPayload,
                 swipeDownLaunchMode = swipeDownMode,
+                doubleClickActionPayload = doubleClickPayload,
+                doubleClickLaunchMode = doubleClickMode,
             )
         }
         Toast.makeText(
@@ -313,6 +332,7 @@ fun QuickLauncherItemConfigScreen(
                 ConfigSlot.CLICK -> clickPayload = encoded
                 ConfigSlot.SWIPE_UP -> swipeUpPayload = encoded
                 ConfigSlot.SWIPE_DOWN -> swipeDownPayload = encoded
+                ConfigSlot.DOUBLE_CLICK -> doubleClickPayload = encoded
                 null -> Unit
             }
         }
@@ -692,6 +712,16 @@ fun QuickLauncherItemConfigScreen(
                 windowMode = swipeDownMode,
                 onPickAction = { beginPick(slot = ConfigSlot.SWIPE_DOWN) },
                 onWindowModeChange = { swipeDownMode = it },
+            )
+        }
+        item(key = "double-click-slot") {
+            SlotCard(
+                sectionTitle = stringResource(R.string.quick_launcher_double_click_action),
+                display = resolveSlotDisplay(context, resources, item, doubleClickPayload, isClickSlot = false),
+                emptyHint = stringResource(R.string.quick_launcher_double_click_empty_hint),
+                windowMode = doubleClickMode,
+                onPickAction = { beginPick(slot = ConfigSlot.DOUBLE_CLICK) },
+                onWindowModeChange = { doubleClickMode = it },
             )
         }
         item(key = "bottom-safe-spacer") { Spacer(modifier = Modifier.height(84.dp)) }
