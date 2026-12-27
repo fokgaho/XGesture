@@ -156,8 +156,13 @@ class ContinuousAdjustController(
         if (anchorRawY.isNaN()) return baselineFraction
         val fixedSpan = appContext.resources.displayMetrics.heightPixels
             .coerceAtLeast(1) * DRAG_SPAN_SCREEN_FRACTION
-        // 亮度沿用作者原版固定距离；音量按整条轨道高度换算（系统 150 级线性映射）。
-        val span = if (mode == Mode.VOLUME) barTrackSpanPx() else fixedSpan
+        // 亮度沿用作者原版固定距离；音量在「音量直连系统档位」开启时按整条轨道高度换算，
+        // 关闭时完整还原作者原版的半屏固定距离。
+        val span = if (mode == Mode.VOLUME && VolumeSyncAlgorithmStore.isEnabled(appContext)) {
+            barTrackSpanPx()
+        } else {
+            fixedSpan
+        }
         return (baselineFraction + (anchorRawY - rawY) / span).coerceIn(0f, 1f)
     }
 

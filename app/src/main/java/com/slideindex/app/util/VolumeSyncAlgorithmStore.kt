@@ -7,7 +7,7 @@ import android.content.Context
  *
  * 开（默认）：音量按系统 150 级线性换算，一次绝对写入 + 回读 + 至多一次单步修正，
  * 显示即系统真实档位，无退避、无网格吸附、无动画；
- * 关：沿用原来的异步队列与步进逻辑。
+ * 关：完整还原作者原版（半屏固定行程 + 原异步队列步进 + 原显示方式）。
  */
 object VolumeSyncAlgorithmStore {
     internal const val PREFS = "volume_sync_algorithm"
