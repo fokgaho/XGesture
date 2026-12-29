@@ -574,7 +574,7 @@ internal class QuickLauncherVolumeBrightnessPanel(
                 lastTapUpTimeMs = event.eventTime
                 if (previous == target && interval <= DOUBLE_TAP_WINDOW_MS) {
                     resetTapHistory()
-                    performDoubleTap(target, event, localX, localY)
+                    performDoubleTap(target, event, touchX, localY)
                     host.invalidate()
                     return true
                 }
