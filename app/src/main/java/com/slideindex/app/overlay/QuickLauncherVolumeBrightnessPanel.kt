@@ -14,6 +14,7 @@ import android.graphics.RectF
 import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.MotionEvent
 import com.slideindex.app.gesture.GestureAction
@@ -34,8 +35,8 @@ import com.slideindex.app.util.VolumeControlHelper
  * - **与快速启动器同侧摆放**：右边缘触发 → 快速启动器右侧；左边缘触发 → 快速启动器左侧。
  *   默认「靠外侧」（贴近触发侧屏幕边缘），可在设置里切换为「靠内侧」；两种模式都保留条面板间距；
  * - 竖向排列：**上亮度、下音量**（可通过设置上下互换）；
- * - 滑条竖向，**仅相对滑动**：按下不跳值，移动超过 3dp 门槛后上拖 = 增加、下拖 = 减少；
- *   拖动期间显示只跟手指，不受系统音量广播回读延迟干扰；
+ * - 滑条竖向，**仅相对滑动**：按下不跳值，移动超过门槛（亮度 3dp / 音量 2dp）后上拖 = 增加、下拖 = 减少；
+ *   拖动期间及写入收敛期内显示只跟手指/内存目标值，不受系统异步队列回读延迟干扰；
  * - 同一条内双击：亮度条执行设定动作；音量条按设置执行指定动作或设定指定音量（默认 10%）；
  * - 图标纯显示、画在条内顶部：调用内置「滑动调节亮度 / 滑动调节音量」细线图标
  *   （[ThinActionIcons] 的 Brightness / VolumeUp，经 [GestureActionIconBitmap] 渲染），
@@ -55,8 +56,10 @@ internal class QuickLauncherVolumeBrightnessPanel(
 
         /** 亮度条开始滑动的门槛（dp）；阈值内的小抖动不改数值，跨过阈值后从当前位置重新起算。 */
         private const val DRAG_SLOP_DP = 3f
-        /** 音量条门槛更大：轻触时系统音量容易被微抖误写，6dp 以上才算真正拖动。 */
-        private const val VOLUME_DRAG_SLOP_DP = 6f
+        /** 音量条门槛（dp）：更跟手，起步跳变由「跨过门槛后从当前帧重新起算」消除。 */
+        private const val VOLUME_DRAG_SLOP_DP = 2f
+        /** 音量写入异步队列的静默收敛时间（ms）：期间不用系统中间档位覆盖显示。 */
+        private const val VOLUME_SETTLE_MS = 600L
         /** 同一条内双击判定窗口（ms）。 */
         private const val DOUBLE_TAP_WINDOW_MS = 280L
     }
@@ -153,7 +156,9 @@ internal class QuickLauncherVolumeBrightnessPanel(
         touchActive = false
         dragTarget = null
         dragMoved = false
-        volumeDragWritten = false
+        volumeSettleRunnable?.let { mainHandler.removeCallbacks(it) }
+        volumeSettleRunnable = null
+        lastVolumeDragEndMs = 0L
         resetTapHistory()
         clearGlass()
     }
@@ -173,13 +178,36 @@ internal class QuickLauncherVolumeBrightnessPanel(
         host.invalidate()
     }
 
+    private fun refreshBrightness() {
+        brightnessFraction = BrightnessControlHelper.readBrightnessFraction(appContext)
+        host.invalidate()
+    }
+
+    /**
+     * 音量写入后启动静默收敛：期间不把系统回读的中间档位画到条面板上，
+     * 等异步队列排空后再用真实档位对齐一次。
+     */
+    private fun scheduleVolumeSettle() {
+        lastVolumeDragEndMs = SystemClock.uptimeMillis()
+        volumeSettleRunnable?.let { mainHandler.removeCallbacks(it) }
+        val runnable = Runnable {
+            volumeSettleRunnable = null
+            volumeFraction = host.actionExecutor()
+                .readVolumeFraction(VolumeControlHelper.Stream.MEDIA)
+            host.invalidate()
+        }
+        volumeSettleRunnable = runnable
+        mainHandler.postDelayed(runnable, VOLUME_SETTLE_MS)
+    }
+
     private fun registerVolumeReceiver() {
         if (volumeReceiver != null) return
         volumeReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 if (intent?.action != VOLUME_CHANGED_ACTION) return
-                // 拖动期间显示完全跟手指：系统音量广播回读有延迟，慢划时会把填充拉回旧档位造成卡顿/突跳。
+                // 拖动与写入收敛期间不让系统回读覆盖显示：异步队列的中间档位会把填充拉回造成卡顿/突跳。
                 if (touchActive) return
+                if (SystemClock.uptimeMillis() - lastVolumeDragEndMs < VOLUME_SETTLE_MS) return
                 val streamType = intent.getIntExtra(EXTRA_VOLUME_STREAM_TYPE, -1)
                 if (streamType == AudioManager.STREAM_MUSIC) {
                     volumeFraction = host.actionExecutor()
@@ -528,8 +556,9 @@ internal class QuickLauncherVolumeBrightnessPanel(
     private var dragStartFraction = 0f
     private var dragFullRangePx = 1f
     private var dragMoved = false
-    /** 音量条真正写入过系统（跨门槛首帧只重设起点，不算写入）。 */
-    private var volumeDragWritten = false
+    /** 最近一次音量写入结束时间（uptimeMillis）；静默期内不让系统回读覆盖显示。 */
+    private var lastVolumeDragEndMs = 0L
+    private var volumeSettleRunnable: Runnable? = null
     /** 双击判定：上一次轻点所在的条与抬手时间。拖动不算轻点。 */
     private var lastTapTarget: StripTarget? = null
     private var lastTapUpTimeMs = 0L
@@ -559,13 +588,20 @@ internal class QuickLauncherVolumeBrightnessPanel(
             touchActive = true
             val row = if (localY < rect.top + rect.height() / 2f) 0 else 1
             val target = targetForRow(row)
-            refresh()
+            if (SystemClock.uptimeMillis() - lastVolumeDragEndMs < VOLUME_SETTLE_MS) {
+                // 刚滑完的静默期内沿用内存目标值（与内置「滑动调节音量」显示口径一致），
+                // 不回读系统异步队列尚未写完的中间档位。
+                refreshBrightness()
+                volumeFraction = continuousAdjust.currentFraction()
+                host.invalidate()
+            } else {
+                refresh()
+            }
             dragTarget = target
             dragStartY = localY
             dragStartFraction = fractionFor(target)
             dragFullRangePx = barRect(rect, row).height().coerceAtLeast(1f)
             dragMoved = false
-            volumeDragWritten = false
             return true
         }
         if (!touchActive) return false
@@ -573,7 +609,6 @@ internal class QuickLauncherVolumeBrightnessPanel(
         if (isUp) {
             val target = dragTarget
             val moved = dragMoved
-            val volumeWritten = volumeDragWritten
             resetTouch()
             if (action == MotionEvent.ACTION_UP && !moved && target != null) {
                 val previous = lastTapTarget
@@ -603,13 +638,13 @@ internal class QuickLauncherVolumeBrightnessPanel(
                     }, 350L)
                 }
                 StripTarget.VOLUME -> {
-                    if (moved && volumeWritten) {
+                    if (moved) {
                         continuousAdjust.setFraction(
                             ContinuousAdjustController.Mode.VOLUME,
                             volumeFraction,
                         )
                     }
-                    // resetTouch() 已解除广播屏蔽，系统写入完成后的 VOLUME_CHANGED_ACTION 会把显示对齐真实档位。
+                    scheduleVolumeSettle()
                 }
                 null -> Unit
             }
@@ -625,11 +660,6 @@ internal class QuickLauncherVolumeBrightnessPanel(
             // 从跨过门槛这一帧重新起算，避免把门槛内累计的位移一次性跳出来。
             dragStartY = localY
             dragStartFraction = fractionFor(target)
-            if (target == StripTarget.VOLUME) {
-                // 音量条首帧只重设起点、不写系统，避免轻触微抖误改音量。
-                host.invalidate()
-                return true
-            }
         }
         val fraction = (dragStartFraction + (dragStartY - localY) / dragFullRangePx)
             .coerceIn(0f, 1f)
@@ -644,7 +674,6 @@ internal class QuickLauncherVolumeBrightnessPanel(
             }
             StripTarget.VOLUME -> {
                 volumeFraction = fraction
-                volumeDragWritten = true
                 continuousAdjust.setFraction(ContinuousAdjustController.Mode.VOLUME, fraction)
             }
         }
@@ -656,7 +685,6 @@ internal class QuickLauncherVolumeBrightnessPanel(
         touchActive = false
         dragTarget = null
         dragMoved = false
-        volumeDragWritten = false
     }
 
     private fun resetTapHistory() {
@@ -688,8 +716,8 @@ internal class QuickLauncherVolumeBrightnessPanel(
                         VolumeControlHelper.Stream.MEDIA,
                         fraction,
                     )
-                    volumeFraction = host.actionExecutor()
-                        .readVolumeFraction(VolumeControlHelper.Stream.MEDIA)
+                    volumeFraction = fraction
+                    scheduleVolumeSettle()
                     return
                 }
             }
