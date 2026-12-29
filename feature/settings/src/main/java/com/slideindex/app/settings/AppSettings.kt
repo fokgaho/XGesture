@@ -208,6 +208,8 @@ data class AppSettings(
     val freeWindowTopFraction get() = freeWindow.freeWindowTopFraction
     val freeWindowFollowTriggerSide get() = freeWindow.freeWindowFollowTriggerSide
     val freeWindowSwapExisting get() = freeWindow.freeWindowSwapExisting
+    val freeWindowOriginBoundsOnLaunch get() = freeWindow.freeWindowOriginBoundsOnLaunch
+    val freeWindowOriginShizukuBounds get() = freeWindow.freeWindowOriginShizukuBounds
     val freeWindowLandWidthFraction get() = freeWindow.freeWindowLandWidthFraction
     val freeWindowLandHeightFraction get() = freeWindow.freeWindowLandHeightFraction
     val freeWindowLandLeftFraction get() = freeWindow.freeWindowLandLeftFraction

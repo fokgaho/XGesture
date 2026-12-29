@@ -2712,6 +2712,10 @@
     <string name="free_window_layout_unsupported">This mode decides the window geometry itself, so size and position do not apply</string>
     <string name="free_window_follow_trigger">Follow trigger position</string>
     <string name="free_window_follow_trigger_desc">Dock the window to the triggered side and center it on the trigger height; falls back to the fixed position above when no trigger is available</string>
+    <string name="free_window_origin_bounds_on_launch">Attach custom size/position on launch</string>
+    <string name="free_window_origin_bounds_on_launch_desc">Send the custom layout along with the share-proxy launch so the OriginOS window inherits it</string>
+    <string name="free_window_origin_shizuku_bounds">Resize window via Shizuku</string>
+    <string name="free_window_origin_shizuku_bounds_desc">After the window opens, let Shizuku resize/move it to the custom bounds (skipped when Shizuku is not running)</string>
     <string name="free_window_cap_hint">MIUI / HyperOS scales freeform windows a second time. About %1$d%% in portrait and %2$d%% in landscape is the reliable range; above that the system may not honor the size you set.</string>
     <string name="free_window_mode_dialog_title">Choose launch mode</string>
     <string name="free_window_mode_hint">OEMs launch freeform via ActivityOptions windowingMode with different values (Flyme 11, HyperOS 5, etc.). If it fails, enable freeform/free window in system settings.</string>

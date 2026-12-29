@@ -14,6 +14,7 @@ import androidx.compose.ui.res.stringResource
 import com.slideindex.app.R
 import com.slideindex.app.settings.AppLaunchPolicy
 import com.slideindex.app.settings.AppSettings
+import com.slideindex.app.settings.FreeWindowMode
 import com.slideindex.app.settings.effectiveLongPressDurationMs
 import com.slideindex.app.settings.ignoresLaunchBounds
 import com.slideindex.app.settings.resolvedFreeWindowMode
@@ -38,6 +39,8 @@ fun FreeWindowSettingsScreen(
     onLongPressDurationChange: (Int) -> Unit,
     onLaunchPolicyChange: (Int) -> Unit,
     onFollowTriggerSideChange: (Boolean) -> Unit,
+    onOriginBoundsOnLaunchChange: (Boolean) -> Unit,
+    onOriginShizukuBoundsChange: (Boolean) -> Unit,
     onOpenMode: () -> Unit,
     onOpenLayoutEditor: () -> Unit
 ) {
@@ -187,6 +190,32 @@ fun FreeWindowSettingsScreen(
                         )
                     }
                 )
+                if (selectedMode == FreeWindowMode.ORIGINOS) {
+                    add(
+                        settingsCardScopeItem("free-window-origin-bounds-on-launch") {
+                            SettingToggleRow(
+                                icon = { label -> SymbolsIcon("AspectRatio", contentDescription = label) },
+                                title = stringResource(R.string.free_window_origin_bounds_on_launch),
+                                subtitle = stringResource(R.string.free_window_origin_bounds_on_launch_desc),
+                                checked = settings.freeWindow.freeWindowOriginBoundsOnLaunch,
+                                enabled = layoutRowEnabled,
+                                onCheckedChange = onOriginBoundsOnLaunchChange
+                            )
+                        }
+                    )
+                    add(
+                        settingsCardScopeItem("free-window-origin-shizuku-bounds") {
+                            SettingToggleRow(
+                                icon = { label -> SymbolsIcon("TouchApp", contentDescription = label) },
+                                title = stringResource(R.string.free_window_origin_shizuku_bounds),
+                                subtitle = stringResource(R.string.free_window_origin_shizuku_bounds_desc),
+                                checked = settings.freeWindow.freeWindowOriginShizukuBounds,
+                                enabled = layoutRowEnabled,
+                                onCheckedChange = onOriginShizukuBoundsChange
+                            )
+                        }
+                    )
+                }
             }
         )
     }

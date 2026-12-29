@@ -1,8 +1,10 @@
 package com.slideindex.app.service
 
 import android.app.Activity
+import android.app.ActivityOptions
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
@@ -57,10 +59,18 @@ class FreeWindowShareProxyActivity : Activity() {
             return
         }
 
+        val bounds = readLaunchBounds(source)
         try {
             // 原样转发：flag 已在 FreeWindowLauncher.normalizeForwardedIntent 归一成
             // NEW_TASK + SINGLE_TOP，这里再动它就会改变系统对"新窗口"的判定。
-            startActivity(target)
+            if (bounds != null) {
+                // 自定义大小/位置：带 launch bounds 转发，看 OriginOS 小窗是否继承设定几何。
+                val options = ActivityOptions.makeBasic()
+                options.setLaunchBounds(bounds)
+                startActivity(target, options.toBundle())
+            } else {
+                startActivity(target)
+            }
         } catch (error: ActivityNotFoundException) {
             Log.e(TAG, "target activity not found", error)
         } catch (error: SecurityException) {
@@ -87,6 +97,18 @@ class FreeWindowShareProxyActivity : Activity() {
             ?: return null
         return runCatching { packageManager.getLaunchIntentForPackage(packageName) }.getOrNull()
     }
+
+    private fun readLaunchBounds(source: Intent): Rect? = runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            source.getParcelableExtra(
+                FreeWindowLauncher.EXTRA_ORIGINOS_LAUNCH_BOUNDS,
+                Rect::class.java,
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            source.getParcelableExtra(FreeWindowLauncher.EXTRA_ORIGINOS_LAUNCH_BOUNDS) as? Rect
+        }
+    }.getOrNull()
 
     private companion object {
         const val TAG = "FreeWindowShareProxy"
