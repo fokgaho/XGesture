@@ -7381,6 +7381,4 @@ or revoke permanent Root for Shell in APatch.</string>
     <string name="quick_launcher_volume_brightness_bars_swapped_desc">Put the volume bar on top and the brightness bar below.</string>
     <string name="quick_launcher_volume_brightness_bars_inner_side">Bar panel hugs screen edge</string>
     <string name="quick_launcher_volume_brightness_bars_inner_side_desc">On: hug the screen edge. Off: move toward the center.</string>
-    <string name="volume_sync_algorithm_title">Direct volume level control</string>
-    <string name="volume_sync_algorithm_desc">On: writes the exact system volume level and reads it back for display — no queue, no step snapping, no animation. Off: revert to the original behavior.</string>
 </resources>

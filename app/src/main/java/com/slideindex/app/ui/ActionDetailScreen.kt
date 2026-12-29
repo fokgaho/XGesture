@@ -183,9 +183,6 @@ fun ActionDetailScreen(
     var volumePanelVisible by remember(context) {
         mutableStateOf(com.slideindex.app.util.VolumeAdjustPanelStore.isPanelVisible(context))
     }
-    var volumeSyncAlgorithm by remember(context) {
-        mutableStateOf(com.slideindex.app.util.VolumeSyncAlgorithmStore.isEnabled(context))
-    }
     var remindMinutes by rememberSaveable(action.type) { mutableIntStateOf(5) }
     var pageScroll by remember(context) { mutableStateOf(PageScrollPrefs.read(context)) }
     var screenDrawDefaultTool by remember(context) {
@@ -599,23 +596,6 @@ fun ActionDetailScreen(
                         )
                     }
                     entry.type == GestureActionType.ADJUST_VOLUME -> {
-                        add(
-                            settingsCardScopeItem("volume-sync-algorithm") {
-                                SettingSwitchRow(
-                                    title = stringResource(R.string.volume_sync_algorithm_title),
-                                    subtitle = stringResource(R.string.volume_sync_algorithm_desc),
-                                    checked = volumeSyncAlgorithm,
-                                    enabled = true,
-                                    onCheckedChange = {
-                                        volumeSyncAlgorithm = it
-                                        com.slideindex.app.util.VolumeSyncAlgorithmStore.setEnabled(
-                                            context,
-                                            it,
-                                        )
-                                    },
-                                )
-                            },
-                        )
                         add(
                             settingsCardScopeItem("volume-panel-visible") {
                                 SettingSwitchRow(

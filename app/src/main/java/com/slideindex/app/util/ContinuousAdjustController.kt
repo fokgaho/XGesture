@@ -123,12 +123,7 @@ class ContinuousAdjustController(
         val clamped = fraction.coerceIn(0f, 1f)
         lastFraction = clamped
         when (mode) {
-            // 新算法开关：开 = 直连系统档位；关 = 原版异步队列（原逻辑不动）。
-            Mode.VOLUME -> if (VolumeSyncAlgorithmStore.isEnabled(appContext)) {
-                lastFraction = DirectVolumeAdjust.write(appContext, clamped)
-            } else {
-                queueVolumeWrite(clamped)
-            }
+            Mode.VOLUME -> queueVolumeWrite(clamped)
             Mode.BRIGHTNESS -> {
                 if (!BrightnessControlHelper.hasAccess(appContext)) return
                 if (previewOnly) {
@@ -157,25 +152,15 @@ class ContinuousAdjustController(
 
     private fun fractionFor(rawY: Float): Float {
         if (anchorRawY.isNaN()) return baselineFraction
-        // 新算法开关：开 = 音量按条长行程；关 = 原版半屏固定行程（原逻辑不动）。
-        val span = if (activeMode == Mode.VOLUME && VolumeSyncAlgorithmStore.isEnabled(appContext)) {
-            DirectVolumeAdjust.spanPx(appContext)
-        } else {
-            appContext.resources.displayMetrics.heightPixels
-                .coerceAtLeast(1) * DRAG_SPAN_SCREEN_FRACTION
-        }
+        val span = appContext.resources.displayMetrics.heightPixels
+            .coerceAtLeast(1) * DRAG_SPAN_SCREEN_FRACTION
         return (baselineFraction + (anchorRawY - rawY) / span).coerceIn(0f, 1f)
     }
 
     private fun applyFraction(mode: Mode, fraction: Float) {
         lastFraction = fraction.coerceIn(0f, 1f)
         when (mode) {
-            // 新算法开关：开 = 直连系统档位；关 = 原版异步队列（原逻辑不动）。
-            Mode.VOLUME -> if (VolumeSyncAlgorithmStore.isEnabled(appContext)) {
-                lastFraction = DirectVolumeAdjust.write(appContext, lastFraction)
-            } else {
-                queueVolumeWrite(lastFraction)
-            }
+            Mode.VOLUME -> queueVolumeWrite(lastFraction)
             Mode.BRIGHTNESS -> queueBrightnessWrite(
                 BrightnessRequest(lastFraction, commitAutoAdj = false)
             )

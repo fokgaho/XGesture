@@ -7393,6 +7393,4 @@ RAM</string>
     <string name="quick_launcher_volume_brightness_bars_swapped_desc">开启后音量条在上、亮度条在下</string>
     <string name="quick_launcher_volume_brightness_bars_inner_side">条面板贴近屏幕边缘</string>
     <string name="quick_launcher_volume_brightness_bars_inner_side_desc">开启：贴近屏幕边缘；关闭：靠近屏幕中间</string>
-    <string name="volume_sync_algorithm_title">音量直连系统档位</string>
-    <string name="volume_sync_algorithm_desc">开启：滑动直接写入系统音量档位并回读校准，显示与系统实时一致、逐 1 级可调；关闭：还原原版调节方式</string>
 </resources>

@@ -2,10 +2,7 @@ package com.slideindex.app.ui.quicklauncher
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.slideindex.app.R
 import com.slideindex.app.overlay.layout.PanelIconShape
@@ -140,10 +137,6 @@ fun quickLauncherVolumeBrightnessCardItems(
     enabled: Boolean,
     onDisplayChange: (QuickLauncherDisplaySettings) -> Unit,
 ): List<CardItem> {
-    val context = LocalContext.current
-    var volumeSyncAlgorithm by remember(context) {
-        mutableStateOf(com.slideindex.app.util.VolumeSyncAlgorithmStore.isEnabled(context))
-    }
     return buildList {
         // 顺序：左右边缘距离 → 触发点垂直位置 → 条面板开关 → 上下互换 → 靠内侧 → 其余（按原顺序）。
         add(
@@ -345,20 +338,6 @@ fun quickLauncherVolumeBrightnessCardItems(
                         onDisplayChange(
                             display.copy(volumeBrightnessBarOpacityPercent = value.roundToInt())
                         )
-                    },
-                )
-            },
-        )
-        add(
-            settingsCardScopeItem("volume-sync-algorithm") {
-                MiuixSwitchRow(
-                    title = stringResource(R.string.volume_sync_algorithm_title),
-                    summary = stringResource(R.string.volume_sync_algorithm_desc),
-                    checked = volumeSyncAlgorithm,
-                    enabled = enabled && display.volumeBrightnessBarsEnabled,
-                    onCheckedChange = { checked ->
-                        volumeSyncAlgorithm = checked
-                        com.slideindex.app.util.VolumeSyncAlgorithmStore.setEnabled(context, checked)
                     },
                 )
             },

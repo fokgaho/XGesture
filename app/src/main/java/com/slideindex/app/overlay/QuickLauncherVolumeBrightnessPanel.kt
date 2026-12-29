@@ -51,8 +51,8 @@ internal class QuickLauncherVolumeBrightnessPanel(
         private const val VOLUME_CHANGED_ACTION = "android.media.VOLUME_CHANGED_ACTION"
         private const val EXTRA_VOLUME_STREAM_TYPE = "android.media.EXTRA_VOLUME_STREAM_TYPE"
 
-        /** 认定为「开始滑动」的最小位移（dp）；阈值内的小抖动不改数值。 */
-        private const val DRAG_SLOP_DP = 8f
+        /** 认定为「开始滑动」的最小位移（dp）；阈值内的小抖动不改数值，跨过阈值后从当前位置重新起算。 */
+        private const val DRAG_SLOP_DP = 3f
     }
 
     /** 设置开关：库 → 快速启动器 → 外观里的「音量条/亮度条面板」。 */
@@ -170,6 +170,8 @@ internal class QuickLauncherVolumeBrightnessPanel(
         volumeReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 if (intent?.action != VOLUME_CHANGED_ACTION) return
+                // 拖动期间显示完全跟手指：系统音量广播回读有延迟，慢划时会把填充拉回旧档位造成卡顿/突跳。
+                if (touchActive) return
                 val streamType = intent.getIntExtra(EXTRA_VOLUME_STREAM_TYPE, -1)
                 if (streamType == AudioManager.STREAM_MUSIC) {
                     volumeFraction = host.actionExecutor()
@@ -573,15 +575,13 @@ internal class QuickLauncherVolumeBrightnessPanel(
                     }, 350L)
                 }
                 StripTarget.VOLUME -> {
-                    if (com.slideindex.app.util.VolumeSyncAlgorithmStore.isEnabled(appContext)) {
-                        volumeFraction = host.actionExecutor()
-                            .readVolumeFraction(VolumeControlHelper.Stream.MEDIA)
-                    } else if (moved) {
+                    if (moved) {
                         continuousAdjust.setFraction(
                             ContinuousAdjustController.Mode.VOLUME,
                             volumeFraction,
                         )
                     }
+                    // resetTouch() 已解除广播屏蔽，系统写入完成后的 VOLUME_CHANGED_ACTION 会把显示对齐真实档位。
                 }
                 null -> Unit
             }
@@ -593,6 +593,9 @@ internal class QuickLauncherVolumeBrightnessPanel(
         if (!dragMoved) {
             if (kotlin.math.abs(localY - dragStartY) < host.dp(DRAG_SLOP_DP)) return true
             dragMoved = true
+            // 从跨过门槛这一帧重新起算，避免把门槛内累计的位移一次性跳出来。
+            dragStartY = localY
+            dragStartFraction = fractionFor(target)
         }
         val fraction = (dragStartFraction + (dragStartY - localY) / dragFullRangePx)
             .coerceIn(0f, 1f)
@@ -606,16 +609,8 @@ internal class QuickLauncherVolumeBrightnessPanel(
                 )
             }
             StripTarget.VOLUME -> {
-                if (com.slideindex.app.util.VolumeSyncAlgorithmStore.isEnabled(appContext)) {
-                    // 新算法：一次绝对设置 + 回读 + 至多一次单步修正，显示即系统真实值。
-                    volumeFraction = com.slideindex.app.util.DirectVolumeAdjust.write(
-                        appContext,
-                        fraction,
-                    )
-                } else {
-                    volumeFraction = fraction
-                    continuousAdjust.setFraction(ContinuousAdjustController.Mode.VOLUME, fraction)
-                }
+                volumeFraction = fraction
+                continuousAdjust.setFraction(ContinuousAdjustController.Mode.VOLUME, fraction)
             }
         }
         host.invalidate()
