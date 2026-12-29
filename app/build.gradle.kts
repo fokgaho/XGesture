@@ -40,8 +40,8 @@ android {
         applicationId = "com.slideindex.app"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = 37
-        versionCode = 152
-        versionName = "1.99.92"
+        versionCode = 153
+        versionName = "1.99.93"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // 输入法诊断日志（ImeDiagnostics）。默认关：正式包零开销。

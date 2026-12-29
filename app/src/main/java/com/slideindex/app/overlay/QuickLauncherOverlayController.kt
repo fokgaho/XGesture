@@ -438,6 +438,12 @@ internal class QuickLauncherOverlayController(
         longPressMenuEntries = emptyList()
         longPressMenuRects.clear()
         longPressMenuBounds.setEmpty()
+        // 清掉触发菜单时残留的格子高亮与按压/长按状态：
+        // 否则关闭后图标仍被选中，且再次在同一格长按不会重新起计时（需松手重来）。
+        host.panelGridSession().clearHighlight()
+        touchHandler.pickResolver.cancelLongPress()
+        quickLauncherPressIndex = -1
+        quickLauncherPressDownTime = 0L
         host.invalidate()
     }
 
