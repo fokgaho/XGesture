@@ -29,11 +29,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import com.slideindex.app.R
+import com.slideindex.app.gesture.GestureAction
 import com.slideindex.app.launcher.QuickLauncherItem
+import com.slideindex.app.launcher.QuickLauncherItemCodec
 import com.slideindex.app.launcher.QuickLauncherPanel
 import com.slideindex.app.settings.AppSettings
 import com.slideindex.app.settings.QuickLauncherDisplaySettings
 import top.yukonga.miuix.kmp.basic.SmallTitle
+import com.slideindex.app.ui.quicklauncher.BarDoubleTapActionPicker
 import com.slideindex.app.ui.quicklauncher.QuickLauncherPanelManagementSection
 import com.slideindex.app.ui.quicklauncher.quickLauncherAppearanceCardItems
 import com.slideindex.app.ui.quicklauncher.quickLauncherAppearanceSettingsSection
@@ -183,11 +186,48 @@ fun QuickLauncherEditorContent(
         enabled = true,
         onDisplayChange = onDisplayChange,
     )
+    var doubleTapPickTarget by remember { mutableStateOf<String?>(null) }
     val volumeBrightnessItems = quickLauncherVolumeBrightnessCardItems(
         display = uiState.displaySettings,
         enabled = true,
         onDisplayChange = onDisplayChange,
+        onPickDoubleTapAction = { target -> doubleTapPickTarget = target },
     )
+
+    val pickTarget = doubleTapPickTarget
+    if (pickTarget != null) {
+        val currentPayload = if (pickTarget == "brightness") {
+            uiState.displaySettings.brightnessBarDoubleTapActionPayload
+        } else {
+            uiState.displaySettings.volumeBarDoubleTapActionPayload
+        }
+        val currentAction = if (currentPayload.isBlank()) {
+            GestureAction.None
+        } else {
+            QuickLauncherItemCodec.parseActionPayload(currentPayload) ?: GestureAction.None
+        }
+        BarDoubleTapActionPicker(
+            current = currentAction,
+            activityShortcuts = uiState.activityShortcuts,
+            shellCommands = uiState.shellCommands,
+            onSelect = { action ->
+                val encoded = if (action == GestureAction.None) {
+                    ""
+                } else {
+                    QuickLauncherItemCodec.encodeActionPayload(action)
+                }
+                onDisplayChange(
+                    if (pickTarget == "brightness") {
+                        uiState.displaySettings.copy(brightnessBarDoubleTapActionPayload = encoded)
+                    } else {
+                        uiState.displaySettings.copy(volumeBarDoubleTapActionPayload = encoded)
+                    }
+                )
+            },
+            onDismiss = { doubleTapPickTarget = null },
+        )
+        return
+    }
 
     SettingsLazyScreenScaffold(
         title = stringResource(R.string.quick_launcher_editor_title),

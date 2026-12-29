@@ -1056,6 +1056,17 @@ class OverlaySettingsMutator @Inject constructor(
                 QuickLauncherDisplaySettings.MIN_VOLUME_BRIGHTNESS_BAR_OPACITY_PERCENT,
                 QuickLauncherDisplaySettings.MAX_VOLUME_BRIGHTNESS_BAR_OPACITY_PERCENT,
             )
+        prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_BRIGHTNESS_BAR_DOUBLE_TAP_ACTION] =
+            settings.brightnessBarDoubleTapActionPayload
+        prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BAR_DOUBLE_TAP_ACTION_MODE] =
+            settings.volumeBarDoubleTapActionMode
+        prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BAR_DOUBLE_TAP_ACTION] =
+            settings.volumeBarDoubleTapActionPayload
+        prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BAR_DOUBLE_TAP_VOLUME_PERCENT] =
+            settings.volumeBarDoubleTapVolumePercent.coerceIn(
+                QuickLauncherDisplaySettings.MIN_BAR_DOUBLE_TAP_VOLUME_PERCENT,
+                QuickLauncherDisplaySettings.MAX_BAR_DOUBLE_TAP_VOLUME_PERCENT,
+            )
         prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BARS_SWAPPED] =
             settings.volumeBrightnessBarsSwapped
         prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BARS_INNER_SIDE] =

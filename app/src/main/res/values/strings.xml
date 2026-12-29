@@ -7377,6 +7377,13 @@ or revoke permanent Root for Shell in APatch.</string>
     <string name="quick_launcher_anchor_ratio_value">%1$d%%</string>
     <string name="quick_launcher_volume_brightness_bar_opacity">Bar panel opacity</string>
     <string name="quick_launcher_volume_brightness_bar_opacity_value">%1$d%%</string>
+    <string name="quick_launcher_brightness_bar_double_tap_action">Brightness bar double-tap action</string>
+    <string name="quick_launcher_volume_bar_double_tap_action_mode">Volume bar double-tap runs action</string>
+    <string name="quick_launcher_volume_bar_double_tap_action_mode_desc">On: double-tap runs the action below. Off: double-tap sets the volume below.</string>
+    <string name="quick_launcher_volume_bar_double_tap_action">Volume bar double-tap action</string>
+    <string name="quick_launcher_volume_bar_double_tap_volume">Volume bar double-tap level</string>
+    <string name="quick_launcher_bar_double_tap_action_unset">Not set</string>
+    <string name="quick_launcher_bar_double_tap_action_pick">Pick double-tap action</string>
     <string name="quick_launcher_volume_brightness_bars_swapped">Swap volume and brightness</string>
     <string name="quick_launcher_volume_brightness_bars_swapped_desc">Put the volume bar on top and the brightness bar below.</string>
     <string name="quick_launcher_volume_brightness_bars_inner_side">Bar panel hugs screen edge</string>

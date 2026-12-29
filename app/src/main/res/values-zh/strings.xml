@@ -7389,6 +7389,13 @@ RAM</string>
     <string name="quick_launcher_anchor_ratio_value">%1$d%%</string>
     <string name="quick_launcher_volume_brightness_bar_opacity">条面板不透明度</string>
     <string name="quick_launcher_volume_brightness_bar_opacity_value">%1$d%%</string>
+    <string name="quick_launcher_brightness_bar_double_tap_action">亮度条双击动作</string>
+    <string name="quick_launcher_volume_bar_double_tap_action_mode">音量条双击执行指定动作</string>
+    <string name="quick_launcher_volume_bar_double_tap_action_mode_desc">开启：双击执行下方指定动作；关闭：双击设定下方指定音量</string>
+    <string name="quick_launcher_volume_bar_double_tap_action">音量条双击动作</string>
+    <string name="quick_launcher_volume_bar_double_tap_volume">音量条双击设定音量</string>
+    <string name="quick_launcher_bar_double_tap_action_unset">未设置</string>
+    <string name="quick_launcher_bar_double_tap_action_pick">选择双击动作</string>
     <string name="quick_launcher_volume_brightness_bars_swapped">音量亮度上下互换</string>
     <string name="quick_launcher_volume_brightness_bars_swapped_desc">开启后音量条在上、亮度条在下</string>
     <string name="quick_launcher_volume_brightness_bars_inner_side">条面板贴近屏幕边缘</string>

@@ -69,6 +69,14 @@ data class QuickLauncherDisplaySettings(
     val quickLauncherAnchorRatioPercent: Int = DEFAULT_QUICK_LAUNCHER_ANCHOR_RATIO_PERCENT,
     /** 条面板不透明度（0–100%）。 */
     val volumeBrightnessBarOpacityPercent: Int = DEFAULT_VOLUME_BRIGHTNESS_BAR_OPACITY_PERCENT,
+    /** 双击亮度条执行的动作负载（空串 = 未设置）。 */
+    val brightnessBarDoubleTapActionPayload: String = "",
+    /** 音量条双击模式：开 = 双击执行指定动作；关 = 双击设定指定音量。 */
+    val volumeBarDoubleTapActionMode: Boolean = false,
+    /** 双击音量条执行的动作负载（仅在 [volumeBarDoubleTapActionMode] 开启时生效）。 */
+    val volumeBarDoubleTapActionPayload: String = "",
+    /** 双击音量条设定的媒体音量百分比（0–100，仅在 [volumeBarDoubleTapActionMode] 关闭时生效）。 */
+    val volumeBarDoubleTapVolumePercent: Int = DEFAULT_BAR_DOUBLE_TAP_VOLUME_PERCENT,
     /**
      * 条面板上下位置互换：开 = 音量在上、亮度在下；关 = 亮度在上、音量在下。
      */
@@ -161,6 +169,12 @@ data class QuickLauncherDisplaySettings(
         /** 默认不透明度 60%。 */
         const val DEFAULT_VOLUME_BRIGHTNESS_BAR_OPACITY_PERCENT = 60
 
+        /** 双击音量条设定音量范围（0–100%）。 */
+        const val MIN_BAR_DOUBLE_TAP_VOLUME_PERCENT = 0
+        const val MAX_BAR_DOUBLE_TAP_VOLUME_PERCENT = 100
+        /** 默认双击音量条设定为 10%。 */
+        const val DEFAULT_BAR_DOUBLE_TAP_VOLUME_PERCENT = 10
+
         fun coerceIconShape(shape: Int): Int = when (shape) {
             ICON_SHAPE_CIRCLE, ICON_SHAPE_ADAPTIVE -> shape
             else -> ICON_SHAPE_DEFAULT
@@ -238,6 +252,19 @@ data class QuickLauncherDisplaySettings(
                     (prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BAR_OPACITY_PERCENT]
                         ?: DEFAULT_VOLUME_BRIGHTNESS_BAR_OPACITY_PERCENT)
                         .coerceIn(MIN_VOLUME_BRIGHTNESS_BAR_OPACITY_PERCENT, MAX_VOLUME_BRIGHTNESS_BAR_OPACITY_PERCENT),
+                brightnessBarDoubleTapActionPayload =
+                    prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_BRIGHTNESS_BAR_DOUBLE_TAP_ACTION].orEmpty(),
+                volumeBarDoubleTapActionMode =
+                    prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BAR_DOUBLE_TAP_ACTION_MODE] ?: false,
+                volumeBarDoubleTapActionPayload =
+                    prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BAR_DOUBLE_TAP_ACTION].orEmpty(),
+                volumeBarDoubleTapVolumePercent =
+                    (prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BAR_DOUBLE_TAP_VOLUME_PERCENT]
+                        ?: DEFAULT_BAR_DOUBLE_TAP_VOLUME_PERCENT)
+                        .coerceIn(
+                            MIN_BAR_DOUBLE_TAP_VOLUME_PERCENT,
+                            MAX_BAR_DOUBLE_TAP_VOLUME_PERCENT,
+                        ),
                 volumeBrightnessBarsSwapped =
                     prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BARS_SWAPPED] ?: false,
                 volumeBrightnessBarsInnerSide =

@@ -244,6 +244,18 @@ internal object SettingsPreferenceKeys {
     /** 条面板不透明度（%，见 [QuickLauncherDisplaySettings.volumeBrightnessBarOpacityPercent]）。 */
     val QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BAR_OPACITY_PERCENT =
         intPreferencesKey("quick_launcher_volume_brightness_bar_opacity_percent")
+    /** 双击亮度条执行的动作负载（见 [QuickLauncherDisplaySettings.brightnessBarDoubleTapActionPayload]）。 */
+    val QUICK_LAUNCHER_BRIGHTNESS_BAR_DOUBLE_TAP_ACTION =
+        stringPreferencesKey("quick_launcher_brightness_bar_double_tap_action")
+    /** 音量条双击模式：开=执行指定动作，关=设定指定音量（见 [QuickLauncherDisplaySettings.volumeBarDoubleTapActionMode]）。 */
+    val QUICK_LAUNCHER_VOLUME_BAR_DOUBLE_TAP_ACTION_MODE =
+        booleanPreferencesKey("quick_launcher_volume_bar_double_tap_action_mode")
+    /** 双击音量条执行的动作负载（见 [QuickLauncherDisplaySettings.volumeBarDoubleTapActionPayload]）。 */
+    val QUICK_LAUNCHER_VOLUME_BAR_DOUBLE_TAP_ACTION =
+        stringPreferencesKey("quick_launcher_volume_bar_double_tap_action")
+    /** 双击音量条设定的音量百分比（见 [QuickLauncherDisplaySettings.volumeBarDoubleTapVolumePercent]）。 */
+    val QUICK_LAUNCHER_VOLUME_BAR_DOUBLE_TAP_VOLUME_PERCENT =
+        intPreferencesKey("quick_launcher_volume_bar_double_tap_volume_percent")
     /** 条面板上下位置互换（见 [QuickLauncherDisplaySettings.volumeBrightnessBarsSwapped]）。 */
     val QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BARS_SWAPPED =
         booleanPreferencesKey("quick_launcher_volume_brightness_bars_swapped")

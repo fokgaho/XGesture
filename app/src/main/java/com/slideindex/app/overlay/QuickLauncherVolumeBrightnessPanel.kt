@@ -17,6 +17,7 @@ import android.os.Looper
 import android.provider.Settings
 import android.view.MotionEvent
 import com.slideindex.app.gesture.GestureAction
+import com.slideindex.app.launcher.QuickLauncherItemCodec
 import com.slideindex.app.settings.QuickLauncherDisplaySettings
 import com.slideindex.app.util.BrightnessControlHelper
 import com.slideindex.app.util.ContinuousAdjustController
@@ -33,8 +34,9 @@ import com.slideindex.app.util.VolumeControlHelper
  * - **与快速启动器同侧摆放**：右边缘触发 → 快速启动器右侧；左边缘触发 → 快速启动器左侧。
  *   默认「靠外侧」（贴近触发侧屏幕边缘），可在设置里切换为「靠内侧」；两种模式都保留条面板间距；
  * - 竖向排列：**上亮度、下音量**（可通过设置上下互换）；
- * - 滑条竖向，**仅相对滑动**：按下不跳值，移动超过阈值后上拖 = 增加、下拖 = 减少，
- *   轻点不改数值；灵敏度可设为跟随条长（方案 A，默认）或固定距离（方案 B）；
+ * - 滑条竖向，**仅相对滑动**：按下不跳值，移动超过 3dp 门槛后上拖 = 增加、下拖 = 减少；
+ *   拖动期间显示只跟手指，不受系统音量广播回读延迟干扰；
+ * - 同一条内双击：亮度条执行设定动作；音量条按设置执行指定动作或设定指定音量（默认 10%）；
  * - 图标纯显示、画在条内顶部：调用内置「滑动调节亮度 / 滑动调节音量」细线图标
  *   （[ThinActionIcons] 的 Brightness / VolumeUp，经 [GestureActionIconBitmap] 渲染），
  *   宽度 = 条宽度的 1/2，随单条厚度联动；
@@ -53,6 +55,8 @@ internal class QuickLauncherVolumeBrightnessPanel(
 
         /** 认定为「开始滑动」的最小位移（dp）；阈值内的小抖动不改数值，跨过阈值后从当前位置重新起算。 */
         private const val DRAG_SLOP_DP = 3f
+        /** 同一条内双击判定窗口（ms）。 */
+        private const val DOUBLE_TAP_WINDOW_MS = 280L
     }
 
     /** 设置开关：库 → 快速启动器 → 外观里的「音量条/亮度条面板」。 */
@@ -520,6 +524,9 @@ internal class QuickLauncherVolumeBrightnessPanel(
     private var dragStartFraction = 0f
     private var dragFullRangePx = 1f
     private var dragMoved = false
+    /** 双击判定：上一次轻点所在的条与抬手时间。拖动不算轻点。 */
+    private var lastTapTarget: StripTarget? = null
+    private var lastTapUpTimeMs = 0L
 
     /**
      * 消费条面板区域内的触摸（**仅滑动**）：
@@ -536,6 +543,7 @@ internal class QuickLauncherVolumeBrightnessPanel(
         val action = event.actionMasked
         if (!enabled()) {
             resetTouch()
+            resetTapHistory()
             return false
         }
         val rect = rect(panelRect)
@@ -559,6 +567,18 @@ internal class QuickLauncherVolumeBrightnessPanel(
             val target = dragTarget
             val moved = dragMoved
             resetTouch()
+            if (action == MotionEvent.ACTION_UP && !moved && target != null) {
+                val previous = lastTapTarget
+                val interval = event.eventTime - lastTapUpTimeMs
+                lastTapTarget = target
+                lastTapUpTimeMs = event.eventTime
+                if (previous == target && interval <= DOUBLE_TAP_WINDOW_MS) {
+                    resetTapHistory()
+                    performDoubleTap(target, event, localX, localY)
+                    host.invalidate()
+                    return true
+                }
+            }
             when (target) {
                 StripTarget.BRIGHTNESS -> {
                     if (moved) {
@@ -621,5 +641,52 @@ internal class QuickLauncherVolumeBrightnessPanel(
         touchActive = false
         dragTarget = null
         dragMoved = false
+    }
+
+    private fun resetTapHistory() {
+        lastTapTarget = null
+        lastTapUpTimeMs = 0L
+    }
+
+    /** 双击亮度条 / 音量条：执行配置的动作，或（音量条默认模式）设定指定音量。 */
+    private fun performDoubleTap(
+        target: StripTarget,
+        event: MotionEvent,
+        localX: Float,
+        localY: Float,
+    ) {
+        val display = host.settings().quickLauncherDisplay
+        val payload = when (target) {
+            StripTarget.BRIGHTNESS -> display.brightnessBarDoubleTapActionPayload
+            StripTarget.VOLUME -> {
+                if (display.volumeBarDoubleTapActionMode) {
+                    display.volumeBarDoubleTapActionPayload
+                } else {
+                    val fraction = display.volumeBarDoubleTapVolumePercent
+                        .coerceIn(
+                            QuickLauncherDisplaySettings.MIN_BAR_DOUBLE_TAP_VOLUME_PERCENT,
+                            QuickLauncherDisplaySettings.MAX_BAR_DOUBLE_TAP_VOLUME_PERCENT,
+                        ) / 100f
+                    VolumeControlHelper.setFraction(
+                        appContext,
+                        VolumeControlHelper.Stream.MEDIA,
+                        fraction,
+                    )
+                    volumeFraction = host.actionExecutor()
+                        .readVolumeFraction(VolumeControlHelper.Stream.MEDIA)
+                    return
+                }
+            }
+        }
+        if (payload.isBlank()) return
+        val action = QuickLauncherItemCodec.parseActionPayload(payload) ?: return
+        host.gestureSession().performQuickLauncherAction(
+            action,
+            localX,
+            localY,
+            event.rawX,
+            event.rawY,
+            confirmHaptic = true,
+        )
     }
 }

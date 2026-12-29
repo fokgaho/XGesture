@@ -3,17 +3,30 @@ package com.slideindex.app.ui.quicklauncher
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.slideindex.app.R
+import com.slideindex.app.launcher.QuickLauncherItemCodec
 import com.slideindex.app.overlay.layout.PanelIconShape
 import com.slideindex.app.settings.QuickLauncherDisplaySettings
 import com.slideindex.app.ui.SettingDropdownRow
 import com.slideindex.app.ui.SettingsSliderRow
+import com.slideindex.app.ui.gesturepicker.gestureActionLabelText
 import com.slideindex.app.ui.miuix.CardItem
 import com.slideindex.app.ui.miuix.MiuixSwitchRow
 import com.slideindex.app.ui.miuix.groupedCardItems
+import com.slideindex.app.ui.settings.components.SettingLinkRow
 import com.slideindex.app.ui.settings.components.settingsCardScopeItem
 import kotlin.math.roundToInt
+
+@Composable
+private fun doubleTapActionSummary(payload: String): String {
+    val context = LocalContext.current
+    val unset = stringResource(R.string.quick_launcher_bar_double_tap_action_unset)
+    if (payload.isBlank()) return unset
+    val action = QuickLauncherItemCodec.parseActionPayload(payload) ?: return unset
+    return gestureActionLabelText(context, action)
+}
 
 @Composable
 fun quickLauncherAppearanceCardItems(
@@ -136,6 +149,7 @@ fun quickLauncherVolumeBrightnessCardItems(
     display: QuickLauncherDisplaySettings,
     enabled: Boolean,
     onDisplayChange: (QuickLauncherDisplaySettings) -> Unit,
+    onPickDoubleTapAction: (String) -> Unit,
 ): List<CardItem> {
     return buildList {
         // 顺序：左右边缘距离 → 触发点垂直位置 → 条面板开关 → 上下互换 → 靠内侧 → 其余（按原顺序）。
@@ -342,6 +356,65 @@ fun quickLauncherVolumeBrightnessCardItems(
                 )
             },
         )
+        add(
+            settingsCardScopeItem("brightness-bar-double-tap-action") {
+                SettingLinkRow(
+                    title = stringResource(R.string.quick_launcher_brightness_bar_double_tap_action),
+                    subtitle = doubleTapActionSummary(display.brightnessBarDoubleTapActionPayload),
+                    enabled = enabled && display.volumeBrightnessBarsEnabled,
+                    onClick = { onPickDoubleTapAction("brightness") },
+                )
+            },
+        )
+        add(
+            settingsCardScopeItem("volume-bar-double-tap-action-mode") {
+                MiuixSwitchRow(
+                    title = stringResource(R.string.quick_launcher_volume_bar_double_tap_action_mode),
+                    summary = stringResource(R.string.quick_launcher_volume_bar_double_tap_action_mode_desc),
+                    checked = display.volumeBarDoubleTapActionMode,
+                    enabled = enabled && display.volumeBrightnessBarsEnabled,
+                    onCheckedChange = { checked ->
+                        onDisplayChange(display.copy(volumeBarDoubleTapActionMode = checked))
+                    },
+                )
+            },
+        )
+        if (display.volumeBarDoubleTapActionMode) {
+            add(
+                settingsCardScopeItem("volume-bar-double-tap-action") {
+                    SettingLinkRow(
+                        title = stringResource(R.string.quick_launcher_volume_bar_double_tap_action),
+                        subtitle = doubleTapActionSummary(display.volumeBarDoubleTapActionPayload),
+                        enabled = enabled && display.volumeBrightnessBarsEnabled,
+                        onClick = { onPickDoubleTapAction("volume") },
+                    )
+                },
+            )
+        } else {
+            add(
+                settingsCardScopeItem("volume-bar-double-tap-volume") {
+                    SettingsSliderRow(
+                        title = stringResource(R.string.quick_launcher_volume_bar_double_tap_volume),
+                        value = display.volumeBarDoubleTapVolumePercent.toFloat(),
+                        valueRange = QuickLauncherDisplaySettings.MIN_BAR_DOUBLE_TAP_VOLUME_PERCENT.toFloat()..
+                            QuickLauncherDisplaySettings.MAX_BAR_DOUBLE_TAP_VOLUME_PERCENT.toFloat(),
+                        steps = QuickLauncherDisplaySettings.MAX_BAR_DOUBLE_TAP_VOLUME_PERCENT -
+                            QuickLauncherDisplaySettings.MIN_BAR_DOUBLE_TAP_VOLUME_PERCENT - 1,
+                        enabled = enabled && display.volumeBrightnessBarsEnabled,
+                        label = stringResource(
+                            R.string.quick_launcher_volume_brightness_bar_opacity_value,
+                            display.volumeBarDoubleTapVolumePercent,
+                        ),
+                        formatLabel = { "${it.roundToInt()}%" },
+                        onValueChange = { value ->
+                            onDisplayChange(
+                                display.copy(volumeBarDoubleTapVolumePercent = value.roundToInt())
+                            )
+                        },
+                    )
+                },
+            )
+        }
     }
 }
 
