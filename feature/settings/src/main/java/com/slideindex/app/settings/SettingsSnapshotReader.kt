@@ -357,10 +357,6 @@ internal object SettingsSnapshotReader {
                     prefs[SettingsPreferenceKeys.FREE_WINDOW_FOLLOW_TRIGGER] ?: false,
                 freeWindowSwapExisting =
                     prefs[SettingsPreferenceKeys.FREE_WINDOW_SWAP_EXISTING] ?: false,
-                freeWindowOriginBoundsOnLaunch =
-                    prefs[SettingsPreferenceKeys.FREE_WINDOW_ORIGIN_BOUNDS_ON_LAUNCH] ?: true,
-                freeWindowOriginShizukuBounds =
-                    prefs[SettingsPreferenceKeys.FREE_WINDOW_ORIGIN_SHIZUKU_BOUNDS] ?: true,
                 freeWindowWidthDp = prefs[SettingsPreferenceKeys.FREE_WINDOW_WIDTH_DP] ?: 230,
                 freeWindowHeightDp = prefs[SettingsPreferenceKeys.FREE_WINDOW_HEIGHT_DP] ?: 380,
                 freeWindowLeftDp = prefs[SettingsPreferenceKeys.FREE_WINDOW_LEFT_DP] ?: 70,

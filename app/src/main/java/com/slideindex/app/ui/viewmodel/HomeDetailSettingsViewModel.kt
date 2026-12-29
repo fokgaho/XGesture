@@ -337,14 +337,6 @@ class HomeDetailSettingsViewModel @Inject constructor(
         settingsRepository.setFreeWindowSwapExisting(enabled)
     }
 
-    fun setFreeWindowOriginBoundsOnLaunch(enabled: Boolean) = launchSettingsWrite {
-        settingsRepository.setFreeWindowOriginBoundsOnLaunch(enabled)
-    }
-
-    fun setFreeWindowOriginShizukuBounds(enabled: Boolean) = launchSettingsWrite {
-        settingsRepository.setFreeWindowOriginShizukuBounds(enabled)
-    }
-
     /**
      * 一次性保存竖屏与横屏两套小窗尺寸位置；两套互不影响，运行时按当前显示方向取用。
      */

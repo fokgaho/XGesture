@@ -473,12 +473,6 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setFreeWindowSwapExisting(enabled: Boolean) =
         overlay.setFreeWindowSwapExisting(enabled)
-
-    suspend fun setFreeWindowOriginBoundsOnLaunch(enabled: Boolean) =
-        overlay.setFreeWindowOriginBoundsOnLaunch(enabled)
-
-    suspend fun setFreeWindowOriginShizukuBounds(enabled: Boolean) =
-        overlay.setFreeWindowOriginShizukuBounds(enabled)
     suspend fun setAppLaunchPolicyId(id: Int) = overlay.setAppLaunchPolicyId(id)
     suspend fun setLongPressLaunchDurationMs(value: Int) = overlay.setLongPressLaunchDurationMs(value)
     suspend fun setFloatingPointerSensitivityFraction(value: Float) =

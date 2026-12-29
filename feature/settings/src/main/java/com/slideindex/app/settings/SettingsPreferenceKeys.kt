@@ -171,10 +171,6 @@ internal object SettingsPreferenceKeys {
     val SETTING_ICON_PLATE_ENABLED = booleanPreferencesKey("setting_icon_plate_enabled")
     val ACCESSIBILITY_KEEP_ALIVE = booleanPreferencesKey("accessibility_keep_alive")
     val FREE_WINDOW_ENABLED = booleanPreferencesKey("free_window_enabled")
-    /** OriginOS 小窗：假分享壳转发目标时附带自定义 launch bounds。 */
-    val FREE_WINDOW_ORIGIN_BOUNDS_ON_LAUNCH = booleanPreferencesKey("free_window_origin_bounds_on_launch")
-    /** OriginOS 小窗：打开后用 Shizuku 把窗口矩形校正到自定义大小/位置。 */
-    val FREE_WINDOW_ORIGIN_SHIZUKU_BOUNDS = booleanPreferencesKey("free_window_origin_shizuku_bounds")
     val FREE_WINDOW_MODE = intPreferencesKey("free_window_mode_id")
     val FREE_WINDOW_WIDTH = floatPreferencesKey("free_window_width_fraction")
     val FREE_WINDOW_HEIGHT = floatPreferencesKey("free_window_height_fraction")

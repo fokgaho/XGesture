@@ -520,8 +520,6 @@ fun NavEntryBuilder.homeNavEntries(ctx: MainNavContext) {
             onLongPressDurationChange = viewModel::setLongPressLaunchDurationMs,
             onLaunchPolicyChange = viewModel::setAppLaunchPolicyId,
             onFollowTriggerSideChange = viewModel::setFreeWindowFollowTriggerSide,
-            onOriginBoundsOnLaunchChange = viewModel::setFreeWindowOriginBoundsOnLaunch,
-            onOriginShizukuBoundsChange = viewModel::setFreeWindowOriginShizukuBounds,
             onOpenMode = { ctx.navigate(AppNavKey.HomeFreeWindowMode) },
             onOpenLayoutEditor = { FreeWindowLayoutEditorSession.open() },
         )

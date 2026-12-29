@@ -208,8 +208,8 @@ class SettingsModuleRegistryTest {
         // 882 = 880 + 2：触控光标超时 2 个键
         //        （`task_switcher_cursor_dismiss_sec` / `_cursor_cancel_sec`，同样落 GENERAL）。
         // 883 = 882 + 1：取词面板「文本区优先扫码」`float_ball_pick_barcode_first`（FLOAT_BALL +1）。
-        // 913 = 911 + 2：OriginOS 小窗自定义几何两个开关（`free_window_origin_*`，FREE_WINDOW）。
-        const val EXPECTED_TOTAL_KEYS = 913
+        // 911 = 上游 v1.99.9（894）+ 定制 17 个快速启动器键（含条面板双击 4 键）。
+        const val EXPECTED_TOTAL_KEYS = 911
 
         val EXPECTED_COUNTS: Map<SettingsModule, Int> = mapOf(
             SettingsModule.EDGE_GESTURE to 91,
@@ -227,7 +227,7 @@ class SettingsModuleRegistryTest {
             SettingsModule.DRAG_DROP to 32,
             SettingsModule.STASH to 6,
             SettingsModule.SEARCH to 51,
-            SettingsModule.FREE_WINDOW to 26,
+            SettingsModule.FREE_WINDOW to 24,
             SettingsModule.FREEZER to 6,
             SettingsModule.SHELL to 1,
             SettingsModule.ACTIVITY_SHORTCUTS to 3,

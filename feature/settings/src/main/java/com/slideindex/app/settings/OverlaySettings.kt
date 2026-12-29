@@ -234,8 +234,6 @@ data class OverlaySettings(
     val freeWindowEnabled: Boolean get() = freeWindow.freeWindowEnabled
     val freeWindowModeId: Int get() = freeWindow.freeWindowModeId
     val freeWindowFollowTriggerSide: Boolean get() = freeWindow.freeWindowFollowTriggerSide
-    val freeWindowOriginBoundsOnLaunch: Boolean get() = freeWindow.freeWindowOriginBoundsOnLaunch
-    val freeWindowOriginShizukuBounds: Boolean get() = freeWindow.freeWindowOriginShizukuBounds
     val freeWindowWidthFraction: Float get() = freeWindow.freeWindowWidthFraction
     val freeWindowHeightFraction: Float get() = freeWindow.freeWindowHeightFraction
     val freeWindowLeftFraction: Float get() = freeWindow.freeWindowLeftFraction

@@ -798,10 +798,6 @@ data class FreeWindowSettings(
     val freeWindowFollowTriggerSide: Boolean = false,
     /** 已有小窗时先恢复全屏，再把当前前台转小窗；内置动作详情页统一设置。 */
     val freeWindowSwapExisting: Boolean = false,
-    /** OriginOS 小窗：假分享壳转发目标时附带自定义 launch bounds（让系统小窗继承设定几何）。 */
-    val freeWindowOriginBoundsOnLaunch: Boolean = true,
-    /** OriginOS 小窗：打开后用 Shizuku 把目标任务的窗口矩形校正到自定义大小/位置。 */
-    val freeWindowOriginShizukuBounds: Boolean = true,
 
     // 竖屏预置 (dp 体系，对齐 GestureEVO 默认尺寸与边距)
     val freeWindowWidthDp: Int = 230,

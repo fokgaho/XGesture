@@ -35,9 +35,6 @@ object FreeWindowLauncher {
      */
     const val EXTRA_FREEWINDOW_REQUEST = "com.slideindex.app.extra.FREEWINDOW_REQUEST"
 
-    /** OriginOS 小窗：随假分享带给壳的自定义窗口矩形（Rect）。 */
-    const val EXTRA_ORIGINOS_LAUNCH_BOUNDS = "com.slideindex.app.extra.ORIGINOS_LAUNCH_BOUNDS"
-
     private const val TAG = "FreeWindowLauncher"
     private const val KEY_WINDOWING_MODE = "android.activity.windowingMode"
     private const val NUBIA_FREEFORM_INTENT_IDENTIFIER = "_WindowReply"
@@ -79,7 +76,7 @@ object FreeWindowLauncher {
         }
 
         if (mode == FreeWindowMode.ORIGINOS) {
-            if (launchOriginOsShareProxy(context, intent, settings)) {
+            if (launchOriginOsShareProxy(context, intent)) {
                 return
             }
         }
@@ -119,7 +116,7 @@ object FreeWindowLauncher {
             launchNubiaFreeform(context, intent)
             return
         }
-        if (mode == FreeWindowMode.ORIGINOS && launchOriginOsShareProxy(context, intent, settings)) {
+        if (mode == FreeWindowMode.ORIGINOS && launchOriginOsShareProxy(context, intent)) {
             return
         }
 
@@ -161,7 +158,7 @@ object FreeWindowLauncher {
             launchNubiaFreeform(context, intent)
             return true
         }
-        if (mode == FreeWindowMode.ORIGINOS && launchOriginOsShareProxy(context, intent, settings)) {
+        if (mode == FreeWindowMode.ORIGINOS && launchOriginOsShareProxy(context, intent)) {
             return true
         }
 
@@ -191,45 +188,14 @@ object FreeWindowLauncher {
             ?.let { ComponentName.createRelative(packageName, it) }
     }
 
-    private fun launchOriginOsShareProxy(
-        context: Context,
-        targetIntent: Intent,
-        settings: AppSettings,
-    ): Boolean {
+    private fun launchOriginOsShareProxy(context: Context, targetIntent: Intent): Boolean {
         return runCatching {
-            context.startActivity(buildOriginOsShareChooser(context, targetIntent, settings))
-            if (settings.freeWindowOriginShizukuBounds) {
-                scheduleOriginOsShizukuBounds(context, targetIntent, settings)
-            }
+            context.startActivity(buildOriginOsShareChooser(context, targetIntent))
             true
         }.getOrElse { error ->
             android.util.Log.e(TAG, "OriginOS share proxy launch failed", error)
             false
         }
-    }
-
-    /**
-     * 小窗由系统分享流程异步拉起，等它出现后再让 Shizuku 把任务窗口矩形校正到自定义布局；
-     * 失败（未运行 Shizuku / 系统拦截）时静默重试几次后放弃，不影响小窗本身。
-     */
-    private fun scheduleOriginOsShizukuBounds(
-        context: Context,
-        targetIntent: Intent,
-        settings: AppSettings,
-    ) {
-        val packageName = targetPackageOf(targetIntent)
-            ?: resolveTargetPackage(context, targetIntent)
-            ?: return
-        val appContext = context.applicationContext
-        Thread {
-            for (delayMs in longArrayOf(600L, 1200L, 1800L)) {
-                runCatching { Thread.sleep(delayMs) }
-                val moved = runCatching {
-                    TaskManagerUtil.movePackageToFreeWindow(packageName, settings)
-                }.getOrDefault(false)
-                if (moved) return@Thread
-            }
-        }.start()
     }
 
     /**
@@ -241,11 +207,7 @@ object FreeWindowLauncher {
      * 发送方必须是**系统分享流程**（`Intent.createChooser`），直接 `startActivity` 一条 SEND
      * 不算分享目标，系统不会套用「小窗分享」。
      */
-    fun buildOriginOsShareChooser(
-        context: Context,
-        targetIntent: Intent,
-        settings: AppSettings? = null,
-    ): Intent {
+    fun buildOriginOsShareChooser(context: Context, targetIntent: Intent): Intent {
         val forwarded = normalizeForwardedIntent(targetIntent)
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
             component = ComponentName(context, FreeWindowShareProxyActivity::class.java)
@@ -258,12 +220,6 @@ object FreeWindowLauncher {
                 forwarded.`package` ?: forwarded.component?.packageName
                     ?: resolveTargetPackage(context, forwarded).orEmpty(),
             )
-            // 自定义大小/位置：随分享交给透明壳，壳转发目标时用 setLaunchBounds 启动。
-            if (settings != null && settings.freeWindowOriginBoundsOnLaunch) {
-                runCatching {
-                    putExtra(EXTRA_ORIGINOS_LAUNCH_BOUNDS, launchBounds(context, settings))
-                }
-            }
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         return Intent.createChooser(shareIntent, null).apply {

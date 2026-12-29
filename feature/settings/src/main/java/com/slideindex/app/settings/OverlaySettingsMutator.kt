@@ -137,14 +137,6 @@ class OverlaySettingsMutator @Inject constructor(
     suspend fun setFreeWindowSwapExisting(enabled: Boolean) = editor.edit {
         it[SettingsPreferenceKeys.FREE_WINDOW_SWAP_EXISTING] = enabled
     }
-
-    suspend fun setFreeWindowOriginBoundsOnLaunch(enabled: Boolean) = editor.edit {
-        it[SettingsPreferenceKeys.FREE_WINDOW_ORIGIN_BOUNDS_ON_LAUNCH] = enabled
-    }
-
-    suspend fun setFreeWindowOriginShizukuBounds(enabled: Boolean) = editor.edit {
-        it[SettingsPreferenceKeys.FREE_WINDOW_ORIGIN_SHIZUKU_BOUNDS] = enabled
-    }
     suspend fun setFreeWindowLayout(
         portrait: FreeWindowLayoutFractions,
         landscape: FreeWindowLayoutFractions,
