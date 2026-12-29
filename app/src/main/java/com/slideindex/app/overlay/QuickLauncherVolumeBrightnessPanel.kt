@@ -53,8 +53,10 @@ internal class QuickLauncherVolumeBrightnessPanel(
         private const val VOLUME_CHANGED_ACTION = "android.media.VOLUME_CHANGED_ACTION"
         private const val EXTRA_VOLUME_STREAM_TYPE = "android.media.EXTRA_VOLUME_STREAM_TYPE"
 
-        /** 认定为「开始滑动」的最小位移（dp）；阈值内的小抖动不改数值，跨过阈值后从当前位置重新起算。 */
+        /** 亮度条开始滑动的门槛（dp）；阈值内的小抖动不改数值，跨过阈值后从当前位置重新起算。 */
         private const val DRAG_SLOP_DP = 3f
+        /** 音量条门槛更大：轻触时系统音量容易被微抖误写，6dp 以上才算真正拖动。 */
+        private const val VOLUME_DRAG_SLOP_DP = 6f
         /** 同一条内双击判定窗口（ms）。 */
         private const val DOUBLE_TAP_WINDOW_MS = 280L
     }
@@ -151,6 +153,8 @@ internal class QuickLauncherVolumeBrightnessPanel(
         touchActive = false
         dragTarget = null
         dragMoved = false
+        volumeDragWritten = false
+        resetTapHistory()
         clearGlass()
     }
 
@@ -524,6 +528,8 @@ internal class QuickLauncherVolumeBrightnessPanel(
     private var dragStartFraction = 0f
     private var dragFullRangePx = 1f
     private var dragMoved = false
+    /** 音量条真正写入过系统（跨门槛首帧只重设起点，不算写入）。 */
+    private var volumeDragWritten = false
     /** 双击判定：上一次轻点所在的条与抬手时间。拖动不算轻点。 */
     private var lastTapTarget: StripTarget? = null
     private var lastTapUpTimeMs = 0L
@@ -559,6 +565,7 @@ internal class QuickLauncherVolumeBrightnessPanel(
             dragStartFraction = fractionFor(target)
             dragFullRangePx = barRect(rect, row).height().coerceAtLeast(1f)
             dragMoved = false
+            volumeDragWritten = false
             return true
         }
         if (!touchActive) return false
@@ -566,6 +573,7 @@ internal class QuickLauncherVolumeBrightnessPanel(
         if (isUp) {
             val target = dragTarget
             val moved = dragMoved
+            val volumeWritten = volumeDragWritten
             resetTouch()
             if (action == MotionEvent.ACTION_UP && !moved && target != null) {
                 val previous = lastTapTarget
@@ -595,7 +603,7 @@ internal class QuickLauncherVolumeBrightnessPanel(
                     }, 350L)
                 }
                 StripTarget.VOLUME -> {
-                    if (moved) {
+                    if (moved && volumeWritten) {
                         continuousAdjust.setFraction(
                             ContinuousAdjustController.Mode.VOLUME,
                             volumeFraction,
@@ -611,11 +619,17 @@ internal class QuickLauncherVolumeBrightnessPanel(
         if (action != MotionEvent.ACTION_MOVE) return true
         val target = dragTarget ?: return true
         if (!dragMoved) {
-            if (kotlin.math.abs(localY - dragStartY) < host.dp(DRAG_SLOP_DP)) return true
+            val slopDp = if (target == StripTarget.VOLUME) VOLUME_DRAG_SLOP_DP else DRAG_SLOP_DP
+            if (kotlin.math.abs(localY - dragStartY) < host.dp(slopDp)) return true
             dragMoved = true
             // 从跨过门槛这一帧重新起算，避免把门槛内累计的位移一次性跳出来。
             dragStartY = localY
             dragStartFraction = fractionFor(target)
+            if (target == StripTarget.VOLUME) {
+                // 音量条首帧只重设起点、不写系统，避免轻触微抖误改音量。
+                host.invalidate()
+                return true
+            }
         }
         val fraction = (dragStartFraction + (dragStartY - localY) / dragFullRangePx)
             .coerceIn(0f, 1f)
@@ -630,6 +644,7 @@ internal class QuickLauncherVolumeBrightnessPanel(
             }
             StripTarget.VOLUME -> {
                 volumeFraction = fraction
+                volumeDragWritten = true
                 continuousAdjust.setFraction(ContinuousAdjustController.Mode.VOLUME, fraction)
             }
         }
@@ -641,6 +656,7 @@ internal class QuickLauncherVolumeBrightnessPanel(
         touchActive = false
         dragTarget = null
         dragMoved = false
+        volumeDragWritten = false
     }
 
     private fun resetTapHistory() {
