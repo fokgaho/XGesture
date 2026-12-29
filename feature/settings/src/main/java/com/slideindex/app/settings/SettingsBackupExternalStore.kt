@@ -164,6 +164,9 @@ enum class SettingsBackupExternalStore(
     /** 「滑动调节音量」是否显示调节面板；`volume_adjust_panel`。 */
     VOLUME_ADJUST_PANEL("volume_adjust_panel", SettingsModule.GENERAL, "volume_adjust_panel"),
 
+    /** 「音量直连系统档位」开关；`volume_sync_algorithm`。 */
+    VOLUME_SYNC_ALGORITHM("volume_sync_algorithm", SettingsModule.GENERAL, "volume_sync_algorithm"),
+
     /** 快捷轮盘「显示上方提示」开关；`quick_wheel_hint`。 */
     QUICK_WHEEL_HINT("quick_wheel_hint", SettingsModule.QUICK_WHEEL, "quick_wheel_hint"),
 
@@ -184,6 +187,12 @@ enum class SettingsBackupExternalStore(
 
     /** Dock 栏全部外观、布局、贴靠与固定功能配置；`dock_settings`。 */
     DOCK_SETTINGS("dock_settings", SettingsModule.GENERAL, "dock_settings"),
+
+    /** AI 服务：模型接入（含 API Key）、识别场景与 OCR 规则；按敏感数据保存。 */
+    AI_SERVICE("ai_service", SettingsModule.GENERAL, "ai_service_prefs", sensitive = true),
+
+    /** 待办提醒：待办、标签、图片路径与提醒配置；`todo_prefs`。 */
+    TODO("todo", SettingsModule.GENERAL, "todo_prefs"),
     ;
 
     companion object {

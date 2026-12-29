@@ -32,6 +32,7 @@ val keystoreProperties = Properties().apply {
 android {
     namespace = "com.slideindex.app"
     compileSdk = 37
+    ndkVersion = "30.0.16248370"
 
     compileSdkMinor = 2
 
@@ -39,8 +40,8 @@ android {
         applicationId = "com.slideindex.app"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = 37
-        versionCode = 149
-        versionName = "1.99.34"
+        versionCode = 150
+        versionName = "1.99.35"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // 输入法诊断日志（ImeDiagnostics）。默认关：正式包零开销。
@@ -128,6 +129,13 @@ android {
         targetCompatibility = JavaVersion.VERSION_25
     }
 
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "4.4.5"
+        }
+    }
+
     buildFeatures {
         compose = true
         aidl = true
@@ -158,8 +166,9 @@ android {
         jniLibs {
             useLegacyPackaging = true
             excludes += setOf(
-                "**/libopencv_java5.so",
                 "**/libonnxruntime.so",
+                "**/libsherpa-onnx-*.so",
+                "**/libopencv_java5.so",
                 "**/libtesseract.so",
                 "**/libleptonica.so",
                 "**/libtranslate_jni.so",
@@ -193,10 +202,14 @@ private data class NativeEnginePackSpec(
 
 private val nativeEnginePackSpecs = listOf(
     NativeEnginePackSpec(
+        taskName = "packageOnnxRuntimePack",
+        zipName = "onnx-runtime-arm64-v1.zip",
+        libraries = listOf("libonnxruntime.so"),
+    ),
+    NativeEnginePackSpec(
         taskName = "packageOcrEnginePack",
-        zipName = "ocr-engine-arm64-v6.zip",
+        zipName = "ocr-engine-arm64-v8.zip",
         libraries = listOf(
-            "libonnxruntime.so",
             "libopencv_java5.so",
             "libleptonica.so",
             "libtesseract.so",
@@ -221,7 +234,7 @@ val nativeEnginePackArtifacts = configurations.create("nativeEnginePackArtifacts
 }
 
 val nativeEnginePackArtifactFiles = nativeEnginePackArtifacts.incoming.artifactView {
-    lenient(true)
+    lenient(false)
 }.files
 
 abstract class CleanupStaleNativeEnginePacksTask : DefaultTask() {
@@ -319,9 +332,10 @@ tasks.register("copyBundledNativeEnginePacks") {
     dependsOn("packageNativeEnginePacks")
     val packsDirProvider = nativeEnginePacksDir
     val outputDirProvider = bundledNativeEngineGeneratedAssets
+    inputs.files(packTasks)
     outputs.dir(outputDirProvider)
     doLast {
-        val expectedPackIds = listOf("ocr-engine", "translate-engine")
+        val expectedPackIds = listOf("onnx-runtime", "ocr-engine", "translate-engine")
         val zipPattern = Regex("""^(.+)-arm64-v(\d+)\.zip$""")
         val packsDir = packsDirProvider.get().asFile
         val zips = if (!packsDir.isDirectory) {
@@ -333,6 +347,7 @@ tasks.register("copyBundledNativeEnginePacks") {
                 .filter { it.isFile }
                 .mapNotNull { file ->
                     val match = zipPattern.matchEntire(file.name) ?: return@mapNotNull null
+                    if (match.groupValues[1] !in expectedPackIds) return@mapNotNull null
                     Triple(match.groupValues[1], match.groupValues[2].toInt(), file)
                 }
                 .groupBy { it.first }
@@ -423,12 +438,16 @@ dependencies {
     nativeEnginePackArtifacts(libs.mlkit.translate)
     nativeEnginePackArtifacts(libs.mlkit.language.id)
 
+    // 官方 CI 的 classes.jar 与下载包中的 JNI 固定到同一提交，避免 JitPack 回退到旧版 ORT。
+    implementation(files(rootProject.file("vendor/sherpa-onnx/sherpa-onnx-372085d359.jar")))
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
+    // Hilt 2.61 resolves metadata 2.3.21 by default, which cannot read Kotlin 2.5 classes.
+    ksp(libs.kotlin.metadata.jvm)
 
     implementation(libs.core.ktx)
     implementation(libs.appcompat)
-    implementation("androidx.constraintlayout:constraintlayout:2.2.1")
+    implementation(libs.constraintlayout)
     implementation(libs.androidx.palette)
     implementation(libs.profileinstaller)
     implementation(libs.lifecycle.runtime)
@@ -456,10 +475,10 @@ dependencies {
     implementation(libs.libsuperuser)
     implementation(libs.kotlinx.coroutines.android)
 
-    implementation(platform(libs.compose.bom.alpha))
+    implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.tooling.preview)
-    implementation(libs.compose.material3.pinned)
+    implementation(libs.compose.material3)
     implementation(libs.compose.material3.adaptive)
     implementation(libs.compose.material3.adaptive.navigation.suite)
     implementation(libs.material)
@@ -470,8 +489,10 @@ dependencies {
     implementation(libs.dynamicanimation)
     implementation(libs.colorpicker.compose)
     implementation(libs.navigationevent.compose)
+    implementation(libs.lunar)
     implementation(libs.miuix.nav)
     implementation(libs.haze)
+    implementation(libs.haze.blur)
     implementation(libs.miuix.ui)
     implementation(libs.miuix.preference)
     implementation(libs.miuix.icons.symbol)

@@ -170,6 +170,9 @@ internal class SideOverlayWindowManager(
         applyPresentationWindowLayout(content, params)
         clearPresentationBrightnessOverride(params)
         applyPresentationTouchFlags(content, params)
+        if (root.visibility != View.VISIBLE) {
+            root.visibility = View.VISIBLE
+        }
         if (!presentationAttached) {
             EdgeDiag.log(
                 "window",
@@ -209,10 +212,8 @@ internal class SideOverlayWindowManager(
 
     fun detachPresentationUnlessRequired() {
         if (overlayLayoutSuspended()) return
-        // 【常驻组合】该侧配了触钮时，空闲也不摘 presentation：
-        // 一旦摘掉，手势提示动画的 Compose 组合就没了，下次手势又要现搭（实测 DOWN 之后
-        // 18~32ms 才 BIND，动画因此在手指滑出一段后才出现）。
-        // 空闲态本来就已是 passthrough（NOT_TOUCHABLE）标志，不会挡住下面的应用。
+        // 【常驻组合】该侧配了触钮时，空闲不摘 presentation 也不切 GONE：
+        // 一旦摘掉或切 GONE，WMS 销毁 Surface，下次按下拖出时首帧重分全屏 Surface 会卡顿。
         //
         // Oplus 15+ 例外：整屏透明窗会命中「黑屏浮窗」反诈规则，开启无障碍约 2s 后被系统
         // 强摘（issue #42）。这类 ROM 上退回按需挂载，见 [EdgeIdlePresentationPolicy]。

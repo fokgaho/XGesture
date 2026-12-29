@@ -49,6 +49,10 @@ data class AppSettings(
     val taskSwitcherCursorCancelSec: Float = TaskSwitcherSettingsLimits.DEFAULT_CURSOR_TIMEOUT_SEC,
     /** 「上一个应用程序」动作的切换方式，见 [PreviousAppMode]。 */
     val previousAppMode: PreviousAppMode = PreviousAppMode.AUTO,
+    /** 「上一个应用程序」动作是否以小窗模式打开目标应用。 */
+    val previousAppSmallWindow: Boolean = false,
+    /** 「音乐识别」动作的识别方式，见 [MusicRecognitionEngine]。 */
+    val musicRecognitionEngine: MusicRecognitionEngine = MusicRecognitionEngine.AUTO,
     /**
      * 「截屏」动作是否裁掉状态栏。
      *
@@ -274,6 +278,11 @@ data class AppSettings(
     val systemGestureTakeoverTop get() = edgeTrigger.systemGestureTakeoverTop
     val systemGestureTakeoverSides get() = edgeTrigger.systemGestureTakeoverSides
     val systemGestureTakeoverBottom get() = edgeTrigger.systemGestureTakeoverBottom
+    val nativeTouchTakeoverEnabled get() = edgeTrigger.nativeTouchTakeoverEnabled
+    val nativeTouchTakeoverTop get() = edgeTrigger.nativeTouchTakeoverTop
+    val nativeTouchTakeoverSides get() = edgeTrigger.nativeTouchTakeoverSides
+    val nativeTouchTakeoverBottom get() = edgeTrigger.nativeTouchTakeoverBottom
+    val nativeTouchTakeoverDock get() = edgeTrigger.nativeTouchTakeoverDock
     val triggerLayoutPreviewEnabled get() = edgeTrigger.triggerLayoutPreviewEnabled
     val limitMaxInterceptLength get() = edgeTrigger.limitMaxInterceptLength
     val leftDefaultTriggerMode get() = edgeTrigger.leftDefaultTriggerMode
@@ -457,6 +466,7 @@ data class AppSettings(
     val floatBallOcrFallbackEnabled get() = floatBall.floatBallOcrFallbackEnabled
     val floatBallOcrModelId get() = floatBall.floatBallOcrModelId
     val ocrDownloadWifiOnly get() = floatBall.ocrDownloadWifiOnly
+    val sttModelPackId get() = floatBall.sttModelPackId
     val floatBallPointerSpeedFraction get() = floatBall.floatBallPointerSpeedFraction
     val floatBallPointerSpeedVerticalFraction get() = floatBall.floatBallPointerSpeedVerticalFraction
     val floatBallPickAccelZoneFraction get() = floatBall.floatBallPickAccelZoneFraction
@@ -630,6 +640,7 @@ data class AppSettings(
     val searchPanelWebSuggestionsEnabled get() = searchPanel.searchPanelWebSuggestionsEnabled
     val searchPanelWebSuggestionsCount get() = searchPanel.searchPanelWebSuggestionsCount
     val searchPanelHistoryMaxEntries get() = searchPanel.searchPanelHistoryMaxEntries
+    val searchMatchFeature get() = searchPanel.searchMatchFeature
     val searchPanelSectionAliases get() = searchPanel.searchPanelSectionAliases
     val aggregatedImageSearchEngines get() = searchPanel.aggregatedImageSearchEngines
     val searchPanelShowAggregatedImageEntry get() = searchPanel.searchPanelShowAggregatedImageEntry

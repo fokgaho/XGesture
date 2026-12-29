@@ -408,6 +408,23 @@ enum class GestureActionType(val id: Int) {
 
     /** 「即圈即搜」：通过移植自 MiCTS 的 LSPosed 链路唤起 Google Circle to Search。 */
     CIRCLE_TO_SEARCH(170),
+    /** 「快速记待办」：直接打开待办页的新建待办悬浮窗。 */
+    QUICK_TODO(174),
+
+    /** 「待办侧边栏」：从屏幕侧边打开待办面板。 */
+    TODO_SIDEBAR(175),
+
+    /** 「待办识别」：识别屏幕文字并按规则/AI 场景新建待办。 */
+    TODO_RECOGNIZE(172),
+
+    /** 「语音转待办」：录音并离线转文字，再由 AI 生成待办。 */
+    VOICE_TODO(173),
+
+    /** 「媒体静音」：一键静音或取消静音媒体音量（`STREAM_MUSIC`）。 */
+    MEDIA_MUTE(176),
+
+    /** 「音乐识别」：优先通过 Shazam 后台磁贴静默识曲，否则小窗唤起 Google 听歌识曲。 */
+    MUSIC_RECOGNITION(177),
     ;
 
     companion object {
@@ -820,6 +837,19 @@ sealed class GestureAction {
 
     data object MediaNext : GestureAction() {
         override val type = GestureActionType.MEDIA_NEXT
+        override val payload = ""
+    }
+
+    data class MediaMute(
+        override val mode: ToggleMode = ToggleMode.TOGGLE,
+    ) : GestureAction(), ToggleCapable {
+        override val type = GestureActionType.MEDIA_MUTE
+        override val payload = mode.encoded
+        override fun withToggleMode(mode: ToggleMode) = copy(mode = mode)
+    }
+
+    data object MusicRecognition : GestureAction() {
+        override val type = GestureActionType.MUSIC_RECOGNITION
         override val payload = ""
     }
 
@@ -1250,6 +1280,26 @@ sealed class GestureAction {
     /** Opens the float-ball stash panel via [com.slideindex.app.overlay.FloatBallStashPanel]. */
     data object StashPanel : GestureAction() {
         override val type = GestureActionType.OPEN_STASH_PANEL
+        override val payload = ""
+    }
+
+    data object QuickTodo : GestureAction() {
+        override val type = GestureActionType.QUICK_TODO
+        override val payload = ""
+    }
+
+    data object TodoSidebar : GestureAction() {
+        override val type = GestureActionType.TODO_SIDEBAR
+        override val payload = ""
+    }
+
+    data object TodoRecognize : GestureAction() {
+        override val type = GestureActionType.TODO_RECOGNIZE
+        override val payload = ""
+    }
+
+    data object VoiceTodo : GestureAction() {
+        override val type = GestureActionType.VOICE_TODO
         override val payload = ""
     }
 
@@ -1947,6 +1997,8 @@ sealed class GestureAction {
                 GestureActionType.MEDIA_PLAY_PAUSE -> MediaPlayPause
                 GestureActionType.MEDIA_PREVIOUS -> MediaPrevious
                 GestureActionType.MEDIA_NEXT -> MediaNext
+                GestureActionType.MEDIA_MUTE -> MediaMute(ToggleMode.decode(payload))
+                GestureActionType.MUSIC_RECOGNITION -> MusicRecognition
                 GestureActionType.PREVIOUS_APP -> PreviousApp
                 GestureActionType.OPEN_NOTIFICATIONS -> OpenNotifications
                 GestureActionType.READ_LATEST_MESSAGE -> ReadLatestMessage
@@ -2001,6 +2053,10 @@ sealed class GestureAction {
                 GestureActionType.WIDGET_POPUP_OVERLAY -> WidgetPopupOverlay(payload)
                 GestureActionType.OPEN_STASH_PANEL -> StashPanel
                 GestureActionType.PIN_COLLAGE -> PinCollage
+                GestureActionType.QUICK_TODO -> QuickTodo
+                GestureActionType.TODO_SIDEBAR -> TodoSidebar
+                GestureActionType.TODO_RECOGNIZE -> TodoRecognize
+                GestureActionType.VOICE_TODO -> VoiceTodo
                 GestureActionType.OPEN_CLIPBOARD_PANEL -> ClipboardPanel
                 GestureActionType.OPEN_CLIPBOARD_FLOAT -> ClipboardFloat
                 GestureActionType.CLIPBOARD_PICK -> ClipboardPick

@@ -1425,7 +1425,9 @@ object ScreenPinManager {
         val snapshot = buildNotificationSnapshot(instance)
         val (title, displayBitmap) = when (content) {
             is PinContent.Image -> {
-                context.getString(R.string.stash_pin_notification_title) to content.bitmap
+                val copy = runCatching { content.bitmap.copy(Bitmap.Config.ARGB_8888, false) }.getOrNull()
+                    ?: return
+                context.getString(R.string.stash_pin_notification_title) to copy
             }
             is PinContent.Text -> {
                 content.body.take(36) to textBitmap(context, content.body)
@@ -1433,18 +1435,27 @@ object ScreenPinManager {
             is PinContent.Rich -> {
                 val combined = richCombinedText(content.blocks)
                 val preview = content.blocks.filterIsInstance<PinDisplayBlock.Image>().firstOrNull()?.bitmap
-                (combined.take(36).ifBlank { context.getString(R.string.stash_pin_notification_title) }) to
-                    (preview ?: textBitmap(context, combined))
+                val bitmap = if (preview != null) {
+                    runCatching { preview.copy(Bitmap.Config.ARGB_8888, false) }.getOrNull()
+                        ?: textBitmap(context, combined)
+                } else {
+                    textBitmap(context, combined)
+                }
+                (combined.take(36).ifBlank { context.getString(R.string.stash_pin_notification_title) }) to bitmap
             }
         }
-        StashPinNotificationHelper.postPinSnapshot(context, snapshot, displayBitmap, title)
         Toast.makeText(context, R.string.stash_pin_notification_posted, Toast.LENGTH_SHORT).show()
         // 图片类钉图身上没有文本可带 → 先按通用标题发出去，再异步 OCR 出内容**原地刷新**标题。
         // 拿的是降采样副本：钉图本身紧接着就会被 removePin 回收。
         val ocrSource = content.ocrTitleSourceBitmap()
         removePin(pinId)
-        if (ocrSource != null) {
-            ocrScope.launch {
+        ocrScope.launch {
+            try {
+                StashPinNotificationHelper.postPinSnapshot(context, snapshot, displayBitmap, title)
+            } finally {
+                displayBitmap.recycle()
+            }
+            if (ocrSource != null) {
                 val text = recognizeNotificationTitle(context, ocrSource)
                 ocrSource.recycle()
                 if (!text.isNullOrBlank()) {
@@ -2286,6 +2297,7 @@ private fun BoxScope.ScreenPinResizeArcHandle(
  * 宽度由 [PIN_CONTROL_BAR_MIN_WIDTH_DP] 兜底：钉图再小，滑条也留得下手指。
  * 「编辑」只对文字钉图出现、「旋转」只对图片出现，两者互斥，所以最多同时三个按钮。
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun PinControlBar(
     alpha: Float,
@@ -2311,10 +2323,21 @@ private fun PinControlBar(
             .padding(start = 12.dp, end = 6.dp, top = 2.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Slider(
+        val sliderState = androidx.compose.material3.rememberSliderState(
             value = alpha,
-            onValueChange = onAlphaChange,
-            valueRange = PIN_CONTROL_ALPHA_MIN..1f,
+            trackRange = PIN_CONTROL_ALPHA_MIN..1f,
+        )
+        androidx.compose.runtime.LaunchedEffect(alpha) {
+            if (!sliderState.isDragging && sliderState.value != alpha) {
+                sliderState.value = alpha
+            }
+        }
+        Slider(
+            state = sliderState,
+            onValueChange = { next ->
+                sliderState.value = next
+                onAlphaChange(next)
+            },
             modifier = Modifier
                 .weight(1f)
                 .height(28.dp),

@@ -55,6 +55,7 @@ class RingLauncherOverlayController(
     fun show(
         settings: AppSettings,
         fvSettings: FvRingLauncherSettings,
+        startingInEdit: Boolean,
         fvLinkAppearanceAxes: Boolean,
         fvLinkSlotAxes: Boolean,
         targets: List<HoneycombRuntimeTarget?>,
@@ -71,6 +72,7 @@ class RingLauncherOverlayController(
         autoSelectOriginX: Float? = null,
         autoSelectOriginY: Float? = null,
         triggerHapticked: Boolean = false,
+        searchHost: RingLauncherSearchHost? = null,
     ): Boolean {
         removeNow()
         if (windowManager == null) return false
@@ -93,6 +95,7 @@ class RingLauncherOverlayController(
             onEditModeChanged = listener::onEditModeChanged,
             onSlotsSwapped = listener::onSlotsSwapped,
             onPrepareDirectTouch = { activateDirectTouch(next) },
+            searchHost = searchHost,
         )
         next.configure(
             settings = settings,
@@ -156,7 +159,7 @@ class RingLauncherOverlayController(
                     }
                 }
             }
-            next.beginSession(triggerHapticked)
+            next.beginSession(startingInEdit = startingInEdit, triggerHapticked = triggerHapticked)
             true
         } catch (_: Throwable) {
             view = null

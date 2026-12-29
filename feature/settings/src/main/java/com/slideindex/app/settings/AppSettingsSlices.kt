@@ -61,6 +61,16 @@ data class EdgeTriggerSettings(
     val systemGestureTakeoverSides: Boolean = false,
     /** 由 LSPosed 模块在输入层接管底部触钮区域，覆盖上滑回桌面等系统手势。 */
     val systemGestureTakeoverBottom: Boolean = false,
+    /** 原生触摸接管总开关（Shizuku / Root，evdev EVIOCGRAB + uinput 中继，免 LSPosed）。 */
+    val nativeTouchTakeoverEnabled: Boolean = false,
+    /** 原生触摸接管：顶部触钮区域。 */
+    val nativeTouchTakeoverTop: Boolean = false,
+    /** 原生触摸接管：左右两侧触钮区域。 */
+    val nativeTouchTakeoverSides: Boolean = false,
+    /** 原生触摸接管：底部触钮区域。 */
+    val nativeTouchTakeoverBottom: Boolean = false,
+    /** 原生触摸接管：Dock 栏区域（默认关闭，仅在对应边缘开关已勾选时生效）。 */
+    val nativeTouchTakeoverDock: Boolean = false,
     val triggerLayoutPreviewEnabled: Boolean = false,
     val limitMaxInterceptLength: Boolean = false,
     val leftDefaultTriggerMode: GestureTriggerMode = GestureTriggerMode.ON_RELEASE,
@@ -310,6 +320,8 @@ data class FloatBallSettings(
     val floatBallOcrModelId: String = "",
     /** Download OCR models on Wi-Fi only. */
     val ocrDownloadWifiOnly: Boolean = true,
+    /** Selected offline STT model pack id; empty uses the default lightweight pack. */
+    val sttModelPackId: String = "",
     /**
      * Float-ball pick pointer horizontal speed (0–0.75, higher = faster).
      * Independent from [FloatingPointerSettings.floatingPointerSensitivityFraction].
@@ -755,6 +767,8 @@ data class SearchPanelSettings(
     val searchPanelWebSuggestionsEnabled: Boolean = true,
     val searchPanelWebSuggestionsCount: Int = 5,
     val searchPanelHistoryMaxEntries: Int = SearchPanelHistoryCapacity.DEFAULT,
+    /** 搜索面板与圆环启动器手写共用的名称匹配特性。 */
+    val searchMatchFeature: SearchMatchFeature = SearchMatchFeature.FOLLOW_APP,
     val searchPanelSectionAliases: SearchPanelSectionAliasSettings = SearchPanelSectionAliasSettings(),
     val aggregatedImageSearchEngines: List<AggregatedImageSearchEngineConfig> =
         AppSettings.defaultAggregatedImageSearchEngines(),

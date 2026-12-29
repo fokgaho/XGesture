@@ -245,6 +245,16 @@ class SettingsRepository @Inject constructor(
     suspend fun setSystemGestureTakeoverSides(enabled: Boolean) = edge.setSystemGestureTakeoverSides(enabled)
 
     suspend fun setSystemGestureTakeoverBottom(enabled: Boolean) = edge.setSystemGestureTakeoverBottom(enabled)
+
+    suspend fun setNativeTouchTakeoverEnabled(enabled: Boolean) = edge.setNativeTouchTakeoverEnabled(enabled)
+
+    suspend fun setNativeTouchTakeoverTop(enabled: Boolean) = edge.setNativeTouchTakeoverTop(enabled)
+
+    suspend fun setNativeTouchTakeoverSides(enabled: Boolean) = edge.setNativeTouchTakeoverSides(enabled)
+
+    suspend fun setNativeTouchTakeoverBottom(enabled: Boolean) = edge.setNativeTouchTakeoverBottom(enabled)
+
+    suspend fun setNativeTouchTakeoverDock(enabled: Boolean) = edge.setNativeTouchTakeoverDock(enabled)
     suspend fun setLimitMaxInterceptLength(enabled: Boolean) = edge.setLimitMaxInterceptLength(enabled)
     suspend fun setDefaultTriggerMode(
         side: PanelSide,
@@ -296,6 +306,11 @@ class SettingsRepository @Inject constructor(
     suspend fun setTaskSwitcherCursorCancelSec(seconds: Float) =
         edge.setTaskSwitcherCursorCancelSec(seconds)
     suspend fun setPreviousAppMode(mode: PreviousAppMode) = edge.setPreviousAppMode(mode)
+
+    suspend fun setPreviousAppSmallWindow(enabled: Boolean) = edge.setPreviousAppSmallWindow(enabled)
+
+    suspend fun setMusicRecognitionEngine(engine: MusicRecognitionEngine) =
+        edge.setMusicRecognitionEngine(engine)
 
     suspend fun setScreenshotTrimStatusBar(enabled: Boolean) = edge.setScreenshotTrimStatusBar(enabled)
 
@@ -761,6 +776,9 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setOcrDownloadWifiOnly(enabled: Boolean) =
         overlay.setOcrDownloadWifiOnly(enabled)
+
+    suspend fun setSttModelPackId(packId: String) =
+        overlay.setSttModelPackId(packId)
 
     suspend fun setFloatBallPointerSpeedFraction(value: Float) =
         overlay.setFloatBallPointerSpeedFraction(value)
@@ -1363,6 +1381,9 @@ class SettingsRepository @Inject constructor(
 
     suspend fun setSearchPanelHistoryMaxEntries(maxEntries: Int) =
         overlay.setSearchPanelHistoryMaxEntries(maxEntries)
+
+    suspend fun setSearchMatchFeature(feature: SearchMatchFeature) =
+        overlay.setSearchMatchFeature(feature)
 
     suspend fun setSearchPanelSectionAliases(aliases: SearchPanelSectionAliasSettings) =
         overlay.setSearchPanelSectionAliases(aliases)

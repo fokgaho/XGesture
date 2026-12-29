@@ -164,6 +164,31 @@ internal object SettingsSearchIndex {
         page(R.string.gesture_hint_style_wave, MainBottomNavDestination.Home, AppNavKey.HomeWaveAnimationStyle)
         page(R.string.native_engine_packs_title, MainBottomNavDestination.Home, AppNavKey.NativeEnginePacks, parent = AppNavKey.TranslateModels)
         page(R.string.ocr_models_title, MainBottomNavDestination.Home, AppNavKey.OcrModels, parent = AppNavKey.FloatBallPick)
+        page(R.string.ai_service_section_title, MainBottomNavDestination.Extension, AppNavKey.AiServiceHub)
+        page(
+            R.string.ai_service_models_title,
+            MainBottomNavDestination.Extension,
+            AppNavKey.AiServiceModels,
+            parent = AppNavKey.AiServiceHub,
+        )
+        page(
+            R.string.ai_service_recognition_title,
+            MainBottomNavDestination.Extension,
+            AppNavKey.AiServiceRecognition,
+            parent = AppNavKey.AiServiceHub,
+        )
+        page(
+            R.string.ai_scenes_title,
+            MainBottomNavDestination.Extension,
+            AppNavKey.AiServiceScenes,
+            parent = AppNavKey.AiServiceRecognition,
+        )
+        page(
+            R.string.ai_service_ocr_rules_title,
+            MainBottomNavDestination.Extension,
+            AppNavKey.AiServiceOcrRules,
+            parent = AppNavKey.AiServiceHub,
+        )
         page(R.string.physical_key_title, MainBottomNavDestination.Home, AppNavKey.PhysicalKeySettings)
         page(R.string.search_panel_settings_title, MainBottomNavDestination.Home, AppNavKey.SearchPanel)
         page(R.string.search_panel_section_apps, MainBottomNavDestination.Home, AppNavKey.SearchPanelAppSearch, parent = AppNavKey.SearchPanel)
@@ -233,6 +258,12 @@ internal object SettingsSearchIndex {
             MainBottomNavDestination.Extension,
             AppNavKey.InjectTextSettings,
         )
+        page(R.string.todo_title, MainBottomNavDestination.Extension, AppNavKey.TodoReminders)
+        page(R.string.todo_preferences_title, MainBottomNavDestination.Extension, AppNavKey.TodoPreferences)
+        page(R.string.todo_notification_settings_title, MainBottomNavDestination.Extension, AppNavKey.TodoNotificationSettings)
+        page(R.string.todo_recognition_title, MainBottomNavDestination.Extension, AppNavKey.TodoRecognitionSettings)
+        page(R.string.todo_sidebar_settings_title, MainBottomNavDestination.Extension, AppNavKey.TodoSidebarSettings)
+
         page(R.string.diagnostic_log_title, MainBottomNavDestination.Extension, AppNavKey.ExtensionDiagnosticLogs)
         page(R.string.external_invocation_title, MainBottomNavDestination.Extension, AppNavKey.ExtensionExternalInvocations)
         page(R.string.extension_freezer_title, MainBottomNavDestination.Extension, AppNavKey.ExtensionFreezer)
@@ -246,8 +277,8 @@ internal object SettingsSearchIndex {
         page(R.string.action_icon_library_title, MainBottomNavDestination.Extension, AppNavKey.GlobalIconLibrary)
         page(R.string.holographic_apps_entry_title, MainBottomNavDestination.Library, AppNavKey.HolographicLauncherApps, parent = AppNavKey.HolographicLauncherSettings)
         page(R.string.holographic_launcher_entry_title, MainBottomNavDestination.Library, AppNavKey.HolographicLauncherSettings, parent = AppNavKey.LibraryHub)
-        page(R.string.hidden_apps_title, MainBottomNavDestination.Extension, AppNavKey.HomeHiddenApps, parent = AppNavKey.HomeLayout)
-        page(R.string.layout_settings_title, MainBottomNavDestination.Extension, AppNavKey.HomeLayout)
+        page(R.string.hidden_apps_title, MainBottomNavDestination.Library, AppNavKey.HomeHiddenApps, parent = AppNavKey.HomeLayout)
+        page(R.string.layout_settings_title, MainBottomNavDestination.Library, AppNavKey.HomeLayout, parent = AppNavKey.LibraryHub)
         page(R.string.honeycomb_display_settings_entry, MainBottomNavDestination.Library, AppNavKey.HoneycombDisplaySettings, parent = AppNavKey.HoneycombLauncher)
         page(R.string.honeycomb_launcher_editor_title, MainBottomNavDestination.Library, AppNavKey.HoneycombLauncher, parent = AppNavKey.LibraryHub)
         page(R.string.icon_theme_title, MainBottomNavDestination.Extension, AppNavKey.IconThemeSettings)

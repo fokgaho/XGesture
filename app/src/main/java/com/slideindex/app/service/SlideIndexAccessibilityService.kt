@@ -165,6 +165,38 @@ class SlideIndexAccessibilityService : AccessibilityService() {
         }
         edgeOverlayHost?.onAccessibilityEvent(event)
         when (event.eventType) {
+            AccessibilityEvent.TYPE_VIEW_FOCUSED -> {
+                val source = event.source
+                if (source != null) {
+                    val pkg = event.packageName?.toString()
+                    val cls = source.className?.toString().orEmpty()
+                    val editable = source.isEditable ||
+                        cls.contains("EditText", ignoreCase = true) ||
+                        cls.contains("TextInputEditText", ignoreCase = true) ||
+                        cls.contains("AutoCompleteTextView", ignoreCase = true) ||
+                        cls.contains("SearchAutoComplete", ignoreCase = true)
+                    val rect = android.graphics.Rect()
+                    source.getBoundsInScreen(rect)
+                    val fieldRect = rect.takeIf { it.width() > 0 && it.height() > 0 }
+                    InjectTextQuickInputWindow.onViewFocused(
+                        packageName = pkg,
+                        fieldRect = fieldRect,
+                        isEditable = editable,
+                    )
+                    if (editable && !source.isPassword) {
+                        val text = source.text?.toString() ?: event.text.joinToString("")
+                        val rawStart = source.textSelectionStart
+                        val cursor = if (rawStart in 0..text.length) rawStart else text.length
+                        InjectTextQuickInputWindow.onFocusedEditable(
+                            service = this,
+                            packageName = pkg,
+                            text = text,
+                            cursor = cursor,
+                            fieldRect = fieldRect,
+                        )
+                    }
+                }
+            }
             AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> {
                 // 快速输入：监听任意应用输入框文本变化，匹配触发词后弹出候选悬浮窗。
                 // 只认输入框（可编辑节点 / EditText 系）：普通 TextView 的文本变化不能当成输入内容。
@@ -187,11 +219,14 @@ class SlideIndexAccessibilityService : AccessibilityService() {
                             fieldRect = rect.takeIf { it.width() > 0 && it.height() > 0 },
                         )
                     }
-                    source.recycle()
                 }
             }
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
                 InjectTextQuickInputWindow.onWindowStateChanged(
+                    event.packageName?.toString(),
+                )
+                InjectTextQuickInputWindow.onForegroundChanged(
+                    this,
                     event.packageName?.toString(),
                 )
                 // 打开新 app / 页内弹层 / 看大图 的必经事件。
@@ -212,6 +247,7 @@ class SlideIndexAccessibilityService : AccessibilityService() {
                 handleImeWindowsChanged()
             }
             AccessibilityEvent.TYPE_WINDOWS_CHANGED -> {
+                InjectTextQuickInputWindow.onWindowsChanged(this)
                 // 注意：这里**不**失效前台包名缓存。WINDOWS_CHANGED 由输入法/弹窗/Toast 高频触发，
                 // 用它失效会让缓存失去意义；前台正确性由 WINDOW_STATE_CHANGED + TTL 双重保证。
                 foregroundTracker.handleWindowsChanged()
@@ -255,6 +291,16 @@ class SlideIndexAccessibilityService : AccessibilityService() {
     companion object {
         @Volatile
         private var instance: SlideIndexAccessibilityService? = null
+
+        /** 只读窥视当前「上一个应用程序」目标包名，供面板/轮盘动态显示对应 App 图标。 */
+        fun peekPreviousAppPackage(): String? {
+            val svc = instance ?: return null
+            return if (svc::foregroundTracker.isInitialized) {
+                svc.foregroundTracker.peekPreviousPackageName()
+            } else {
+                null
+            }
+        }
 
         /**
          * 无障碍实例代次：每绑定 / 重绑一个新实例就 +1。
@@ -316,10 +362,20 @@ class SlideIndexAccessibilityService : AccessibilityService() {
             return host.isForwardingCapable(side)
         }
 
+        private val _dockTakeoverRevision = kotlinx.coroutines.flow.MutableStateFlow(0)
+        val dockTakeoverRevision: kotlinx.coroutines.flow.StateFlow<Int> = _dockTakeoverRevision
+
+        fun notifyDockTakeoverHitBoxChanged() {
+            _dockTakeoverRevision.value = _dockTakeoverRevision.value + 1
+        }
+
+        fun currentDockTakeoverHitBox(): com.slideindex.app.overlay.dock.DockTakeoverHitBox? =
+            instance?.edgeOverlayHost?.currentDockTakeoverHitBox()
+
         /**
-         * 触钮之外的接管目标（角轮盘；悬浮球线条待下一步）的实时命中复核。
+         * 触钮之外的接管目标（角轮盘、悬浮球/线条、Dock）的实时命中复核。
          *
-         * 由 system_server 的 binder 线程调用，因此只读各宿主维护的 volatile 快照，
+         * 由 system_server 的 binder 线程或原生接管读取线程调用，因此只读各宿主维护的 volatile 快照，
          * 不触碰 Compose/UI 状态；命中区随设置或旋转变化时，宿主会刷新该快照。
          */
         fun canHandleForwardedTargetAt(target: Int, x: Float, y: Float): Boolean {
@@ -333,6 +389,8 @@ class SlideIndexAccessibilityService : AccessibilityService() {
                     CornerGestureHost.canAcceptForwardedTouchAt(CornerAnchor.LEFT, x, y)
                 ModuleHookBridgeContract.TARGET_CORNER_RIGHT ->
                     CornerGestureHost.canAcceptForwardedTouchAt(CornerAnchor.RIGHT, x, y)
+                ModuleHookBridgeContract.TARGET_DOCK ->
+                    instance?.edgeOverlayHost?.canAcceptForwardedDockTouchAt(x, y) == true
                 else -> canHandleForwardedSide(target)
             }
         }
@@ -357,7 +415,8 @@ class SlideIndexAccessibilityService : AccessibilityService() {
             val cornerAnchor = if (side == null) sideId.toCornerAnchorOrNull() else null
             val cornerHost = if (cornerAnchor != null) CornerGestureHost.instanceOrNull() else null
             val floatBallTarget = sideId.isFloatBallTarget()
-            if (side != null) {
+            val dockTarget = sideId == ModuleHookBridgeContract.TARGET_DOCK
+            if (side != null || dockTarget) {
                 service.edgeOverlayHost ?: return false
             } else if (cornerHost == null && !floatBallTarget) {
                 return false
@@ -395,6 +454,8 @@ class SlideIndexAccessibilityService : AccessibilityService() {
                         cornerHost?.handleForwardedTouch(cornerAnchor, event)
                     } else if (floatBallTarget) {
                         com.slideindex.app.overlay.FloatBallOverlay.handleForwardedTouch(sideId, event)
+                    } else if (dockTarget) {
+                        service.edgeOverlayHost?.handleForwardedDockTouch(event)
                     }
                 } finally {
                     event.recycle()
@@ -514,10 +575,12 @@ class SlideIndexAccessibilityService : AccessibilityService() {
             // 悬浮球 / 角轮盘的 cancelForwardedTouch 还负责把展开成全屏的触摸窗收回来
             // （collapseBallTouchHostFromFullscreen / overlayView.cancelSession），
             // 一起跳过会让整屏触摸被窗吃掉。
-            if (side != null && gracefulEnd) return
+            if ((side != null || target == ModuleHookBridgeContract.TARGET_DOCK) && gracefulEnd) return
             mainHandler.post {
                 if (side != null) {
                     service.edgeOverlayHost?.cancelForwardedTouch(side)
+                } else if (target == ModuleHookBridgeContract.TARGET_DOCK) {
+                    service.edgeOverlayHost?.cancelForwardedDockTouch()
                 } else if (cornerAnchor != null) {
                     // 正常松手 ≠ 关轮盘：已钉住的角轮盘要留住，否则「滑到圆心 / edit 按钮松手」会在 1ms 后消失。
                     CornerGestureHost.instanceOrNull()?.cancelForwardedTouch(cornerAnchor, keepPinned = gracefulEnd)
@@ -1631,7 +1694,20 @@ class SlideIndexAccessibilityService : AccessibilityService() {
      * 否则保持旧实现：按包名两槽位历史重新启动应用。
      */
     internal fun launchPreviousApp(): Boolean {
-        val mode = deps.settingsRepository.readSnapshot().previousAppMode
+        val snapshot = deps.settingsRepository.readSnapshot()
+        if (snapshot.previousAppSmallWindow) {
+            val targetPkg = if (::foregroundTracker.isInitialized) {
+                foregroundTracker.peekPreviousPackageName()
+            } else {
+                null
+            }
+            if (!targetPkg.isNullOrBlank()) {
+                val launched = com.slideindex.app.util.FreeWindowLauncher
+                    .launchPackageInFreeWindow(this, targetPkg, snapshot)
+                if (launched) return true
+            }
+        }
+        val mode = snapshot.previousAppMode
         if (mode == PreviousAppMode.RELAUNCH) return foregroundTracker.launchPreviousApp()
         return obtainPreviousAppSwitcher().switch(mode) { foregroundTracker.launchPreviousApp() }
     }

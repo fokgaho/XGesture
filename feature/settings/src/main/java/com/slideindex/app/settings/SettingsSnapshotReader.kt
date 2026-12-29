@@ -214,6 +214,11 @@ internal object SettingsSnapshotReader {
             systemGestureTakeoverTop = prefs[SettingsPreferenceKeys.SYSTEM_GESTURE_TAKEOVER_TOP] ?: false,
             systemGestureTakeoverSides = prefs[SettingsPreferenceKeys.SYSTEM_GESTURE_TAKEOVER_SIDES] ?: false,
             systemGestureTakeoverBottom = prefs[SettingsPreferenceKeys.SYSTEM_GESTURE_TAKEOVER_BOTTOM] ?: false,
+            nativeTouchTakeoverEnabled = prefs[SettingsPreferenceKeys.NATIVE_TOUCH_TAKEOVER_ENABLED] ?: false,
+            nativeTouchTakeoverTop = prefs[SettingsPreferenceKeys.NATIVE_TOUCH_TAKEOVER_TOP] ?: false,
+            nativeTouchTakeoverSides = prefs[SettingsPreferenceKeys.NATIVE_TOUCH_TAKEOVER_SIDES] ?: false,
+            nativeTouchTakeoverBottom = prefs[SettingsPreferenceKeys.NATIVE_TOUCH_TAKEOVER_BOTTOM] ?: false,
+            nativeTouchTakeoverDock = prefs[SettingsPreferenceKeys.NATIVE_TOUCH_TAKEOVER_DOCK] ?: false,
             limitMaxInterceptLength = prefs[SettingsPreferenceKeys.LIMIT_MAX_INTERCEPT_LENGTH] ?: false,
             leftDefaultTriggerMode = GestureTriggerMode.fromId(
                 prefs[SettingsPreferenceKeys.LEFT_DEFAULT_TRIGGER_MODE] ?: GestureTriggerMode.ON_RELEASE.id,
@@ -295,6 +300,9 @@ internal object SettingsSnapshotReader {
             ),
             previousAppMode = prefs[SettingsPreferenceKeys.PREVIOUS_APP_MODE]
                 ?.let { PreviousAppMode.fromId(it) } ?: PreviousAppMode.AUTO,
+            previousAppSmallWindow = prefs[SettingsPreferenceKeys.PREVIOUS_APP_SMALL_WINDOW] ?: false,
+            musicRecognitionEngine = prefs[SettingsPreferenceKeys.MUSIC_RECOGNITION_ENGINE]
+                ?.let { MusicRecognitionEngine.fromId(it) } ?: MusicRecognitionEngine.AUTO,
             screenshotTrimStatusBar = prefs[SettingsPreferenceKeys.SCREENSHOT_TRIM_STATUS_BAR] ?: false,
             screenOffAnimationEnabled = prefs[SettingsPreferenceKeys.SCREEN_OFF_ANIMATION_ENABLED] ?: false,
             screenOffAnimationStyle = ScreenOffAnimationStyles.coercePersisted(
@@ -631,6 +639,7 @@ internal object SettingsSnapshotReader {
             floatBallOcrFallbackEnabled = prefs[SettingsPreferenceKeys.FLOAT_BALL_OCR_FALLBACK_ENABLED] ?: true,
             floatBallOcrModelId = prefs[SettingsPreferenceKeys.FLOAT_BALL_OCR_MODEL_ID].orEmpty(),
             ocrDownloadWifiOnly = prefs[SettingsPreferenceKeys.OCR_DOWNLOAD_WIFI_ONLY] ?: true,
+            sttModelPackId = prefs[SettingsPreferenceKeys.STT_MODEL_PACK_ID].orEmpty(),
             floatBallPointerSpeedFraction = prefs[SettingsPreferenceKeys.FLOAT_BALL_POINTER_SPEED_FRACTION]
                 ?: 0.35f,
             floatBallPointerSpeedVerticalFraction =
@@ -1172,6 +1181,9 @@ internal object SettingsSnapshotReader {
             searchPanelHistoryMaxEntries = SearchPanelHistoryCapacity.coerce(
                 prefs[SettingsPreferenceKeys.SEARCH_PANEL_HISTORY_MAX_ENTRIES]
                     ?: SearchPanelHistoryCapacity.DEFAULT,
+            ),
+            searchMatchFeature = SearchMatchFeature.fromStorage(
+                prefs[SettingsPreferenceKeys.SEARCH_MATCH_FEATURE],
             ),
             searchPanelSectionAliases = SearchPanelSectionAliasSettings.fromJson(
                 prefs[SettingsPreferenceKeys.SEARCH_PANEL_SECTION_ALIASES_JSON],

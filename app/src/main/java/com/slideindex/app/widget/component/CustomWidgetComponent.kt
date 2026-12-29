@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,6 +27,7 @@ import com.slideindex.app.R
 import com.slideindex.app.settings.AppSettings
 import com.slideindex.app.settings.CustomWidgetCodec
 import com.slideindex.app.settings.CustomWidgetConfig
+import com.slideindex.app.widget.CustomWidgetReferenceGraph
 import com.slideindex.app.widget.WidgetCanvasLayout
 import kotlin.math.roundToInt
 
@@ -99,11 +99,12 @@ fun CustomWidgetComponentCard(
     } else {
         Color.Transparent
     }
+    val cardShape = componentFloatCardShape(22.dp)
 
     Column(
         modifier = modifier
             .then(if (scrollable) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
-            .then(if (embeddedInPanel) Modifier else Modifier.clip(RoundedCornerShape(22.dp)))
+            .then(if (embeddedInPanel) Modifier else Modifier.clip(cardShape))
             .background(backgroundColor)
             .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
             // 面板内嵌入时外层卡片已按「列数×行数」占满格子，内部必须零边距，
@@ -145,6 +146,29 @@ fun CustomWidgetComponentCard(
             ) {
                 Text(
                     text = stringResource(R.string.custom_widget_component_no_items),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            return@Column
+        }
+        // 自定义微件可以内嵌其他自定义微件，但绝不能沿组件引用绕回自己：
+        // 否则每层都会新建 AndroidView / ComposeView，主线程在初次组合里无限递归（ANR）。
+        // 已保存的坏数据也要在这里变成静态错误，不能再继续创建下一层。
+        val hasReferenceCycle = remember(config, settings.customWidgetsJson) {
+            val stored = CustomWidgetCodec.decode(settings.customWidgetsJson).toMutableList()
+            if (stored.none { it.id == config.id }) stored.add(config)
+            CustomWidgetReferenceGraph.hasCycleFrom(stored, config.id)
+        }
+        if (hasReferenceCycle) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(R.string.custom_widget_cycle_detected),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

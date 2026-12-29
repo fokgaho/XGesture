@@ -800,7 +800,12 @@ class SideOverlayController(
                 CloneAppsIndex.enrich(base) { label, kind ->
                     context.getString(CloneAppsIndex.labelRes(kind), label)
                 }
-            }.distinctByIdentity()
+            }
+                .distinctByIdentity()
+                .filter {
+                    com.slideindex.app.launcher.AppTarget.encode(it.packageName, it.cloneUserId) !in
+                        settings.hiddenAppPackages
+                }
             // 记住"冰箱成员"和"分身"各一份，供 syncApps 合并，避免被可启动列表覆盖。
             indexAppsExtra = apps.filter { !it.isClone && it.packageName in settings.freezerAppPackages }
             cloneAppsExtra = apps.filter { it.isClone }

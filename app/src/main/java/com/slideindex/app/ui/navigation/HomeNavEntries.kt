@@ -200,6 +200,9 @@ fun NavEntryBuilder.homeNavEntries(ctx: MainNavContext) {
             onRequestBatteryOptimization = { ctx.requestBatteryOptimization() },
             onGestureEnabledChange = { enabled -> viewModel.setServiceEnabled(enabled) },
             onOpenBackgroundPermissions = { ctx.navigate(AppNavKey.HomeBackgroundPermissions) },
+            onOpenAiServiceModels = { ctx.navigate(AppNavKey.AiServiceModels) },
+            onOpenAiRecognition = { ctx.navigate(AppNavKey.AiServiceRecognition) },
+            onOpenAiOcrRules = { ctx.navigate(AppNavKey.AiServiceOcrRules) },
             onOpenFloatBallSettings = { ctx.navigate(AppNavKey.FloatBall) },
             onOpenPickSettings = { ctx.navigate(AppNavKey.FloatBallPick) },
             pickOcrFallbackEnabled = appSettings.floatBallOcrFallbackEnabled,
@@ -929,6 +932,30 @@ fun NavEntryBuilder.homeNavEntries(ctx: MainNavContext) {
                         key.profileId,
                     ),
                 )
+            },
+            onTriggerModeChange = { tierTrigger, mode ->
+                val configSide = settings.gestureConfigSide(side, key.handleId)
+                val currentAction = settings.slotAction(configSide, tierTrigger, key.handleId)
+                triggerScope.mutate(
+                    optimistic = true,
+                    global = {
+                        viewModel.setSlotConfig(side, tierTrigger, currentAction, mode, key.handleId)
+                    },
+                ) {
+                    it.withSlotConfigSynced(side, tierTrigger, currentAction, mode, key.handleId)
+                }
+            },
+            onClearAction = { tierTrigger ->
+                val noneAction = GestureAction.None
+                val releaseMode = GestureTriggerMode.ON_RELEASE
+                triggerScope.mutate(
+                    optimistic = true,
+                    global = {
+                        viewModel.setSlotConfig(side, tierTrigger, noneAction, releaseMode, key.handleId)
+                    },
+                ) {
+                    it.withSlotConfigSynced(side, tierTrigger, noneAction, releaseMode, key.handleId)
+                }
             },
             onOpenShellCommand = { tierTrigger, command ->
                 ctx.navigate(
@@ -1751,12 +1778,14 @@ fun NavEntryBuilder.homeNavEntries(ctx: MainNavContext) {
     hiltEntry<AppNavKey.HomeSystemBackGestureWidth> {
         val viewModel: HomeDetailSettingsViewModel = hiltViewModel()
         val settings by viewModel.settings.collectAsStateWithLifecycle()
+        val nativeTakeoverStatus by viewModel.nativeTouchTakeoverStatus.collectAsStateWithLifecycle()
         val permissions = ctx.collectPermissions()
         var privilegedAccessGranted by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) {
             withContext(Dispatchers.IO) {
                 privilegedAccessGranted = com.slideindex.app.util.TaskManagerUtil.hasPrivilegedAccess()
             }
+            viewModel.refreshNativeTouchTakeoverStatus()
         }
         SystemBackGestureWidthSettingsScreen(
             takeoverTop = settings.systemGestureTakeoverTop,
@@ -1765,6 +1794,19 @@ fun NavEntryBuilder.homeNavEntries(ctx: MainNavContext) {
             onTakeoverTopChange = viewModel::setSystemGestureTakeoverTop,
             onTakeoverSidesChange = viewModel::setSystemGestureTakeoverSides,
             onTakeoverBottomChange = viewModel::setSystemGestureTakeoverBottom,
+            nativeTakeoverEnabled = settings.nativeTouchTakeoverEnabled,
+            nativeTakeoverTop = settings.nativeTouchTakeoverTop,
+            nativeTakeoverSides = settings.nativeTouchTakeoverSides,
+            nativeTakeoverBottom = settings.nativeTouchTakeoverBottom,
+            nativeTakeoverDock = settings.nativeTouchTakeoverDock,
+            nativeTakeoverStatus = nativeTakeoverStatus,
+            onNativeTakeoverEnabledChange = viewModel::setNativeTouchTakeoverEnabled,
+            onNativeTakeoverTopChange = viewModel::setNativeTouchTakeoverTop,
+            onNativeTakeoverSidesChange = viewModel::setNativeTouchTakeoverSides,
+            onNativeTakeoverBottomChange = viewModel::setNativeTouchTakeoverBottom,
+            onNativeTakeoverDockChange = viewModel::setNativeTouchTakeoverDock,
+            onRefreshNativeTakeoverStatus = viewModel::refreshNativeTouchTakeoverStatus,
+            onEmergencyReleaseNativeTakeover = viewModel::emergencyReleaseNativeTouchTakeover,
             writeSecureSettingsGranted = permissions.writeSecureSettingsGranted,
             privilegedAccessGranted = privilegedAccessGranted,
             onBack = { ctx.navigateBackTo(AppNavKey.HomeMain) },
@@ -1791,7 +1833,7 @@ fun NavEntryBuilder.homeNavEntries(ctx: MainNavContext) {
                     GestureHintStyle.BUBBLE -> AppNavKey.HomeBubbleAnimationStyle
                     GestureHintStyle.ANDROID -> AppNavKey.HomeAndroidAnimationStyle
                 }
-                if (dest != null) ctx.navigate(dest)
+                ctx.navigate(dest)
             },
         )
     }
@@ -1923,6 +1965,8 @@ fun NavEntryBuilder.homeNavEntries(ctx: MainNavContext) {
             },
         )
     }
+
+    aiServiceNavEntries(ctx)
 }
 
 @Composable

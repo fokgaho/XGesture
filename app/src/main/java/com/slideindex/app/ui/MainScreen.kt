@@ -45,6 +45,9 @@ import top.yukonga.miuix.kmp.glass.glassSearchBarTransition
 import top.yukonga.miuix.kmp.glass.rememberGlassSearchBarAlpha
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.icon.symbol.Settings
+import top.yukonga.miuix.kmp.icon.symbol.Image
+import top.yukonga.miuix.kmp.icon.symbol.File
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -70,6 +73,9 @@ fun MainScreen(
     onRequestBatteryOptimization: () -> Unit = {},
     onGestureEnabledChange: (Boolean) -> Unit,
     onOpenBackgroundPermissions: () -> Unit,
+    onOpenAiServiceModels: () -> Unit = {},
+    onOpenAiRecognition: () -> Unit = {},
+    onOpenAiOcrRules: () -> Unit = {},
     onOpenFloatBallSettings: () -> Unit,
     onOpenPickSettings: () -> Unit,
     pickOcrFallbackEnabled: Boolean,

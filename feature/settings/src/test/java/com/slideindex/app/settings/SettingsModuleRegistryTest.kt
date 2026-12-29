@@ -208,17 +208,17 @@ class SettingsModuleRegistryTest {
         // 882 = 880 + 2：触控光标超时 2 个键
         //        （`task_switcher_cursor_dismiss_sec` / `_cursor_cancel_sec`，同样落 GENERAL）。
         // 883 = 882 + 1：取词面板「文本区优先扫码」`float_ball_pick_barcode_first`（FLOAT_BALL +1）。
-        // 898 = 895 + 3（本地全局「长按菜单直接触发 / 无菜单直接触发 / 在图标上方弹出」，QUICK_LAUNCHER）。
-        const val EXPECTED_TOTAL_KEYS = 900
+        // 911 = 上游 v1.99.9（894）+ 定制 17 个快速启动器键（含条面板双击 4 键）。
+        const val EXPECTED_TOTAL_KEYS = 911
 
         val EXPECTED_COUNTS: Map<SettingsModule, Int> = mapOf(
-            SettingsModule.EDGE_GESTURE to 86,
+            SettingsModule.EDGE_GESTURE to 91,
             SettingsModule.CORNER_WHEEL to 41,
             SettingsModule.QUICK_WHEEL to 2,
             SettingsModule.FLOAT_BALL to 86,
             SettingsModule.FLOATING_POINTER to 78,
             SettingsModule.FINGERTIP_RING to 13,
-            SettingsModule.QUICK_LAUNCHER to 130,
+            SettingsModule.QUICK_LAUNCHER to 132,
             SettingsModule.WIDGET_PANEL to 12,
             SettingsModule.MESSAGE to 81,
             SettingsModule.OTP to 24,
@@ -226,13 +226,13 @@ class SettingsModuleRegistryTest {
             SettingsModule.CLIPBOARD to 72,
             SettingsModule.DRAG_DROP to 32,
             SettingsModule.STASH to 6,
-            SettingsModule.SEARCH to 50,
+            SettingsModule.SEARCH to 51,
             SettingsModule.FREE_WINDOW to 24,
             SettingsModule.FREEZER to 6,
             SettingsModule.SHELL to 1,
             SettingsModule.ACTIVITY_SHORTCUTS to 3,
             SettingsModule.THEME_UI to 23,
-            SettingsModule.GENERAL to 86,
+            SettingsModule.GENERAL to 89,
         )
     }
 }

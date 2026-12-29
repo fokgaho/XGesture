@@ -16,11 +16,19 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.slideindex.app.todo.TodoStore
+import com.slideindex.app.todo.TodoRecognitionRunner
+import com.slideindex.app.todo.TodoRecognitionMode
+import com.slideindex.app.overlay.pickresult.PickResultTodoSource
+import com.slideindex.app.overlay.pickresult.PickResultTodoAction
+import com.slideindex.app.overlay.pickresult.LocalPickResultTodoAction
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.ViewCompat
@@ -711,7 +719,10 @@ object FloatBallPickResultPanel {
             barcodeText = barcodeText,
             fallback = result.activeSource,
         )
-        val initialText = if (preferBarcode) barcodeText else result.text
+        val initialText = when {
+            preferBarcode -> barcodeText
+            else -> result.text
+        }
         session.textSourceChosenByUser = false
         session.a11yTextState?.value = result.a11yText
         session.ocrTextState?.value = result.ocrText
@@ -764,7 +775,7 @@ object FloatBallPickResultPanel {
                 revealPanelAnimated(hostContext)
             }
         }
-        if (result.text.isNullOrBlank() && resolvedImages.isEmpty()) {
+        if (initialText.isNullOrBlank() && resolvedImages.isEmpty()) {
             Toast.makeText(hostContext, R.string.float_ball_text_not_found, Toast.LENGTH_SHORT).show()
             dismiss()
         }
@@ -1526,6 +1537,86 @@ object FloatBallPickResultPanel {
                 }
                 // 「复制后清选择」请求：sink 判定"复制且保留"且开关打开时自增，Content 透传到选区状态所有者。
                 var clearSelectionRequest by remember { mutableIntStateOf(0) }
+                val todoScope = rememberCoroutineScope()
+                val todoActionHandler: (PickResultTodoSource, PickResultTodoAction) -> Unit = { source, action ->
+                    val image = panelImages.getOrNull(currentImageIndex) ?: screenshot
+                    val baseText = text?.takeIf { it.isNotBlank() } ?: activeText.takeIf { it.isNotBlank() }.orEmpty()
+                    val imagePath = if (source == PickResultTodoSource.IMAGE && image != null) {
+                        TodoStore.importBitmap(overlayContext, image)
+                    } else {
+                        null
+                    }
+                    when (action) {
+                        PickResultTodoAction.ADD, PickResultTodoAction.PIN -> {
+                            val input = baseText.ifBlank {
+                                if (imagePath != null) {
+                                    overlayContext.getString(R.string.pick_result_todo_image_title)
+                                } else {
+                                    ""
+                                }
+                            }
+                            val added = TodoRecognitionRunner.addDirectTodo(
+                                context = overlayContext,
+                                text = input,
+                                pinned = action == PickResultTodoAction.PIN,
+                                imagePath = imagePath,
+                            )
+                            showInPanelMessage(
+                                overlayContext.getString(
+                                    if (added) R.string.pick_result_todo_added
+                                    else R.string.float_ball_action_failed
+                                ),
+                                added,
+                            )
+                        }
+
+                        PickResultTodoAction.AI -> {
+                            if (baseText.isBlank()) {
+                                showInPanelMessage(
+                                    overlayContext.getString(
+                                        R.string.todo_recognition_failed,
+                                        "未获取到文字", // i18n-ignore
+                                    ),
+                                    false,
+                                )
+                            } else {
+                                todoScope.launch {
+                                    val result = TodoRecognitionRunner.runWithInput(
+                                        overlayContext,
+                                        baseText,
+                                        TodoRecognitionMode.AI,
+                                        imagePath = imagePath,
+                                    )
+                                    result.fold(
+                                        onSuccess = { count ->
+                                            showInPanelMessage(
+                                                if (count > 0) {
+                                                    overlayContext.getString(
+                                                        R.string.todo_recognition_success,
+                                                        count,
+                                                    )
+                                                } else {
+                                                    overlayContext.getString(R.string.todo_recognition_none)
+                                                },
+                                                count > 0,
+                                            )
+                                        },
+                                        onFailure = { error ->
+                                            showInPanelMessage(
+                                                overlayContext.getString(
+                                                    R.string.todo_recognition_failed,
+                                                    error.message.orEmpty(),
+                                                ),
+                                                false,
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                CompositionLocalProvider(LocalPickResultTodoAction provides todoActionHandler) {
                 FloatBallPickResultContent(
                     panelShowToken = panelShowToken,
                     clearSelectionRequest = clearSelectionRequest,
@@ -2044,6 +2135,7 @@ object FloatBallPickResultPanel {
                         preview?.icon to preview?.label
                     }
                 )
+                }
                 }
             }
         }

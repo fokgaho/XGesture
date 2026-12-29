@@ -206,9 +206,6 @@ import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** 卡片外壳圆角：与热点资讯 / 通知聚合两张内置卡片保持一致。 */
-private val ClipboardCardShape = RoundedCornerShape(20.dp)
-
 /** 日期分组卡的圆角（对齐一墨的 16dp）。 */
 internal val ClipboardGroupShape = RoundedCornerShape(16.dp)
 
@@ -636,6 +633,7 @@ private fun ClipboardCardContent(
     val isFloatBlurred = LocalComponentFloatWindowBlur.current
     val palette = remember(isDark, isFloatBlurred) { clipboardCardPalette(isDark, isFloatBlurred) }
     val scheme = MiuixTheme.colorScheme
+    val cardShape = componentFloatCardShape(20.dp)
 
     // 历史数据走 ClipboardFloatHistoryAccess 端口：没注入（仓库为空 / 极早期启动）时按「未启用」降级。
     val source = remember { ClipboardFloatHistoryAccess.source?.invoke(context) }
@@ -1301,9 +1299,9 @@ private fun ClipboardCardContent(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .clip(ClipboardCardShape)
+                .clip(cardShape)
                 .background(palette.container)
-                .border(1.dp, palette.border, ClipboardCardShape)
+                .border(1.dp, palette.border, cardShape)
                 .padding(start = 10.dp, end = 10.dp, top = 9.dp, bottom = 9.dp),
         ) {
             // ── 顶部一行：图标 + 标题 + 状态胶囊 + 搜索 ──────────────────────────
@@ -1785,7 +1783,7 @@ private fun ClipboardCardContent(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .clip(ClipboardCardShape)
+                    .clip(cardShape)
                     .background(Color.Black.copy(alpha = 0.35f))
                     .pointerInput(actionBar) {
                         awaitPointerEventScope {
@@ -1898,7 +1896,7 @@ private fun ClipboardCardContent(
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .clip(ClipboardCardShape)
+                    .clip(cardShape)
                     .background(Color.Black.copy(alpha = 0.45f))
                     .pointerInput(Unit) {
                         awaitPointerEventScope {
@@ -2122,18 +2120,33 @@ private fun ClipboardSearchField(
             modifier = Modifier.size(13.dp),
         )
         Spacer(Modifier.width(6.dp))
+        val searchState = androidx.compose.foundation.text.input.rememberTextFieldState(initialText = query)
+        val currentQuery by androidx.compose.runtime.rememberUpdatedState(query)
+        val currentOnQueryChange by androidx.compose.runtime.rememberUpdatedState(onQueryChange)
+        LaunchedEffect(searchState) {
+            androidx.compose.runtime.snapshotFlow { searchState.text.toString() }.collect { next ->
+                if (next != currentQuery) currentOnQueryChange(next)
+            }
+        }
+        LaunchedEffect(query) {
+            if (searchState.text.toString() != query) {
+                searchState.edit {
+                    replace(0, length, query)
+                    selection = androidx.compose.ui.text.TextRange(length)
+                }
+            }
+        }
         BasicTextField(
-            value = query,
-            onValueChange = onQueryChange,
+            state = searchState,
             modifier = Modifier
                 .weight(1f)
                 .focusRequester(focusRequester),
             textStyle = MiuixTheme.textStyles.footnote1.copy(color = scheme.onSurface),
-            singleLine = true,
+            lineLimits = androidx.compose.foundation.text.input.TextFieldLineLimits.SingleLine,
             cursorBrush = SolidColor(scheme.primary),
-            decorationBox = { innerTextField ->
+            decorator = { innerTextField ->
                 Box(contentAlignment = Alignment.CenterStart) {
-                    if (query.isEmpty()) {
+                    if (searchState.text.isEmpty()) {
                         Text(
                             text = stringResource(R.string.clipboard_card_search_hint),
                             style = MiuixTheme.textStyles.footnote1,

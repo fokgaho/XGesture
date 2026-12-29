@@ -106,6 +106,7 @@ class SlideIndexApp : Application(), androidx.work.Configuration.Provider {
     @Inject lateinit var moduleHookConfigSync: ModuleHookConfigSync
     @Inject lateinit var multiTouchGestureCoordinator: MultiTouchGestureCoordinator
     @Inject lateinit var physicalKeyGestureCoordinator: com.slideindex.app.physicalkey.PhysicalKeyGestureCoordinator
+    @Inject lateinit var nativeTouchTakeoverCoordinator: com.slideindex.app.touchtakeover.client.NativeTouchTakeoverCoordinator
 
     override fun attachBaseContext(base: Context) {
         // 先把上次的应用语言从 SharedPreferences 同步镜像读回来（只读一个键，不碰 DataStore），
@@ -137,7 +138,7 @@ class SlideIndexApp : Application(), androidx.work.Configuration.Provider {
     private fun clearThemeIconCaches() {
         com.slideindex.app.ui.IconThemeRevision.bump()
         com.slideindex.app.ui.AppIconOverride.clear()
-        com.slideindex.app.ui.link.linkAppIconCache.clear()
+        com.slideindex.app.ui.link.linkAppIconCache.evictAll()
         com.slideindex.app.util.QuickLauncherIconResolver.clear()
         com.slideindex.app.util.PickerAppIconBitmap.clear()
         com.slideindex.app.util.GestureActionIconBitmap.evictAll()
@@ -148,6 +149,33 @@ class SlideIndexApp : Application(), androidx.work.Configuration.Provider {
             .overlayDependencies(this)?.appRepository ?: return
         repository.clearIconCache()
         hookScope.launch { runCatching { repository.loadApps(force = true) } }
+    }
+
+    /** 息屏或低内存时裁剪非必需位图缓存，避免数百张历史图标长期滞留 Native Heap。 */
+    private fun trimNonEssentialBitmapCaches() {
+        com.slideindex.app.clipboard.ClipboardThumbnailCache.evictAll()
+        com.slideindex.app.util.GestureActionIconBitmap.evictAll()
+        com.slideindex.app.util.PickerAppIconBitmap.clear()
+        com.slideindex.app.ui.AppIconOverride.clear()
+        com.slideindex.app.ui.link.linkAppIconCache.evictAll()
+        com.slideindex.app.util.QuickLauncherIconResolver.clear()
+        com.slideindex.app.widget.WidgetAppIconCache.clear()
+        runCatching { com.slideindex.app.overlay.ringlauncher.RingLauncherSlotIconBitmap.clear() }
+        runCatching { com.slideindex.app.overlay.corner.CornerSlotIconBitmap.clear() }
+        runCatching { com.slideindex.app.overlay.quickwheel.QuickWheelIconResolver.clearBitmapCache() }
+        runCatching {
+            if (::deps.isInitialized) {
+                deps.appRepository.clearIconCache()
+            }
+        }
+    }
+
+    private val screenOffCacheTrimReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context?, intent: android.content.Intent?) {
+            if (intent?.action == android.content.Intent.ACTION_SCREEN_OFF) {
+                trimNonEssentialBitmapCaches()
+            }
+        }
     }
 
     /** 系统深浅色 / ROM 主题广播后，用最新设置快照重算「雾」底板的图标线条色。 */
@@ -448,143 +476,34 @@ class SlideIndexApp : Application(), androidx.work.Configuration.Provider {
         // 搜索面板「库（动作与组件）」：动作中文名与执行入口都在本模块，面板只负责渲染。
         searchPanelDepsImpl.searchLibraryEntries = { ctx, query ->
             runCatching {
-                val normalized = query.trim().lowercase()
-                if (normalized.isEmpty()) return@runCatching emptyList()
-                val aliases = com.slideindex.app.settings.SearchLibraryPrefs.aliases(ctx)
-                val hidden = com.slideindex.app.settings.SearchLibraryPrefs.hiddenKeys(ctx)
-                val opensConfig = com.slideindex.app.settings.SearchLibraryPrefs.opensConfigKeys(ctx)
-                fun scoreOf(texts: List<String>): com.slideindex.app.ui.searchlibrary.SearchLibraryMatch.Hit? =
-                    com.slideindex.app.ui.searchlibrary.SearchLibraryMatch.score(normalized, texts)
-
-                val hits = mutableListOf<Pair<com.slideindex.app.overlay.searchpanel.SearchPanelLibraryEntry, com.slideindex.app.ui.searchlibrary.SearchLibraryMatch.Hit>>()
-                // 内置动作
-                com.slideindex.app.ui.searchlibrary.SearchLibraryActions.build(ctx).forEach { item ->
-                    if (com.slideindex.app.settings.SearchLibraryPrefs.isHidden(ctx, com.slideindex.app.settings.SearchLibraryPrefs.actionKey(item.type))) return@forEach
-                    val alias = aliases[com.slideindex.app.settings.SearchLibraryPrefs.actionKey(item.type)].orEmpty()
-                    // 设过别名 = 只匹配别名；否则原名 + 全拼 + 首字母 + 口语同义词
-                    val texts = if (alias.isNotBlank()) {
-                        // 别名同样支持全拼 / 首字母：别名「火山」→ hs / huoshan
-                        listOf(
-                            alias.lowercase(),
-                            com.slideindex.app.util.PinyinHelper.sortKey(alias).lowercase(),
-                            com.slideindex.app.util.PinyinHelper.initialKey(alias).lowercase(),
-                        )
-                    } else {
-                        buildList {
-                            add(item.label.lowercase())
-                            add(com.slideindex.app.util.PinyinHelper.sortKey(item.label).lowercase())
-                            add(com.slideindex.app.util.PinyinHelper.initialKey(item.label).lowercase())
-                            com.slideindex.app.ui.searchlibrary.SearchLibrarySynonyms
-                                .keywords(item.type)
-                                .forEach { add(it.lowercase()) }
-                        }
-                    }
-                    val score = scoreOf(texts) ?: return@forEach
-                    hits += com.slideindex.app.overlay.searchpanel.SearchPanelLibraryEntry(
-                        key = "action:${item.type.name}",
-                        title = item.label,
-                        subtitle = alias,
-                        opensConfig = item.needsConfig && (com.slideindex.app.settings.SearchLibraryPrefs.actionKey(item.type) in opensConfig),
-                    ) to score
-                }
-                // 组合动作库（默认打开编辑 → opensConfig = true）
-                com.slideindex.app.ui.composite.CompositeActionPresetStore.load(ctx).forEach { preset ->
-                    val key = "composite:${preset.id}"
-                    if (com.slideindex.app.settings.SearchLibraryPrefs.isHidden(ctx, key)) return@forEach
-                    val alias = aliases[key].orEmpty()
-                    val texts = if (alias.isNotBlank()) {
-                        listOf(
-                            alias.lowercase(),
-                            com.slideindex.app.util.PinyinHelper.sortKey(alias).lowercase(),
-                            com.slideindex.app.util.PinyinHelper.initialKey(alias).lowercase(),
-                        )
-                    } else {
-                        listOf(
-                            preset.name.lowercase(),
-                            com.slideindex.app.util.PinyinHelper.sortKey(preset.name).lowercase(),
-                            com.slideindex.app.util.PinyinHelper.initialKey(preset.name).lowercase(),
+                val activityShortcuts = deps.settingsRepository.readSnapshot().activityShortcuts
+                com.slideindex.app.ui.searchlibrary.SearchLibraryCatalog
+                    .search(ctx, query, activityShortcuts)
+                    .map { hit ->
+                        com.slideindex.app.overlay.searchpanel.SearchPanelLibraryEntry(
+                            key = hit.key,
+                            title = hit.title,
+                            subtitle = hit.subtitle,
+                            opensConfig = hit.opensConfig,
                         )
                     }
-                    val score = scoreOf(texts) ?: return@forEach
-                    hits += com.slideindex.app.overlay.searchpanel.SearchPanelLibraryEntry(
-                        key = key,
-                        title = preset.name,
-                        subtitle = alias,
-                        opensConfig = false,
-                    ) to score
-                }
-                // 手势宏（默认打开编辑 → opensConfig = true）
-                com.slideindex.app.macro.MacroStore.all(ctx).forEach { macro ->
-                    val key = "macro:${macro.id}"
-                    if (com.slideindex.app.settings.SearchLibraryPrefs.isHidden(ctx, key)) return@forEach
-                    val name = macro.name.ifBlank { macro.id }
-                    val alias = aliases[key].orEmpty()
-                    val texts = if (alias.isNotBlank()) {
-                        listOf(
-                            alias.lowercase(),
-                            com.slideindex.app.util.PinyinHelper.sortKey(alias).lowercase(),
-                            com.slideindex.app.util.PinyinHelper.initialKey(alias).lowercase(),
-                        )
-                    } else {
-                        listOf(
-                            name.lowercase(),
-                            com.slideindex.app.util.PinyinHelper.sortKey(name).lowercase(),
-                            com.slideindex.app.util.PinyinHelper.initialKey(name).lowercase(),
-                        )
-                    }
-                    val score = scoreOf(texts) ?: return@forEach
-                    hits += com.slideindex.app.overlay.searchpanel.SearchPanelLibraryEntry(
-                        key = key,
-                        title = name,
-                        subtitle = alias,
-                        opensConfig = com.slideindex.app.settings.SearchLibraryPrefs.opensConfig(ctx, key),
-                    ) to score
-                }
-                // 微件组件（T9 启动器 / 热点资讯 / 通知聚合 / 剪贴板 / 运行情况 / 以图搜图 / AI 翻译）
-                com.slideindex.app.widget.component.BuiltinComponentCatalog.ALL.forEach { spec ->
-                    val key = "component:${spec.type}"
-                    if (com.slideindex.app.settings.SearchLibraryPrefs.isHidden(ctx, key)) return@forEach
-                    val title = ctx.getString(spec.titleRes)
-                    val alias = aliases[key].orEmpty()
-                    val score = scoreOf(
-                        if (alias.isNotBlank()) {
-                            listOf(
-                                alias.lowercase(),
-                                com.slideindex.app.util.PinyinHelper.sortKey(alias).lowercase(),
-                                com.slideindex.app.util.PinyinHelper.initialKey(alias).lowercase(),
-                            )
-                        } else {
-                            // 组件说明不参与搜索（太长，容易误命中）
-                            listOf(
-                                title.lowercase(),
-                                com.slideindex.app.util.PinyinHelper.sortKey(title).lowercase(),
-                                com.slideindex.app.util.PinyinHelper.initialKey(title).lowercase(),
-                            )
-                        },
-                    ) ?: return@forEach
-                    hits += com.slideindex.app.overlay.searchpanel.SearchPanelLibraryEntry(
-                        key = key,
-                        title = title,
-                        subtitle = alias.ifBlank { ctx.getString(spec.subtitleRes) },
-                        opensConfig = com.slideindex.app.settings.SearchLibraryPrefs.opensConfig(ctx, key),
-                    ) to score
-                }
-                hits.sortedWith(
-                    compareBy(
-                        { it.second },
-                        // 同名时优先保留组件 / 组合 / 宏，其次才是动作目录展开的条目
-                        { if (it.first.key.startsWith("action:")) 1 else 0 },
-                        { it.first.title },
-                    ),
-                )
-                    // 兜底去重：动作目录里有可能与组件同名（例如「热点资讯」）
-                    .distinctBy { it.first.title }
-                    .take(8)
-                    .map { it.first }
             }.getOrDefault(emptyList())
         }
         searchPanelDepsImpl.searchLibraryRun = { ctx, key ->
-            if (key.startsWith("component:")) {
+            if (key.startsWith("direct:")) {
+                val shortcutId = key.removePrefix("direct:")
+                val exists = deps.settingsRepository.readSnapshot()
+                    .activityShortcuts
+                    .any { it.id == shortcutId }
+                if (exists) {
+                    runCatching {
+                        ctx.startActivity(
+                            com.slideindex.app.service.SearchLibraryConfigTrampolineActivity
+                                .createRunDirectShortcutIntent(ctx, shortcutId),
+                        )
+                    }
+                }
+            } else if (key.startsWith("component:")) {
                 // 浮层组件（尤其剪贴板）在服务 context 下窗口拿不到焦点，改用 Activity 中转执行
                 runCatching {
                     ctx.startActivity(
@@ -597,16 +516,8 @@ class SlideIndexApp : Application(), androidx.work.Configuration.Provider {
                     )
                 }
             } else {
-                val action = when {
-                    key.startsWith("action:") ->
-                        com.slideindex.app.ui.searchlibrary.SearchLibraryActions.build(ctx)
-                            .firstOrNull { "action:${it.type.name}" == key }?.action
-                    key.startsWith("composite:") ->
-                        com.slideindex.app.gesture.GestureAction.CompositeRef(key.removePrefix("composite:"))
-                    key.startsWith("macro:") ->
-                        com.slideindex.app.gesture.GestureAction.RunMacro(key.removePrefix("macro:"))
-                    else -> null
-                }
+                val action = com.slideindex.app.ui.searchlibrary.SearchLibraryCatalog
+                    .actionForKey(ctx, key)
                 if (action != null) {
                     com.slideindex.app.gesture.ActionInvocation.invoke(
                         ctx,
@@ -617,47 +528,7 @@ class SlideIndexApp : Application(), androidx.work.Configuration.Provider {
             }
         }
         searchPanelDepsImpl.searchLibraryOpenConfig = { ctx, key ->
-            // 返回 true = 已接管（打开了配置页）；false = 交给调用方立即执行。
-            val wantsConfig = com.slideindex.app.settings.SearchLibraryPrefs.opensConfig(ctx, key)
-            when {
-                !wantsConfig -> false
-                key.startsWith("component:") -> {
-                    // 每个组件有自己的详情/配置页（BuiltinComponentDetail）
-                    runCatching {
-                        ctx.startActivity(
-                            com.slideindex.app.service.SearchLibraryConfigTrampolineActivity
-                                .createComponentDetailIntent(ctx, key.removePrefix("component:")),
-                        )
-                    }.isSuccess
-                }
-                key.startsWith("composite:") -> false
-                key.startsWith("macro:") -> {
-                    // 组合动作 / 手势宏没有独立编辑 Activity：落到对应动作详情页，
-                    // 页面里的「打开配置」再进库/宏编辑器。
-                    val type = if (key.startsWith("composite:")) "COMPOSITE" else "RUN_MACRO"
-                    runCatching {
-                        ctx.startActivity(
-                            com.slideindex.app.service.SearchLibraryConfigTrampolineActivity
-                                .createForcePageIntent(ctx, type),
-                        )
-                    }.isSuccess
-                }
-                else -> {
-                    val item = com.slideindex.app.ui.searchlibrary.SearchLibraryActions.build(ctx)
-                        .firstOrNull { "action:${it.type.name}" == key }
-                    val action = item?.action
-                    if (action == null || !item.needsConfig) {
-                        false
-                    } else {
-                        runCatching {
-                            ctx.startActivity(
-                                com.slideindex.app.service.SearchLibraryConfigTrampolineActivity
-                                    .createIntent(ctx, action),
-                            )
-                        }.isSuccess
-                    }
-                }
-            }
+            com.slideindex.app.ui.searchlibrary.SearchLibraryCatalog.openConfig(ctx, key)
         }
         searchPanelDepsImpl.setSearchPanelShowEngines = { _, enabled ->
             deps.settingsRepository.setSearchPanelShowEngines(enabled)
@@ -1870,9 +1741,11 @@ class SlideIndexApp : Application(), androidx.work.Configuration.Provider {
         // 而那条注入路在魅族 21 / Android 16 上到不了 Activity 的返回分发器 → 边缘手势返回彻底失效。
         // 现在唯一的写入点是设置页那个开关（恒定写 true + 重建），冷启动不写任何东西。
 
-        // OCR 推理回到单进程：不再安装 binder 传输，引擎直接在调用方进程里推理
-        // （省掉 AIDL 对位图的 Parcel 拷贝）。EngineOcrTransport / EngineOcrService
-        // 保留但不再接管：以后若要重新拆进程，把 manifest 的 android:process 加回去即可。
+        // OCR 和语音共用磁盘上的 ONNX Runtime，OCR 会话仍优先放在 :engine 进程。
+        if (AppProcess.isMain) {
+            com.slideindex.app.ocr.OcrRemoteBridge.transport =
+                com.slideindex.app.engine.EngineOcrTransport(this)
+        }
 
         // 剪贴板监听状态镜像：监听进程发布，其它进程（设置页）读。
         com.slideindex.app.clipboard.monitor.ClipboardMonitorStatusPort.start(this)
@@ -1932,10 +1805,18 @@ class SlideIndexApp : Application(), androidx.work.Configuration.Provider {
         // —— 仅主进程：启动期重活、调度、拉起常驻服务 ——
         // :overlay 进程不跑这些，否则它自己就成了"启动期卡顿"的下一个受害者。
         if (AppProcess.isMain) {
+        runCatching {
+            registerReceiver(
+                screenOffCacheTrimReceiver,
+                android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_OFF),
+            )
+        }
         // 多指手势（Shizuku evdev 观察）：只在主进程启动，避免子进程重复观察导致一次手势执行多次。
         multiTouchGestureCoordinator.start()
         // 实体按键助手（Shizuku / Root evdev 观察）：底层硬件按键监听
         physicalKeyGestureCoordinator.start()
+        // 原生触摸接管（Shizuku / Root evdev EVIOCGRAB + uinput 中继）：默认关闭，开启后在主进程运行
+        nativeTouchTakeoverCoordinator.start()
         com.slideindex.app.ui.icon.AppIconTheme.ensureSelectedThemeEnabled(this)
         // 首帧后再做 OCR 校验与应用列表扫描，减轻装后首开卡顿
         // 延迟执行启动期重活：开机瞬间主线程若被 OCR 校验 / 应用列表扫描占住，
@@ -1994,18 +1875,14 @@ class SlideIndexApp : Application(), androidx.work.Configuration.Provider {
     @Suppress("DEPRECATION")
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= TRIM_MEMORY_RUNNING_CRITICAL || level >= TRIM_MEMORY_UI_HIDDEN) {
-            com.slideindex.app.clipboard.ClipboardThumbnailCache.evictAll()
-            com.slideindex.app.util.GestureActionIconBitmap.evictAll()
-            com.slideindex.app.util.PickerAppIconBitmap.clear()
-            com.slideindex.app.ui.AppIconOverride.clear()
-            com.slideindex.app.util.QuickLauncherIconResolver.clear()
-            com.slideindex.app.widget.WidgetAppIconCache.clear()
-            runCatching {
-                if (::deps.isInitialized) {
-                    deps.appRepository.clearIconCache()
-                }
-            }
+        // 避开 TRIM_MEMORY_UI_HIDDEN(20)：切后台到别的 App 就会触发，
+        // 不能写成 `>= TRIM_MEMORY_RUNNING_LOW(10)`，否则会把 20 也一并命中导致搜索/取词面板图标缓存全清。
+        if (
+            level == TRIM_MEMORY_RUNNING_LOW ||
+            level == TRIM_MEMORY_RUNNING_CRITICAL ||
+            level >= TRIM_MEMORY_BACKGROUND
+        ) {
+            trimNonEssentialBitmapCaches()
         }
     }
 

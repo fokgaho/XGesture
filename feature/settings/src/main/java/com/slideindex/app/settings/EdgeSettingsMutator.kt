@@ -322,6 +322,21 @@ class EdgeSettingsMutator @Inject constructor(
 
     suspend fun setSystemGestureTakeoverBottom(enabled: Boolean) =
         editor.edit { it[SettingsPreferenceKeys.SYSTEM_GESTURE_TAKEOVER_BOTTOM] = enabled }
+
+    suspend fun setNativeTouchTakeoverEnabled(enabled: Boolean) =
+        editor.edit { it[SettingsPreferenceKeys.NATIVE_TOUCH_TAKEOVER_ENABLED] = enabled }
+
+    suspend fun setNativeTouchTakeoverTop(enabled: Boolean) =
+        editor.edit { it[SettingsPreferenceKeys.NATIVE_TOUCH_TAKEOVER_TOP] = enabled }
+
+    suspend fun setNativeTouchTakeoverSides(enabled: Boolean) =
+        editor.edit { it[SettingsPreferenceKeys.NATIVE_TOUCH_TAKEOVER_SIDES] = enabled }
+
+    suspend fun setNativeTouchTakeoverBottom(enabled: Boolean) =
+        editor.edit { it[SettingsPreferenceKeys.NATIVE_TOUCH_TAKEOVER_BOTTOM] = enabled }
+
+    suspend fun setNativeTouchTakeoverDock(enabled: Boolean) =
+        editor.edit { it[SettingsPreferenceKeys.NATIVE_TOUCH_TAKEOVER_DOCK] = enabled }
     suspend fun setLimitMaxInterceptLength(enabled: Boolean) = editor.edit { it[SettingsPreferenceKeys.LIMIT_MAX_INTERCEPT_LENGTH] = enabled }
 
     suspend fun setDefaultTriggerMode(
@@ -500,6 +515,16 @@ class EdgeSettingsMutator @Inject constructor(
     /** 「上一个应用程序」动作的切换方式（任务级切换 / 重新打开）。 */
     suspend fun setPreviousAppMode(mode: PreviousAppMode) = editor.edit {
         it[SettingsPreferenceKeys.PREVIOUS_APP_MODE] = mode.id
+    }
+
+    /** 「上一个应用程序」动作是否以小窗打开。 */
+    suspend fun setPreviousAppSmallWindow(enabled: Boolean) = editor.edit {
+        it[SettingsPreferenceKeys.PREVIOUS_APP_SMALL_WINDOW] = enabled
+    }
+
+    /** 「音乐识别」动作的识别方式。 */
+    suspend fun setMusicRecognitionEngine(engine: MusicRecognitionEngine) = editor.edit {
+        it[SettingsPreferenceKeys.MUSIC_RECOGNITION_ENGINE] = engine.id
     }
 
     /** 「截屏」动作：自取帧保存时是否裁掉状态栏。 */

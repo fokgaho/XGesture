@@ -185,8 +185,8 @@ XGesture（`com.slideindex.app`）在 [GNU Affero General Public License v3.0](L
 - **Copyright:** fan / oxohang and contributors
 - **License:** [GNU General Public License v3.0](app/src/main/assets/licenses/GPL-3.0.txt)
 - **Source:** https://github.com/oxohang/EdgeX
-- **Used in:** 应用冻结室（Freezer）核心逻辑与 Shizuku / Root 冻结解冻调度（`FreezerBootstrap`、`FreezerOperations`、`FreezerAppsScreen`）
-- **Modifications:** 以 Miuix / Compose 风格重写设置与列表界面；集成至 XGesture ExtensionHub 与手势系统
+- **Used in:** 应用冻结室（Freezer）核心逻辑与 Shizuku / Root 冻结解冻调度（`FreezerBootstrap`、`FreezerOperations`、`FreezerAppsScreen`）；触钮集合页（`TriggerCollectionScreen`）的整页大屏边缘分布预览与行内迷你手机边缘图标视觉/交互灵感参考
+- **Modifications:** 以 Miuix / Compose 风格重写设置与列表界面；集成至 XGesture ExtensionHub 与手势系统；触钮集合页大屏预览与动态迷你手机图标均为本项目独立 Compose `Canvas` 实现
 
 ---
 
@@ -247,6 +247,56 @@ XGesture（`com.slideindex.app`）在 [GNU Affero General Public License v3.0](L
 - **Used in:** Dock 栏的交互与布局思路；「快速分享」「系统扫码」动作的外部入口候选清单（`QuickShareActionLauncher` / `QrScanActionLauncher`）
 - **Modifications:** 以本项目 Kotlin 结构与 Compose 实现独立重写；仅参考行为、交互和外部 action 入口顺序，未复制其源码
 - **Note:** 该仓库没有项目级 `LICENSE` / `COPYING`（GitHub API 返回 `license: null`），`LICENSES.md` 仅列出 AndroidX、Compose 等第三方库的 Apache-2.0 声明。**不能把该项目当作 GPL / Apache 授权代码；后续若需移植其源码，必须先取得作者明确许可。**
+
+---
+
+## lunar-java（农历 / 节气 / 离线节假日）
+
+- **Copyright:** 6tail
+- **License:** [MIT License](app/src/main/assets/licenses/MIT.txt)
+- **Source:** https://github.com/6tail/lunar-java
+- **Used in:** 待办日历视图的离线农历、二十四节气、传统/公历节日以及兜底法定节假日与调休标记（`TodoCalendarView.kt`）
+- **Modifications:** 通过 Maven 依赖 `cn.6tail:lunar` 直接引用，未修改源码
+
+---
+
+## holiday-cn（中国法定节假日与调休数据）
+
+- **Copyright:** NateScarlet and contributors
+- **License:** [MIT License](app/src/main/assets/licenses/MIT.txt)
+- **Source:** https://github.com/NateScarlet/holiday-cn
+- **Used in:** 待办日历视图在线热更新的法定节假日与调休补班 JSON 数据（`TodoHolidayStore.kt`）
+- **Modifications:** 仅按需拉取并缓存年份 JSON 中的 `date` 与 `isOffDay` 字段用于覆盖「休/班」角标；离线或未覆盖年份回退至 `lunar-java`
+
+---
+
+## Sherpa-ONNX（离线语音识别引擎）
+
+- **Copyright:** k2-fsa contributors
+- **License:** [Apache License 2.0](app/src/main/assets/licenses/Apache-2.0.txt)
+- **Source:** https://github.com/k2-fsa/sherpa-onnx
+- **Used in:** 离线语音识别推理接口（`vendor/sherpa-onnx/sherpa-onnx-372085d359.jar`）、外置 JNI 运行库（`sherpa-jni`）及默认轻量中文语音模型（Zipformer-CTC small int8）
+- **Modifications:** Java/Kotlin 接口与官方 CI 编译产物固定到同一提交；原生库改为外置按需下载并复用公共 `onnx-runtime`（许可证副本见 `vendor/sherpa-onnx/LICENSE`）
+
+---
+
+## SenseVoiceSmall（多语种离线语音识别模型）
+
+- **Copyright:** FunAudioLLM / Alibaba
+- **License:** [MIT License](app/src/main/assets/licenses/MIT.txt)
+- **Source:** https://github.com/FunAudioLLM/SenseVoice
+- **Used in:** 可选外置按需下载的多语种离线语音识别模型档位（`stt-model-sensevoice`，支持中/英/日/韩/粤、标点与逆文本正则化）
+- **Modifications:** 按需下载 `k2-fsa/sherpa-onnx` 发布的 int8 量化模型包，未打入 APK 安装包
+
+---
+
+## Tally（柏芸记账，设计/交互参考）
+
+- **Copyright:** cypressincloud / 柏芸
+- **License:** [Apache License 2.0](app/src/main/assets/licenses/Apache-2.0.txt)
+- **Source:** https://github.com/cypressincloud/Tally
+- **Used in:** 待办日历视图（`TodoCalendarView.kt`）参考了其三态手势日历折叠与共享元素转场实现思路
+- **Modifications:** 仅参考交互与动效思路，按本项目架构独立实现
 
 ---
 

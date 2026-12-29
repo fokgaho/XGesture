@@ -1043,7 +1043,8 @@ object FloatBallOverlay : PickGuardSession {
             isClickable = false
             isFocusable = false
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            visibility = View.GONE
+            // 用 INVISIBLE 而非 GONE：Pixel Fold 展开切屏时常驻 GONE 浮窗子视图易触发 WindowManager 延迟（#151）
+            visibility = View.INVISIBLE
         }
         val ballIcon = FloatBallIconView(overlayContext)
 
@@ -1659,14 +1660,15 @@ object FloatBallOverlay : PickGuardSession {
      * 不用缓存矩形——算不到就返回 false，模块据此放行，绝不吞掉无人处理的触摸。
      */
     fun canAcceptForwardedTouchAt(target: Int, x: Float, y: Float): Boolean {
-        val view = displayView ?: touchHost ?: lineTouchHost ?: return false
+        if (displayView == null && touchHost == null && lineTouchHost == null) return false
+        val context = appContext ?: return false
         val state = sceneState ?: return false
         val settings = state.settingsState.value
         if (!settings.floatBallEnabled || captureSuppressed || passthroughRestorePending || isDragging) return false
-        val isLandscape = isLandscapeLayout()
+        val isLandscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         if (FloatBallLayout.isKeyboardTriggerDisabled(settings, isLandscape)) return false
-        val metrics = view.resources.displayMetrics
-        val (screenW, screenH) = FloatBallScreenMetrics.sizePx(view.context, windowManager)
+        val metrics = context.resources.displayMetrics
+        val (screenW, screenH) = FloatBallScreenMetrics.sizePx(context, windowManager)
         val activeSide = effectiveActiveSide(settings)
         return when (target) {
             com.slideindex.app.xposed.bridge.ModuleHookBridgeContract.TARGET_FLOAT_BALL ->
@@ -2003,6 +2005,9 @@ object FloatBallOverlay : PickGuardSession {
                 autoSelectOriginX = touchRawX,
                 autoSelectOriginY = touchRawY,
                 triggerHapticked = triggerHapticked,
+                searchHost = com.slideindex.app.search.ring.AppRingLauncherSearchHost(
+                    hostContext.applicationContext,
+                ),
             )
             GestureAction.HoneycombLauncher -> HoneycombAppPickerOverlayWindow.show(
                 context = hostContext,

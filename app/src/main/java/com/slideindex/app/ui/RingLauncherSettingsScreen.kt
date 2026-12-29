@@ -29,6 +29,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.slideindex.app.R
 import com.slideindex.app.overlay.ringlauncher.RingHandwritingRecognizer
 import com.slideindex.app.overlay.ringlauncher.RingLauncherOverlayWindow
+import com.slideindex.app.search.ring.AppRingLauncherSearchHost
 import com.slideindex.app.overlay.layout.FvIconShape
 import com.slideindex.app.overlay.layout.PanelIconShape
 import com.slideindex.app.settings.AppSettings
@@ -71,6 +72,9 @@ fun RingLauncherSettingsScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val ringSearchHost = remember(context) {
+        AppRingLauncherSearchHost(context.applicationContext)
+    }
     val handwritingModelState by RingHandwritingRecognizer.modelState.collectAsStateWithLifecycle()
     LifecycleResumeEffect(Unit) {
         scope.launch { RingHandwritingRecognizer.refreshModelState() }
@@ -156,6 +160,7 @@ fun RingLauncherSettingsScreen(
                                         anchorRawY = anchorY,
                                         externalTracking = false,
                                         onLaunch = { _, _ -> },
+                                        searchHost = ringSearchHost,
                                     )
                                 }
                             },
@@ -416,9 +421,7 @@ fun RingLauncherSettingsScreen(
                                 title = stringResource(R.string.native_engine_handwriting_model_title),
                                 state = handwritingModelState,
                                 onDownload = {
-                                    scope.launch {
-                                        RingHandwritingRecognizer.ensureReady(context, force = true)
-                                    }
+                                    RingHandwritingRecognizer.launchDownload(context)
                                 },
                             )
                         },

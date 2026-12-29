@@ -1005,6 +1005,16 @@ class OverlaySettingsMutator @Inject constructor(
                 QuickLauncherDisplaySettings.MIN_ICON_SIZE_DP,
                 QuickLauncherDisplaySettings.MAX_ICON_SIZE_DP,
             )
+        prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_ICON_SPACING_DP] =
+            settings.iconSpacingDp.coerceIn(
+                QuickLauncherDisplaySettings.MIN_SPACING_DP,
+                QuickLauncherDisplaySettings.MAX_SPACING_DP,
+            )
+        prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_ROW_SPACING_DP] =
+            settings.rowSpacingDp.coerceIn(
+                QuickLauncherDisplaySettings.MIN_SPACING_DP,
+                QuickLauncherDisplaySettings.MAX_SPACING_DP,
+            )
         prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_ICON_SHAPE] =
             QuickLauncherDisplaySettings.coerceIconShape(settings.iconShape)
         prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_ICON_SHAPE_NAME] = settings.panelIconShape.name
@@ -1314,6 +1324,10 @@ class OverlaySettingsMutator @Inject constructor(
 
     suspend fun setOcrDownloadWifiOnly(enabled: Boolean) = editor.edit {
         it[SettingsPreferenceKeys.OCR_DOWNLOAD_WIFI_ONLY] = enabled
+    }
+
+    suspend fun setSttModelPackId(packId: String) = editor.edit {
+        it[SettingsPreferenceKeys.STT_MODEL_PACK_ID] = packId
     }
 
     suspend fun setFloatBallPointerSpeedFraction(value: Float) = editor.edit {
@@ -2353,6 +2367,10 @@ class OverlaySettingsMutator @Inject constructor(
     suspend fun setSearchPanelHistoryMaxEntries(maxEntries: Int) = editor.edit {
         it[SettingsPreferenceKeys.SEARCH_PANEL_HISTORY_MAX_ENTRIES] =
             SearchPanelHistoryCapacity.coerce(maxEntries)
+    }
+
+    suspend fun setSearchMatchFeature(feature: SearchMatchFeature) = editor.edit {
+        it[SettingsPreferenceKeys.SEARCH_MATCH_FEATURE] = feature.name
     }
 
     suspend fun setSearchPanelSectionAliases(aliases: SearchPanelSectionAliasSettings) = editor.edit {

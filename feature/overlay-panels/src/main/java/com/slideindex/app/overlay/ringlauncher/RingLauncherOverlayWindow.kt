@@ -134,6 +134,7 @@ object RingLauncherOverlayWindow {
         autoSelectOriginX: Float? = null,
         autoSelectOriginY: Float? = null,
         triggerHapticked: Boolean = false,
+        searchHost: RingLauncherSearchHost? = null,
     ): Boolean {
         lastSettings = settings
         if (Looper.myLooper() != Looper.getMainLooper()) {
@@ -152,6 +153,7 @@ object RingLauncherOverlayWindow {
                     autoSelectOriginX,
                     autoSelectOriginY,
                     triggerHapticked,
+                    searchHost,
                 )
                 latch.countDown()
             }
@@ -259,6 +261,7 @@ object RingLauncherOverlayWindow {
         val shown = overlayController.show(
             settings = settings,
             fvSettings = fvSettings,
+            startingInEdit = startingInEdit,
             fvLinkAppearanceAxes = settings.fvRingLauncherLinkAppearanceAxes,
             fvLinkSlotAxes = settings.fvRingLauncherLinkSlotAxes,
             targets = targets,
@@ -274,6 +277,7 @@ object RingLauncherOverlayWindow {
             autoSelectOriginX = resolvedAutoSelectOriginX,
             autoSelectOriginY = resolvedAutoSelectOriginY,
             triggerHapticked = triggerHapticked,
+            searchHost = searchHost,
             listener = object : RingLauncherOverlayController.Listener {
                 override fun onLaunch(target: com.slideindex.app.overlay.HoneycombRuntimeTarget, longPressArmed: Boolean) {
                     screenOffDismissReceiver.unregister()
@@ -642,7 +646,7 @@ object RingLauncherOverlayWindow {
                     var latestTime = 0L
                     while (events.hasNextEvent()) {
                         events.getNextEvent(event)
-                        if (event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND &&
+                        if (event.eventType == UsageEvents.Event.ACTIVITY_RESUMED &&
                             event.timeStamp >= latestTime
                         ) {
                             latestTime = event.timeStamp

@@ -153,7 +153,8 @@ private val ControlsGroups: List<Pair<Int, List<GestureActionType>>> = listOf(
         GestureActionType.TOGGLE_MUTE, GestureActionType.RINGER_RING,
         GestureActionType.RINGER_VIBRATE, GestureActionType.RINGER_SILENT,
         GestureActionType.MICROPHONE_MENU, GestureActionType.MEDIA_PLAY_PAUSE,
-        GestureActionType.MEDIA_PREVIOUS, GestureActionType.MEDIA_NEXT,
+        GestureActionType.MEDIA_PREVIOUS, GestureActionType.MEDIA_NEXT, GestureActionType.MEDIA_MUTE,
+        GestureActionType.MUSIC_RECOGNITION,
         // 勿扰与闹钟提醒按用户要求归到这里（都跟声音/提醒相关）。
         GestureActionType.TOGGLE_DND, GestureActionType.TIMED_DND, GestureActionType.REMIND,
     ),
@@ -188,6 +189,7 @@ private val CaptureGroups: List<Pair<Int, List<GestureActionType>>> = listOf(
     ),
     R.string.action_group_cap_assistant to listOf(
         GestureActionType.VOICE_SEARCH, GestureActionType.VOICE_ASSISTANT,
+        GestureActionType.VOICE_TODO,
         GestureActionType.LAUNCH_ASSISTANT, GestureActionType.CIRCLE_TO_SEARCH,
     ),
     R.string.action_group_cap_scan to listOf(

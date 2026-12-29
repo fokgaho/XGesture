@@ -25,6 +25,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.okhttp)
+    implementation(libs.commons.compress)
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
 

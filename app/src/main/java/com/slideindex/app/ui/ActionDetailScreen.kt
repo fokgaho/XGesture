@@ -6,6 +6,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -116,6 +119,11 @@ fun ActionDetailScreen(
     onTaskSwitcherCursorCancelSecChange: ((Float) -> Unit)? = null,
     previousAppMode: PreviousAppMode? = null,
     onPreviousAppModeChange: ((PreviousAppMode) -> Unit)? = null,
+    previousAppSmallWindow: Boolean = false,
+    onPreviousAppSmallWindowChange: ((Boolean) -> Unit)? = null,
+    musicRecognitionEngine: com.slideindex.app.settings.MusicRecognitionEngine =
+        com.slideindex.app.settings.MusicRecognitionEngine.AUTO,
+    onMusicRecognitionEngineChange: ((com.slideindex.app.settings.MusicRecognitionEngine) -> Unit)? = null,
     screenshotTrimStatusBar: Boolean = false,
     onScreenshotTrimStatusBarChange: ((Boolean) -> Unit)? = null,
     screenOffAnimationEnabled: Boolean = false,
@@ -162,7 +170,11 @@ fun ActionDetailScreen(
     val circleToSearchModuleSettingsTitle = stringResource(R.string.circle_to_search_module_settings)
     val cycleRotationTitle = stringResource(R.string.cycle_input_method_rotation_title)
     val cycleRotationTip = stringResource(R.string.cycle_input_method_rotation_tip)
-    val openSettingsTitle = stringResource(R.string.action_center_open_settings)
+    val openSettingsTitle = if (entry.type == GestureActionType.TODO_SIDEBAR) {
+        stringResource(R.string.todo_sidebar_settings_title)
+    } else {
+        stringResource(R.string.action_center_open_settings)
+    }
     val settingsDesc = stringResource(R.string.action_center_settings_desc)
     val deeplinkTitle = stringResource(R.string.action_center_deeplink)
     val runLabel = stringResource(R.string.action_center_test)
@@ -182,6 +194,9 @@ fun ActionDetailScreen(
     }
     var volumePanelVisible by remember(context) {
         mutableStateOf(com.slideindex.app.util.VolumeAdjustPanelStore.isPanelVisible(context))
+    }
+    var volumeSyncAlgorithm by remember(context) {
+        mutableStateOf(com.slideindex.app.util.VolumeSyncAlgorithmStore.isEnabled(context))
     }
     var remindMinutes by rememberSaveable(action.type) { mutableIntStateOf(5) }
     var pageScroll by remember(context) { mutableStateOf(PageScrollPrefs.read(context)) }
@@ -209,6 +224,11 @@ fun ActionDetailScreen(
     var pinCollageClosePins by remember(context) {
         mutableStateOf(
             com.slideindex.app.widget.component.collage.PinCollagePrefs.closePinsOnExecute(context),
+        )
+    }
+    var pinCollageOpenPickerWhenEmpty by remember(context) {
+        mutableStateOf(
+            com.slideindex.app.widget.component.collage.PinCollagePrefs.openPickerWhenNoPins(context),
         )
     }
     // 输入法动作的配置：只在对应详情页查询，其它动作不白跑系统查询。
@@ -309,6 +329,10 @@ fun ActionDetailScreen(
 
     SettingsLazyScreenScaffold(
         title = label,
+        // Quick Todo opens its own transparent Activity which owns the IME.
+        modifier = if (entry.type == GestureActionType.QUICK_TODO) {
+            Modifier.consumeWindowInsets(WindowInsets.ime)
+        } else Modifier,
         onBack = onBack,
     ) {
         settingsLazySmallTitle(
@@ -597,6 +621,23 @@ fun ActionDetailScreen(
                     }
                     entry.type == GestureActionType.ADJUST_VOLUME -> {
                         add(
+                            settingsCardScopeItem("volume-sync-algorithm") {
+                                SettingSwitchRow(
+                                    title = stringResource(R.string.volume_sync_algorithm_title),
+                                    subtitle = stringResource(R.string.volume_sync_algorithm_desc),
+                                    checked = volumeSyncAlgorithm,
+                                    enabled = true,
+                                    onCheckedChange = {
+                                        volumeSyncAlgorithm = it
+                                        com.slideindex.app.util.VolumeSyncAlgorithmStore.setEnabled(
+                                            context,
+                                            it,
+                                        )
+                                    },
+                                )
+                            },
+                        )
+                        add(
                             settingsCardScopeItem("volume-panel-visible") {
                                 SettingSwitchRow(
                                     title = stringResource(R.string.volume_panel_visible_title),
@@ -874,6 +915,49 @@ fun ActionDetailScreen(
                                     onSelectedIndexChange = { index ->
                                         modes.getOrNull(index)?.let {
                                             onPreviousAppModeChange?.invoke(it)
+                                        }
+                                    },
+                                )
+                            },
+                        )
+                        add(
+                            settingsCardScopeItem("previous-app-small-window") {
+                                SettingSwitchRow(
+                                    title = stringResource(R.string.previous_app_small_window_title),
+                                    subtitle = stringResource(R.string.previous_app_small_window_desc),
+                                    checked = previousAppSmallWindow,
+                                    enabled = onPreviousAppSmallWindowChange != null,
+                                    onCheckedChange = { checked ->
+                                        onPreviousAppSmallWindowChange?.invoke(checked)
+                                    },
+                                )
+                            },
+                        )
+                    }
+                    entry.type == GestureActionType.MUSIC_RECOGNITION -> {
+                        add(
+                            settingsCardScopeItem("music-recognition-engine") {
+                                val engines = listOf(
+                                    com.slideindex.app.settings.MusicRecognitionEngine.AUTO,
+                                    com.slideindex.app.settings.MusicRecognitionEngine.SHAZAM_SINGLE,
+                                    com.slideindex.app.settings.MusicRecognitionEngine.SHAZAM_AUTO,
+                                    com.slideindex.app.settings.MusicRecognitionEngine.GOOGLE_SOUND_SEARCH,
+                                )
+                                val options = listOf(
+                                    stringResource(R.string.music_recognition_engine_auto),
+                                    stringResource(R.string.music_recognition_engine_shazam_single),
+                                    stringResource(R.string.music_recognition_engine_shazam_auto),
+                                    stringResource(R.string.music_recognition_engine_google),
+                                )
+                                SettingDropdownRow(
+                                    title = stringResource(R.string.music_recognition_engine_title),
+                                    subtitle = stringResource(R.string.music_recognition_engine_desc),
+                                    items = options,
+                                    selectedIndex = engines.indexOf(musicRecognitionEngine).coerceAtLeast(0),
+                                    enabled = onMusicRecognitionEngineChange != null,
+                                    onSelectedIndexChange = { index ->
+                                        engines.getOrNull(index)?.let {
+                                            onMusicRecognitionEngineChange?.invoke(it)
                                         }
                                     },
                                 )
@@ -1263,6 +1347,21 @@ fun ActionDetailScreen(
                                         pinCollageClosePins = value
                                         com.slideindex.app.widget.component.collage.PinCollagePrefs
                                             .setClosePinsOnExecute(context, value)
+                                    },
+                                )
+                            },
+                        )
+                        add(
+                            settingsCardScopeItem("pin-collage-open-picker-when-empty") {
+                                SettingSwitchRow(
+                                    title = stringResource(R.string.pin_collage_open_picker_when_empty_title),
+                                    subtitle = stringResource(R.string.pin_collage_open_picker_when_empty_summary),
+                                    checked = pinCollageOpenPickerWhenEmpty,
+                                    enabled = true,
+                                    onCheckedChange = { value ->
+                                        pinCollageOpenPickerWhenEmpty = value
+                                        com.slideindex.app.widget.component.collage.PinCollagePrefs
+                                            .setOpenPickerWhenNoPins(context, value)
                                     },
                                 )
                             },

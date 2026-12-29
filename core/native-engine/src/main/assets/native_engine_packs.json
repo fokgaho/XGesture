@@ -3,26 +3,27 @@
   "packs": [
     {
       "id": "ocr-engine",
-      "packRevision": 6,
-      "displayVersion": "ONNX Runtime 1.30.0 / OpenCV 5.0.0.1",
-      "sizeBytes": 29062445,
-      "url": "https://github.com/qpst4/XGesture/releases/download/v1.13.0/ocr-engine-arm64-v6.zip",
+      "packRevision": 8,
+      "displayVersion": "ONNX Runtime 1.32.0 / OpenCV 5.1.0",
+      "sizeBytes": 15075249,
+      "url": "https://github.com/qpst4/XGesture/releases/download/v1.13.0/ocr-engine-arm64-v8.zip",
       "mirrorUrls": [
-        "https://gh-proxy.com/https://github.com/qpst4/XGesture/releases/download/v1.13.0/ocr-engine-arm64-v6.zip"
+        "https://gh-proxy.com/https://github.com/qpst4/XGesture/releases/download/v1.13.0/ocr-engine-arm64-v8.zip"
       ],
-      "sha256": "27eb21243f3940782af232785c4fabdeb8078f00f0be58ed4e6b1f7a379bfc1b",
+      "sha256": "d6e2a7dc85d7da1aa52b878d7b5cb8fa4b7f1eccbfaa8fa8b20b66e2bffe9614",
       "minAppVersionCode": 6,
       "libraries": [
-        "libonnxruntime.so",
         "libopencv_java5.so",
         "libleptonica.so",
         "libtesseract.so"
       ],
-      "assetPaths": []
+      "dependencies": [
+        "onnx-runtime"
+      ]
     },
     {
       "id": "translate-engine",
-      "sizeBytes": 7216845,
+      "sizeBytes": 7217385,
       "url": "https://github.com/qpst4/XGesture/releases/download/v1.6.0/translate-engine-arm64-v1.zip",
       "mirrorUrls": [
         "https://gh-proxy.com/https://github.com/qpst4/XGesture/releases/download/v1.6.0/translate-engine-arm64-v1.zip"
@@ -34,6 +35,74 @@
         "liblanguage_id_l2c_jni.so"
       ],
       "assetPaths": []
+    },
+    {
+      "id": "sherpa-jni",
+      "packRevision": 1,
+      "displayVersion": "Sherpa-ONNX 372085d359",
+      "sizeBytes": 2839384,
+      "url": "https://github.com/qpst4/XGesture/releases/download/v1.13.0/sherpa-jni-arm64-v1.zip",
+      "mirrorUrls": [
+        "https://gh-proxy.com/https://github.com/qpst4/XGesture/releases/download/v1.13.0/sherpa-jni-arm64-v1.zip"
+      ],
+      "sha256": "e2141b7b1e07389f2ef6155934a1ba89be83b0373291bb5bc9118e6eccf29d1d",
+      "minAppVersionCode": 6,
+      "libraries": [
+        "libsherpa-onnx-jni.so"
+      ],
+      "dependencies": [
+        "onnx-runtime"
+      ]
+    },
+    {
+      "id": "stt-model",
+      "packRevision": 1,
+      "displayVersion": "Zipformer CTC zh int8",
+      "sizeBytes": 50536402,
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-zipformer-ctc-small-zh-int8-2025-07-16.tar.bz2",
+      "mirrorUrls": [
+        "https://gh-proxy.com/https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-zipformer-ctc-small-zh-int8-2025-07-16.tar.bz2"
+      ],
+      "sha256": "6a71c0cc442ba85ac1455ca23e4561e2a1ef18e55269a184a649d54e9cd0524c",
+      "minAppVersionCode": 6,
+      "libraries": [],
+      "assetPaths": [
+        "stt/model.int8.onnx",
+        "stt/tokens.txt"
+      ]
+    },
+    {
+      "id": "stt-model-sensevoice",
+      "packRevision": 1,
+      "displayVersion": "SenseVoiceSmall int8",
+      "sizeBytes": 165783878,
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09.tar.bz2",
+      "mirrorUrls": [
+        "https://gh-proxy.com/https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2025-09-09.tar.bz2"
+      ],
+      "sha256": "7305f7905bfcf77fa0b39388a313f3da35c68d971661a65475b56fb2162c8e63",
+      "minAppVersionCode": 6,
+      "libraries": [],
+      "assetPaths": [
+        "stt-sensevoice/model.int8.onnx",
+        "stt-sensevoice/tokens.txt"
+      ]
+    },
+    {
+      "id": "onnx-runtime",
+      "packRevision": 1,
+      "displayVersion": "ONNX Runtime 1.32.0",
+      "sizeBytes": 13740015,
+      "url": "https://github.com/qpst4/XGesture/releases/download/v1.13.0/onnx-runtime-arm64-v1.zip",
+      "mirrorUrls": [
+        "https://gh-proxy.com/https://github.com/qpst4/XGesture/releases/download/v1.13.0/onnx-runtime-arm64-v1.zip"
+      ],
+      "sha256": "c6ddfbcaa502ff2f54f7b1f3a14e0b6e7a8ba63736f849bdc4a5da1f7931fe1f",
+      "minAppVersionCode": 6,
+      "libraries": [
+        "libonnxruntime.so"
+      ],
+      "dependencies": []
     }
   ]
 }

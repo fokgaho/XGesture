@@ -107,6 +107,8 @@ fun NavEntryBuilder.extensionHubNavEntries(ctx: MainNavContext) {
             onOpenShareSheet = { ctx.navigate(AppNavKey.ShareSheetSettings) },
             onOpenFreezer = { ctx.navigate(AppNavKey.ExtensionFreezer) },
             onOpenInjectText = { ctx.navigate(AppNavKey.InjectTextSettings) },
+            onOpenTodoReminders = { ctx.navigate(AppNavKey.TodoReminders) },
+  onOpenAiService = { ctx.navigate(AppNavKey.AiServiceHub) },
             onOpenSettingsBackup = { ctx.navigate(AppNavKey.ExtensionBackup) },
             onOpenNativeEnginePacks = { ctx.navigate(AppNavKey.NativeEnginePacks) },
             onOpenDiagnosticLogs = { ctx.navigate(AppNavKey.ExtensionDiagnosticLogs) },
@@ -125,6 +127,30 @@ fun NavEntryBuilder.extensionHubNavEntries(ctx: MainNavContext) {
             onBack = { ctx.navigateBack() },
             onClear = viewModel::clear,
         )
+    }
+
+    hiltEntry<AppNavKey.TodoReminders> {
+        com.slideindex.app.ui.todo.TodoScreen(
+            onBack = { ctx.navigateBack() },
+            onOpenNotificationSettings = { ctx.navigate(AppNavKey.TodoNotificationSettings) },
+            onOpenTodoPreferences = { ctx.navigate(AppNavKey.TodoPreferences) },
+        )
+    }
+
+    hiltEntry<AppNavKey.TodoPreferences> {
+        com.slideindex.app.ui.todo.TodoPreferencesScreen(onBack = { ctx.navigateBack() })
+    }
+
+    hiltEntry<AppNavKey.TodoNotificationSettings> {
+        com.slideindex.app.ui.todo.TodoNotificationSettingsScreen(onBack = { ctx.navigateBack() })
+    }
+
+    hiltEntry<AppNavKey.TodoRecognitionSettings> {
+        com.slideindex.app.ui.todo.TodoRecognitionSettingsScreen(onBack = { ctx.navigateBack() })
+    }
+
+    hiltEntry<AppNavKey.TodoSidebarSettings> {
+        com.slideindex.app.ui.todo.TodoSidebarSettingsScreen(onBack = { ctx.navigateBack() })
     }
 
     hiltEntry<AppNavKey.InjectTextSettings> {
@@ -314,6 +340,10 @@ fun NavEntryBuilder.extensionHubNavEntries(ctx: MainNavContext) {
                 onTaskSwitcherCursorCancelSecChange = viewModel::setTaskSwitcherCursorCancelSec,
                 previousAppMode = settings.previousAppMode,
                 onPreviousAppModeChange = viewModel::setPreviousAppMode,
+                previousAppSmallWindow = settings.previousAppSmallWindow,
+                onPreviousAppSmallWindowChange = viewModel::setPreviousAppSmallWindow,
+                musicRecognitionEngine = settings.musicRecognitionEngine,
+                onMusicRecognitionEngineChange = viewModel::setMusicRecognitionEngine,
                 screenshotTrimStatusBar = settings.screenshotTrimStatusBar,
                 onScreenshotTrimStatusBarChange = viewModel::setScreenshotTrimStatusBar,
                 screenOffAnimationEnabled = settings.screenOffAnimationEnabled,
@@ -1054,6 +1084,8 @@ internal fun actionSettingsRoute(type: GestureActionType): AppNavKey? = when (ty
     GestureActionType.SEARCH_PANEL -> AppNavKey.SearchPanel
     GestureActionType.FREEZER_PANEL -> AppNavKey.ExtensionFreezer
     GestureActionType.OPEN_STASH_PANEL -> AppNavKey.StashPanelSettings
+    GestureActionType.TODO_RECOGNIZE -> AppNavKey.TodoRecognitionSettings
+    GestureActionType.TODO_SIDEBAR -> AppNavKey.TodoSidebarSettings
     GestureActionType.OPEN_CLIPBOARD_PANEL,
     GestureActionType.CLIPBOARD_PICK,
     GestureActionType.CLIPBOARD_PASTE,

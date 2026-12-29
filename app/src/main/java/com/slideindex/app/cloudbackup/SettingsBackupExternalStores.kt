@@ -12,6 +12,8 @@ import com.slideindex.app.link.LinkDispatchHistoryRepository
 import com.slideindex.app.link.LinkRuleRepository
 import com.slideindex.app.macro.MacroStore
 import com.slideindex.app.inject.InjectTextStore
+import com.slideindex.app.ai.AiServiceStore
+import com.slideindex.app.todo.TodoStore
 import com.slideindex.app.overlay.MagnifierPrefs
 import com.slideindex.app.overlay.filebrowser.FileBrowserPreferences
 import com.slideindex.app.overlay.floatnav.FloatNavPrefs
@@ -47,6 +49,7 @@ import com.slideindex.app.util.BrightnessAdjustPanelStore
 import com.slideindex.app.util.BrightnessCurveStore
 import com.slideindex.app.util.InputMethodActionPrefs
 import com.slideindex.app.util.VolumeAdjustPanelStore
+import com.slideindex.app.util.VolumeSyncAlgorithmStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -116,6 +119,7 @@ class SettingsBackupExternalStores @Inject constructor(
         SettingsBackupExternalStore.MOVE_SCREEN -> prefs(MoveScreenPrefs.PREFS_NAME)
         SettingsBackupExternalStore.BRIGHTNESS_ADJUST_PANEL -> prefs(BrightnessAdjustPanelStore.PREFS)
         SettingsBackupExternalStore.VOLUME_ADJUST_PANEL -> prefs(VolumeAdjustPanelStore.PREFS)
+        SettingsBackupExternalStore.VOLUME_SYNC_ALGORITHM -> prefs(VolumeSyncAlgorithmStore.PREFS)
         SettingsBackupExternalStore.QUICK_WHEEL_HINT -> prefs(QuickWheelHintPrefs.PREFS_NAME)
         SettingsBackupExternalStore.HOT_NEWS -> prefs(com.slideindex.app.widget.component.HotNewsPrefs.PREFS_NAME)
         SettingsBackupExternalStore.NOTIFICATION_CENTER ->
@@ -134,6 +138,8 @@ class SettingsBackupExternalStores @Inject constructor(
             com.slideindex.app.widget.component.aitranslate.AiTranslatePrefs.exportJson(context)
         SettingsBackupExternalStore.DOCK_SETTINGS ->
             prefs(DockSettingsStore.PREFS_NAME)
+        SettingsBackupExternalStore.AI_SERVICE -> prefs(AiServiceStore.PREFS_NAME)
+        SettingsBackupExternalStore.TODO -> prefs(TodoStore.PREFS_NAME)
 
         SettingsBackupExternalStore.CLIPBOARD_HISTORY ->
             clipboardHistoryRepository.exportRawJson().takeIf { it.isNotBlank() }
@@ -287,6 +293,8 @@ class SettingsBackupExternalStores @Inject constructor(
                 SharedPreferencesBackupCodec.import(context, BrightnessAdjustPanelStore.PREFS, raw)
             SettingsBackupExternalStore.VOLUME_ADJUST_PANEL ->
                 SharedPreferencesBackupCodec.import(context, VolumeAdjustPanelStore.PREFS, raw)
+            SettingsBackupExternalStore.VOLUME_SYNC_ALGORITHM ->
+                SharedPreferencesBackupCodec.import(context, VolumeSyncAlgorithmStore.PREFS, raw)
             SettingsBackupExternalStore.QUICK_WHEEL_HINT ->
                 SharedPreferencesBackupCodec.import(context, QuickWheelHintPrefs.PREFS_NAME, raw)
 
@@ -307,6 +315,10 @@ class SettingsBackupExternalStores @Inject constructor(
                 SharedPreferencesBackupCodec.import(context, DockSettingsStore.PREFS_NAME, raw)
                 DockSettingsStore.refreshAfterImport(context)
             }
+            SettingsBackupExternalStore.AI_SERVICE ->
+                SharedPreferencesBackupCodec.import(context, AiServiceStore.PREFS_NAME, raw)
+            SettingsBackupExternalStore.TODO ->
+                SharedPreferencesBackupCodec.import(context, TodoStore.PREFS_NAME, raw)
         }
     }
 

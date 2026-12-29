@@ -43,6 +43,11 @@ internal object SettingsPreferenceKeys {
     val SYSTEM_GESTURE_TAKEOVER_TOP = booleanPreferencesKey("system_gesture_takeover_top")
     val SYSTEM_GESTURE_TAKEOVER_SIDES = booleanPreferencesKey("system_gesture_takeover_sides")
     val SYSTEM_GESTURE_TAKEOVER_BOTTOM = booleanPreferencesKey("system_gesture_takeover_bottom")
+    val NATIVE_TOUCH_TAKEOVER_ENABLED = booleanPreferencesKey("native_touch_takeover_enabled")
+    val NATIVE_TOUCH_TAKEOVER_TOP = booleanPreferencesKey("native_touch_takeover_top")
+    val NATIVE_TOUCH_TAKEOVER_SIDES = booleanPreferencesKey("native_touch_takeover_sides")
+    val NATIVE_TOUCH_TAKEOVER_BOTTOM = booleanPreferencesKey("native_touch_takeover_bottom")
+    val NATIVE_TOUCH_TAKEOVER_DOCK = booleanPreferencesKey("native_touch_takeover_dock")
     val LIMIT_MAX_INTERCEPT_LENGTH = booleanPreferencesKey("limit_max_intercept_length")
     val LEFT_DEFAULT_TRIGGER_MODE = intPreferencesKey("left_default_trigger_mode")
     val RIGHT_DEFAULT_TRIGGER_MODE = intPreferencesKey("right_default_trigger_mode")
@@ -104,6 +109,10 @@ internal object SettingsPreferenceKeys {
     val TASK_SWITCHER_CURSOR_CANCEL_SEC = floatPreferencesKey("task_switcher_cursor_cancel_sec")
     /** 「上一个应用程序」动作的切换方式，见 [PreviousAppMode]。 */
     val PREVIOUS_APP_MODE = intPreferencesKey("previous_app_mode")
+    /** 「上一个应用程序」动作是否以小窗模式打开目标应用。 */
+    val PREVIOUS_APP_SMALL_WINDOW = booleanPreferencesKey("previous_app_small_window")
+    /** 「音乐识别」动作的识别方式，见 [MusicRecognitionEngine]。 */
+    val MUSIC_RECOGNITION_ENGINE = intPreferencesKey("music_recognition_engine")
 
     /** 「截屏」动作：自取帧保存时是否裁掉状态栏。 */
     val SCREENSHOT_TRIM_STATUS_BAR = booleanPreferencesKey("screenshot_trim_status_bar")
@@ -201,6 +210,8 @@ internal object SettingsPreferenceKeys {
     val QUICK_LAUNCHER_PANELS = stringSetPreferencesKey("quick_launcher_panels")
     val QUICK_LAUNCHER_BACKGROUND_OPACITY_PERCENT = intPreferencesKey("quick_launcher_background_opacity_percent")
     val QUICK_LAUNCHER_ICON_SIZE_DP = intPreferencesKey("quick_launcher_icon_size_dp")
+    val QUICK_LAUNCHER_ICON_SPACING_DP = intPreferencesKey("quick_launcher_icon_spacing_dp")
+    val QUICK_LAUNCHER_ROW_SPACING_DP = intPreferencesKey("quick_launcher_row_spacing_dp")
     val QUICK_LAUNCHER_ICON_SHAPE = intPreferencesKey("quick_launcher_icon_shape")
     val QUICK_LAUNCHER_BLUR_RADIUS_DP = intPreferencesKey("quick_launcher_blur_radius_dp")
     /** 快速启动器面板是否在图标下方显示名称（见 [QuickLauncherDisplaySettings.showLabels]）。 */
@@ -857,6 +868,7 @@ internal object SettingsPreferenceKeys {
     val FLOAT_BALL_OCR_FALLBACK_ENABLED = booleanPreferencesKey("float_ball_ocr_fallback_enabled")
     val FLOAT_BALL_OCR_MODEL_ID = stringPreferencesKey("float_ball_ocr_model_id")
     val OCR_DOWNLOAD_WIFI_ONLY = booleanPreferencesKey("ocr_download_wifi_only")
+    val STT_MODEL_PACK_ID = stringPreferencesKey("stt_model_pack_id")
     val FLOAT_BALL_POINTER_SPEED_FRACTION = floatPreferencesKey("float_ball_pointer_speed_fraction")
     val FLOAT_BALL_POINTER_SPEED_VERTICAL_FRACTION =
         floatPreferencesKey("float_ball_pointer_speed_vertical_fraction")
@@ -1221,6 +1233,8 @@ internal object SettingsPreferenceKeys {
     val SEARCH_PANEL_WEB_SUGGESTIONS_ENABLED = booleanPreferencesKey("search_panel_web_suggestions_enabled")
     val SEARCH_PANEL_WEB_SUGGESTIONS_COUNT = intPreferencesKey("search_panel_web_suggestions_count")
     val SEARCH_PANEL_HISTORY_MAX_ENTRIES = intPreferencesKey("search_panel_history_max_entries")
+    /** 搜索面板与圆环启动器手写共用的名称匹配特性。 */
+    val SEARCH_MATCH_FEATURE = stringPreferencesKey("search_match_feature")
     val SEARCH_PANEL_SECTION_ALIASES_JSON = stringPreferencesKey("search_panel_section_aliases_json")
     val SEARCH_PANEL_SHOW_AGGREGATED_IMAGE_ENTRY =
         booleanPreferencesKey("search_panel_show_aggregated_image_entry")

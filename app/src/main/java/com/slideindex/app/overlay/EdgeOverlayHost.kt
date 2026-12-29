@@ -243,6 +243,9 @@ class EdgeOverlayHost(
             readAutoBrightnessEnabled = { com.slideindex.app.util.BrightnessControlHelper.readAutoBrightnessEnabled(context) },
             toggleAutoBrightness = { com.slideindex.app.util.BrightnessControlHelper.toggleAutoBrightness(context) },
             notEnabledToastText = { context.getString(com.slideindex.app.R.string.dock_not_enabled) },
+            onTakeoverHitBoxChanged = {
+                com.slideindex.app.service.SlideIndexAccessibilityService.notifyDockTakeoverHitBoxChanged()
+            },
         ).also { it.start() }
         dragDropFlowController = DragDropFlowController(context, scope, deps.settingsRepository).also { it.start() }
         val service = context as? android.accessibilityservice.AccessibilityService
@@ -349,6 +352,7 @@ class EdgeOverlayHost(
         dockController?.updateExcludedRecentPackages(settings.previousAppExcludedPackages)
         dockController?.setGlobalHapticEnabled(effectiveSettings.hapticEnabled)
         dockController?.setForegroundAppSuppressed(shouldSuppressDock(effectiveSettings))
+        dockController?.setLockScreenActive(com.slideindex.app.util.TriggerEnvironmentState.lockScreenActive)
         com.slideindex.app.overlay.floatnav.FloatNavOverlayWindow.onSettingsChanged(effectiveSettings)
         updatePerformanceMonitor(effectiveSettings.debugPerformanceMonitorEnabled)
         overlayManager?.applySettings(effectiveSettings)
@@ -657,6 +661,19 @@ class EdgeOverlayHost(
         dockController?.handleGlobalToggleDock()
     }
 
+    fun currentDockTakeoverHitBox(): com.slideindex.app.overlay.dock.DockTakeoverHitBox? =
+        dockController?.currentTakeoverHitBox()
+
+    fun canAcceptForwardedDockTouchAt(x: Float, y: Float): Boolean =
+        dockController?.canAcceptForwardedTouchAt(x, y) == true
+
+    fun handleForwardedDockTouch(event: android.view.MotionEvent): Boolean =
+        dockController?.handleForwardedTouch(event) == true
+
+    fun cancelForwardedDockTouch() {
+        dockController?.cancelForwardedTouch()
+    }
+
     fun recreateDockForLocaleChange() {
         dockController?.recreateForLocaleChange()
     }
@@ -809,6 +826,7 @@ class EdgeOverlayHost(
             .withGestureAnglesPreview()
             .withOverlayLayoutPreview()
         dockController?.setForegroundAppSuppressed(shouldSuppressDock(settings))
+        dockController?.setLockScreenActive(com.slideindex.app.util.TriggerEnvironmentState.lockScreenActive)
         cornerGestureHost?.refreshSuppression()
         if (!FloatBallPickResultPanel.isShowing) {
             floatBallController?.apply(settings)
