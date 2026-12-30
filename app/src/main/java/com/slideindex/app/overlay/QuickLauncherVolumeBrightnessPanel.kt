@@ -22,7 +22,9 @@ import android.view.MotionEvent
 import com.slideindex.app.R
 import com.slideindex.app.data.AppInfo
 import com.slideindex.app.gesture.GestureAction
+import com.slideindex.app.launcher.QuickLauncherItem
 import com.slideindex.app.launcher.QuickLauncherItemCodec
+import com.slideindex.app.launcher.QuickLauncherItemType
 import com.slideindex.app.settings.QuickLauncherDisplaySettings
 import com.slideindex.app.util.BrightnessControlHelper
 import com.slideindex.app.util.ContinuousAdjustController
@@ -72,13 +74,15 @@ internal class QuickLauncherVolumeBrightnessPanel(
         private const val DOUBLE_TAP_WINDOW_MS = 280L
         /** 操作条横向放大比例（激活度 0→1 时最多放大 18%）。 */
         private const val ACTIVE_STRETCH = 0.18f
+        /** 操作条纵向放大比例（受内边距限制，不压到相邻条/页码区）。 */
+        private const val ACTIVE_STRETCH_Y = 0.08f
         /** 激活/回落动画时长（ms）。 */
         private const val ACTIVATE_DURATION_MS = 120L
         private const val DEACTIVATE_DURATION_MS = 180L
         /** 双击脉冲时长（ms）。 */
         private const val PULSE_DURATION_MS = 220L
-        /** 顶部页码指示区高度（dp）。 */
-        private const val PAGE_DOTS_HEIGHT_DP = 14f
+        /** 底部页码指示区高度（dp）。 */
+        private const val PAGE_DOTS_HEIGHT_DP = 18f
         /** 后台应用列表滚动门槛（dp）。 */
         private const val LIST_DRAG_SLOP_DP = 4f
         /** 红叉直径（dp）。 */
@@ -99,7 +103,7 @@ internal class QuickLauncherVolumeBrightnessPanel(
     private fun recentAppsEnabled(): Boolean =
         host.settings().quickLauncherDisplay.volumeBrightnessBarRecentAppsEnabled
 
-    /** 顶部页码区高度：开启第二页时才占位。 */
+    /** 底部页码区高度：开启第二页时才占位。 */
     private fun pageDotsHeight(): Float =
         if (recentAppsEnabled()) host.dp(PAGE_DOTS_HEIGHT_DP) else 0f
 
@@ -487,16 +491,16 @@ internal class QuickLauncherVolumeBrightnessPanel(
         return RectF(left, top, left + panelWidth, bottom)
     }
 
-    /** 顶部页码指示区（横向两圆点），仅在开启第二页时存在。 */
+    /** 底部页码指示区（横向两圆点），仅在开启第二页时存在。 */
     private fun pageDotsRect(panelRect: RectF): RectF =
-        RectF(panelRect.left, panelRect.top, panelRect.right, panelRect.top + pageDotsHeight())
+        RectF(panelRect.left, panelRect.bottom - pageDotsHeight(), panelRect.right, panelRect.bottom)
 
     /** 第 [row] 行滑条的矩形：0 = 顶部行，1 = 底部行（按互换开关决定含义）。 */
     private fun barRect(panelRect: RectF, row: Int): RectF {
         val pad = innerPadding()
         val barW = barWidth()
-        val contentTop = panelRect.top + pageDotsHeight() + pad
-        val contentBottom = panelRect.bottom - pad
+        val contentTop = panelRect.top + pad
+        val contentBottom = panelRect.bottom - pageDotsHeight() - pad
         val contentH = contentBottom - contentTop
         val rowH = (contentH - pad) / 2f
         val rowTop = contentTop + row * (rowH + pad)
@@ -509,9 +513,9 @@ internal class QuickLauncherVolumeBrightnessPanel(
         val pad = innerPadding()
         return RectF(
             panelRect.left + pad,
-            panelRect.top + pageDotsHeight() + pad,
+            panelRect.top + pad,
             panelRect.right - pad,
-            panelRect.bottom - pad,
+            panelRect.bottom - pageDotsHeight() - pad,
         )
     }
 
@@ -604,22 +608,32 @@ internal class QuickLauncherVolumeBrightnessPanel(
         }
     }
 
-    /** 正在操作的条横向放大，幅度限制在内边距内，绝不越出条面板卡片。 */
+    /** 正在操作的条横纵整体放大，幅度限制在内边距内，不压到相邻条与页码区。 */
     private fun stretchedBarRect(panelRect: RectF, row: Int, target: StripTarget): RectF {
         val bar = barRect(panelRect, row)
         val activation = activationOf(target)
         if (activation <= 0f) return bar
-        val maxExpand = max(0f, innerPadding() - host.dp(1f))
-        val expand = min(bar.width() * ACTIVE_STRETCH * activation / 2f, maxExpand)
-        return RectF(bar.left - expand, bar.top, bar.right + expand, bar.bottom)
+        val pad = innerPadding()
+        val edgeRoom = max(0f, pad - host.dp(1f))
+        val middleRoom = max(0f, pad / 2f - host.dp(0.5f))
+        val expandX = min(bar.width() * ACTIVE_STRETCH * activation / 2f, edgeRoom)
+        val desiredY = bar.height() * ACTIVE_STRETCH_Y * activation / 2f
+        val expandTop = if (row == 0) min(desiredY, edgeRoom) else min(desiredY, middleRoom)
+        val expandBottom = if (row == 1) min(desiredY, edgeRoom) else min(desiredY, middleRoom)
+        return RectF(
+            bar.left - expandX,
+            bar.top - expandTop,
+            bar.right + expandX,
+            bar.bottom + expandBottom,
+        )
     }
 
-    /** 顶部横向两圆点页码指示：当前页实心高亮，另一页半透明。 */
+    /** 底部横向两圆点页码指示：与滑条同轴居中，当前页实心高亮、另一页半透明。 */
     private fun drawPageDots(canvas: Canvas, panelRect: RectF) {
         val dots = pageDotsRect(panelRect)
-        val dotSize = host.dp(5f)
-        val gap = host.dp(9f)
-        val cx = dots.centerX()
+        val dotSize = host.dp(6f)
+        val gap = host.dp(10f)
+        val cx = barRect(panelRect, 0).centerX()
         val cy = dots.centerY()
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         for (page in 0..1) {
@@ -664,8 +678,8 @@ internal class QuickLauncherVolumeBrightnessPanel(
         recentApps.forEachIndexed { index, chip ->
             val iconRect = recentIconRect(panelRect, index)
             if (iconRect.bottom < list.top || iconRect.top > list.bottom) return@forEachIndexed
-            val bitmap = host.iconFor(chip.app)
-            canvas.drawBitmap(bitmap, null, iconRect, iconPaint)
+            val bitmap = recentAppIcon(chip, iconRect.width().roundToInt().coerceAtLeast(1))
+            if (bitmap != null) canvas.drawBitmap(bitmap, null, iconRect, iconPaint)
             val close = recentCloseRect(panelRect, index)
             canvas.drawCircle(close.centerX(), close.centerY(), close.width() / 2f, closePaint)
             val r = close.width() * 0.22f
@@ -673,6 +687,52 @@ internal class QuickLauncherVolumeBrightnessPanel(
             canvas.drawLine(close.centerX() + r, close.centerY() - r, close.centerX() - r, close.centerY() + r, crossPaint)
         }
         canvas.restoreToCount(save)
+    }
+
+    /**
+     * 后台应用图标：走快速启动器同一条图标解析链（含全局图标覆盖与全局图标形状），
+     * 缓存未命中时提交后台解析，绘制路径不阻塞。
+     */
+    private fun recentAppIcon(chip: RecentAppChip, sizePx: Int): Bitmap? {
+        val settings = host.settings()
+        val shape = settings.quickLauncherDisplay.panelIconShape.resolve(settings.globalIconShape)
+        val action = GestureAction.LaunchApp(
+            packageName = chip.packageName,
+            cloneUserId = chip.userId.coerceAtLeast(0),
+        )
+        val item = QuickLauncherItem(
+            type = QuickLauncherItemType.ACTION,
+            payload = QuickLauncherItemCodec.encodeActionPayload(action),
+            label = chip.app.label,
+        )
+        val key = buildString {
+            append("recent-bar\u0000").append(chip.packageName).append('\u0000').append(chip.userId)
+            append('\u0000').append(sizePx).append('\u0000').append(shape.name)
+            append('\u0000').append(com.slideindex.app.ui.IconThemeRevision.value)
+            append('\u0000').append(com.slideindex.app.ui.GlobalIconStore.revision)
+            append('\u0000').append(com.slideindex.app.ui.IconPlateModeState.plateCacheStamp)
+        }
+        OverlayIconLoader.peek(key)?.let { return it }
+        val appsByPackage = host.apps().associateBy { it.packageName }
+        val shortcuts = settings.activityShortcuts
+        val commands = settings.shellCommands
+        OverlayIconLoader.request(
+            key = key,
+            urgent = true,
+            load = {
+                QuickLauncherIconResolver.iconBitmap(
+                    item = item,
+                    appsByPackage = appsByPackage,
+                    size = sizePx,
+                    context = appContext,
+                    activityShortcuts = shortcuts,
+                    shellCommands = commands,
+                    fvShape = shape,
+                )
+            },
+            onReady = { host.invalidate() },
+        )
+        return null
     }
 
     private fun fractionFor(target: StripTarget): Float =
@@ -1027,7 +1087,7 @@ internal class QuickLauncherVolumeBrightnessPanel(
         pageDotTapActive = false
     }
 
-    /** 第二页轻点：红叉 force-stop，图标切到该应用。 */
+    /** 第二页轻点：红叉移除最近任务卡片并 force-stop，图标切到该应用。 */
     private fun handleRecentTap(rect: RectF, touchX: Float, localY: Float) {
         val index = recentApps.indices.firstOrNull {
             recentChipRect(rect, it).contains(touchX, localY)
@@ -1036,7 +1096,19 @@ internal class QuickLauncherVolumeBrightnessPanel(
         if (recentCloseRect(rect, index).contains(touchX, localY)) {
             recentApps.removeAt(index)
             host.hapticTick()
-            Thread { TaskManagerUtil.forceStopPackage(chip.packageName) }.start()
+            Thread {
+                TaskManagerUtil.forceStopPackage(chip.packageName)
+                if (TaskManagerUtil.hasPermission()) {
+                    val removed = if (chip.taskId > 0) {
+                        TaskManagerUtil.removeTaskById(chip.taskId)
+                    } else {
+                        TaskManagerUtil.removeTaskByPackage(chip.packageName)
+                    }
+                    if (!removed && chip.taskId > 0) {
+                        TaskManagerUtil.removeTaskByPackage(chip.packageName)
+                    }
+                }
+            }.start()
             mainHandler.postDelayed({ refreshRecentApps() }, 350L)
             host.invalidate()
             return

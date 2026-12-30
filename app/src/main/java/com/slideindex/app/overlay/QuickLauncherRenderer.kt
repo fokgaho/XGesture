@@ -306,8 +306,10 @@ internal class QuickLauncherRenderer(
                 is GestureAction.LaunchApp -> append("app:").append(action.packageName).append(':').append(action.cloneUserId)
                 else -> append("act:").append(action.type.id).append(':').append(action.payload)
             }
-            // 自定义图标 / 创建快捷方式抓的图标变更后必须换缓存 key。
+            // 自定义图标 / 创建快捷方式抓的图标 / 全局图标形状变更后必须换缓存 key。
             append('|').append(com.slideindex.app.ui.GlobalIconStore.revision)
+            append('|').append(quickLauncherEffectiveShape.name)
+            append('|').append(com.slideindex.app.ui.IconPlateModeState.plateCacheStamp)
             if (shortcutPayloadKey != null) {
                 append('|').append(
                     com.slideindex.app.activity.ShortcutIconOverrideStore.iconPath(context, shortcutPayloadKey)
@@ -318,8 +320,25 @@ internal class QuickLauncherRenderer(
         val bitmap = runCatching {
             when (action) {
                 is GestureAction.LaunchApp -> {
-                    val pkg = action.packageName
-                    context.packageManager.getApplicationIcon(pkg).toBitmap(96, 96, Bitmap.Config.ARGB_8888)
+                    val item = QuickLauncherItem(
+                        type = QuickLauncherItemType.ACTION,
+                        payload = QuickLauncherItemCodec.encodeActionPayload(action),
+                    )
+                    if (ctrl.quickLauncherAppsByPackage.isEmpty()) {
+                        ctrl.rebuildQuickLauncherAppsByPackage()
+                    }
+                    QuickLauncherIconResolver.iconBitmap(
+                        item = item,
+                        appsByPackage = ctrl.quickLauncherAppsByPackage,
+                        size = 96,
+                        context = context,
+                        activityShortcuts = host.settings().activityShortcuts,
+                        shellCommands = host.settings().shellCommands,
+                        fvShape = quickLauncherEffectiveShape,
+                    ) ?: runCatching {
+                        context.packageManager.getApplicationIcon(action.packageName)
+                            .toBitmap(96, 96, Bitmap.Config.ARGB_8888)
+                    }.getOrNull()
                 }
                 is GestureAction.LaunchShortcut ->
                     QuickLauncherIconResolver.menuShortcutIconBitmap(
@@ -334,6 +353,7 @@ internal class QuickLauncherRenderer(
                         outlined = true,
                         withPlate = true,
                         plateShape = GestureActionPlateShape.ROUNDED_RECT,
+                        fvShape = quickLauncherEffectiveShape,
                     )
                 else -> GestureActionIconBitmap.get(
                     action = action,
@@ -342,6 +362,7 @@ internal class QuickLauncherRenderer(
                     outlined = true,
                     withPlate = true,
                     plateShape = GestureActionPlateShape.ROUNDED_RECT,
+                    fvShape = quickLauncherEffectiveShape,
                 )
             }
         }.getOrNull()
