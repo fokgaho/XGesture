@@ -40,7 +40,7 @@ android {
     compileSdkMinor = 2
 
     defaultConfig {
-        applicationId = if (coexist) "com.slideindex.app.diag" else "com.slideindex.app"
+        applicationId = if (coexist) "com.slideindex.app.slide" else "com.slideindex.app"
         manifestPlaceholders["appLabel"] = if (coexist) "X手势·通用" else "@string/app_name"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = 37

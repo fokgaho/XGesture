@@ -84,7 +84,7 @@ jobs:
           name: 通用共存版 v${{ steps.version.outputs.version }}
           prerelease: true
           body: |
-            通用音量直连共存包 H+A（applicationId=com.slideindex.app.diag，R8 压缩，与原版同签名并行安装）。
+            通用音量直连共存包 H+A（applicationId=com.slideindex.app.slide，R8 压缩，与原版同签名并行安装）。
             H：连续绝对写入被系统忽略时按需拉起透明前台桥 Activity，面板期间保持可见以获得后台音频强化豁免，恢复逐 1% 递进，超时自动释放；正常 ROM 不启动。
             A：后台单线程复用原版回读校验与自适应步长收敛，不在主线程 adjust，桥拉起失败时兜底不跳级。
             构建提交：${{ github.sha }}
