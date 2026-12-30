@@ -7,9 +7,7 @@ import android.content.IntentFilter
 import android.database.ContentObserver
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.LinearGradient
 import android.graphics.Paint
-import android.graphics.Shader
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
@@ -89,12 +87,14 @@ internal class QuickLauncherVolumeBrightnessPanel(
         private const val PAGE_DOTS_HEIGHT_DP = 20f
         /** 后台应用列表滚动门槛（dp）。 */
         private const val LIST_DRAG_SLOP_DP = 4f
-        /** 图标下方红色胶囊关闭按钮高度（dp）。 */
-        private const val CLOSE_HEIGHT_DP = 11f
         /** 图标与关闭胶囊之间的间距（dp）。 */
         private const val CLOSE_GAP_DP = 4f
-        /** 关闭胶囊宽度相对图标宽度的比例。 */
-        private const val CLOSE_WIDTH_RATIO = 0.42f
+        /** 关闭胶囊宽度相对图标宽度的比例（扁长条，按效果图比例）。 */
+        private const val CLOSE_WIDTH_RATIO = 0.50f
+        /** 关闭胶囊高度相对图标宽度的比例（约 8–10dp）。 */
+        private const val CLOSE_HEIGHT_RATIO = 0.22f
+        /** 后台应用行高相对图标直径的比例（按效果图深蓝圆间距）。 */
+        private const val RECENT_ROW_HEIGHT_RATIO = 2.1f
         /** 后台应用长按弹出菜单延时（ms）。 */
         private const val RECENT_LONG_PRESS_MS = 450L
     }
@@ -194,6 +194,8 @@ internal class QuickLauncherVolumeBrightnessPanel(
     private var recentLongPressRunnable: Runnable? = null
     private var recentContextMenu: TaskSwitcherContextMenuLayout? = null
     private var recentMenuHighlight = -1
+    private var recentMenuAwaitingRelease = false
+    private var recentMenuTapActive = false
     private var pageDotTapActive = false
     private var pageDotTapStartY = 0f
 
@@ -541,9 +543,8 @@ internal class QuickLauncherVolumeBrightnessPanel(
     private fun recentIconSize(): Float =
         (barWidth() + innerPadding() * 2f) * 0.75f
 
-    /** 后台应用每行的高度：图标 + 关闭胶囊 + 约 3/4 图标的间距。 */
-    private fun recentRowHeight(): Float =
-        recentIconSize() + host.dp(CLOSE_GAP_DP) + host.dp(CLOSE_HEIGHT_DP) + recentIconSize() * 0.25f
+    /** 后台应用每行的高度：按效果图约 2.1 倍图标直径，给胶囊与上下留足空间。 */
+    private fun recentRowHeight(): Float = recentIconSize() * RECENT_ROW_HEIGHT_RATIO
 
     private fun maxRecentScroll(panelRect: RectF): Float =
         max(0f, recentApps.size * recentRowHeight() - recentListRect(panelRect).height())
@@ -568,7 +569,7 @@ internal class QuickLauncherVolumeBrightnessPanel(
     private fun recentCloseRect(panelRect: RectF, index: Int): RectF {
         val icon = recentIconRect(panelRect, index)
         val w = icon.width() * CLOSE_WIDTH_RATIO
-        val h = host.dp(CLOSE_HEIGHT_DP)
+        val h = (icon.width() * CLOSE_HEIGHT_RATIO).coerceAtLeast(host.dp(6f))
         val cx = icon.centerX()
         val top = icon.bottom + host.dp(CLOSE_GAP_DP)
         return RectF(cx - w / 2f, top, cx + w / 2f, top + h)
@@ -600,6 +601,7 @@ internal class QuickLauncherVolumeBrightnessPanel(
         if (recentAppsEnabled()) drawPageDots(canvas, rect)
         if (currentPage == 1) {
             drawRecentApps(canvas, rect)
+            drawRecentContextMenu(canvas)
             return
         }
         val radius = barWidth() / 2f
@@ -710,19 +712,7 @@ internal class QuickLauncherVolumeBrightnessPanel(
             canvas.drawLine(close.centerX() - r, close.centerY() - r, close.centerX() + r, close.centerY() + r, crossPaint)
             canvas.drawLine(close.centerX() + r, close.centerY() - r, close.centerX() - r, close.centerY() + r, crossPaint)
         }
-        // 底部渐隐：只影响视觉，不影响列表滚动与点击命中。
-        val fadeH = host.dp(30f)
-        val isDark = OverlayPanelTheme.isDarkTheme(appContext)
-        val fadeEnd = if (isDark) 0xD0101014.toInt() else 0xD0F2F2F5.toInt()
-        val fadePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(
-                0f, list.bottom - fadeH, 0f, list.bottom,
-                0x00000000, fadeEnd, Shader.TileMode.CLAMP,
-            )
-        }
-        canvas.drawRect(list.left, list.bottom - fadeH, list.right, list.bottom, fadePaint)
         canvas.restoreToCount(save)
-        drawRecentContextMenu(canvas)
     }
 
     /**
@@ -782,6 +772,8 @@ internal class QuickLauncherVolumeBrightnessPanel(
         cancelRecentLongPress()
         recentContextMenu = null
         recentMenuHighlight = -1
+        recentMenuAwaitingRelease = false
+        recentMenuTapActive = false
         host.invalidate()
     }
 
@@ -815,6 +807,8 @@ internal class QuickLauncherVolumeBrightnessPanel(
             inlineInPanel = false,
         )
         recentMenuHighlight = -1
+        recentMenuAwaitingRelease = true
+        recentMenuTapActive = false
         host.invalidate()
     }
 
@@ -855,8 +849,12 @@ internal class QuickLauncherVolumeBrightnessPanel(
     private fun drawRecentContextMenu(canvas: Canvas) {
         val menu = recentContextMenu ?: return
         val theme = OverlayPanelTheme.colors(appContext)
+        val isDark = OverlayPanelTheme.isDarkTheme(appContext)
         val corner = host.dp(10f)
-        val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = theme.cardBackground }
+        // 不透明实色底，避免菜单文字与下方应用图标叠在一起看不清。
+        val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (isDark) 0xFF242428.toInt() else 0xFFF5F5F7.toInt()
+        }
         val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = theme.divider
             style = Paint.Style.STROKE
@@ -1073,6 +1071,55 @@ internal class QuickLauncherVolumeBrightnessPanel(
             resetTapHistory()
             return false
         }
+        // 长按菜单画在条面板矩形之外，必须在 rect.contains 之前接管菜单区域的触摸：
+        // 长按弹出后松手不消失，再点菜单项才执行；点菜单外或会话结束才关闭。
+        val openMenu = recentContextMenu
+        if (openMenu != null) {
+            when (action) {
+                MotionEvent.ACTION_DOWN -> {
+                    if (openMenu.menuRect.contains(touchX, localY)) {
+                        recentMenuTapActive = true
+                        recentMenuHighlight = openMenu.itemRects.indexOfFirst {
+                            it.contains(touchX, localY)
+                        }
+                        host.invalidate()
+                        return true
+                    }
+                    dismissRecentContextMenu()
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (recentMenuTapActive || recentMenuAwaitingRelease) {
+                        return updateRecentMenuHighlight(touchX, localY)
+                    }
+                    dismissRecentContextMenu()
+                    return true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (recentMenuAwaitingRelease) {
+                        recentMenuAwaitingRelease = false
+                        if (action == MotionEvent.ACTION_UP && recentMenuHighlight >= 0) {
+                            executeRecentMenuSelection(touchX, localY)
+                        } else {
+                            recentMenuHighlight = -1
+                            host.invalidate()
+                        }
+                        resetTouch()
+                        return true
+                    }
+                    if (recentMenuTapActive) {
+                        recentMenuTapActive = false
+                        resetTouch()
+                        if (action == MotionEvent.ACTION_UP) {
+                            executeRecentMenuSelection(touchX, localY)
+                        }
+                        return true
+                    }
+                    dismissRecentContextMenu()
+                    resetTouch()
+                    return true
+                }
+            }
+        }
         val rect = rect(panelRect)
         if (action == MotionEvent.ACTION_DOWN) {
             resetTouch()
@@ -1136,11 +1183,6 @@ internal class QuickLauncherVolumeBrightnessPanel(
                 return true
             }
             if (currentPage == 1) {
-                if (recentContextMenu != null) {
-                    executeRecentMenuSelection(touchX, localY)
-                    resetTouch()
-                    return true
-                }
                 cancelRecentLongPress()
                 val moved = recentListMoved
                 val tapIndex = recentListTapIndex
@@ -1199,9 +1241,6 @@ internal class QuickLauncherVolumeBrightnessPanel(
         if (action != MotionEvent.ACTION_MOVE) return true
         if (pageDotTapActive) return true
         if (currentPage == 1) {
-            if (recentContextMenu != null) {
-                return updateRecentMenuHighlight(touchX, localY)
-            }
             val delta = localY - recentListStartY
             if (kotlin.math.abs(delta) >= host.dp(LIST_DRAG_SLOP_DP)) {
                 recentListMoved = true
