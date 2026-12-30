@@ -509,20 +509,20 @@ internal class QuickLauncherVolumeBrightnessPanel(
         return RectF(left, rowTop, left + barW, rowTop + rowH)
     }
 
-    /** 第二页后台应用列表可视区域。 */
+    /** 第二页后台应用列表可视区域：横向与面板同宽，给 3/4 面板宽的图标留足空间。 */
     private fun recentListRect(panelRect: RectF): RectF {
         val pad = innerPadding()
         return RectF(
-            panelRect.left + pad,
+            panelRect.left,
             panelRect.top + pad,
-            panelRect.right - pad,
+            panelRect.right,
             panelRect.bottom - pageDotsHeight() - pad,
         )
     }
 
-    /** 后台应用图标尺寸：随条宽联动，保持单列居中。 */
+    /** 后台应用图标尺寸：面板宽度的 3/4，单列居中。 */
     private fun recentIconSize(): Float =
-        min(barWidth() * 0.9f, host.dp(28f)).coerceAtLeast(host.dp(18f))
+        (barWidth() + innerPadding() * 2f) * 0.75f
 
     /** 后台应用每行的高度：图标间距约为图标尺寸的 3/4。 */
     private fun recentRowHeight(): Float = recentIconSize() * 1.75f
