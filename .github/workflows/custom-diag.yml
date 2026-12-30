@@ -2,6 +2,10 @@ name: Custom Diagnostic Coexist APK
 
 on:
   workflow_dispatch:
+  # 仅本工作流文件变更时自动触发一次，便于无 token 时手动推送触发；日常代码推送不会重复构建诊断包。
+  push:
+    paths:
+      - ".github/workflows/custom-diag.yml"
 
 permissions:
   contents: write
