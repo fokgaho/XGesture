@@ -649,12 +649,13 @@ internal class QuickLauncherVolumeBrightnessPanel(
         )
     }
 
-    /** 底部横向两圆点页码指示：尺寸/间距/配色与快速启动器一致，距底边 10dp、与滑条同轴居中。 */
+    /** 底部横向两圆点页码指示：尺寸/间距/配色/垂直位置与快速启动器一致（内容底部与面板底部中点）。 */
     private fun drawPageDots(canvas: Canvas, panelRect: RectF) {
         val dotRadius = host.dp(2.5f)
         val dotGap = host.dp(6f)
         val cx = barRect(panelRect, 0).centerX()
-        val cy = panelRect.bottom - host.dp(10f)
+        val contentBottom = panelRect.bottom - pageDotsHeight() - innerPadding()
+        val cy = (contentBottom + panelRect.bottom) / 2f
         val isDark = OverlayPanelTheme.isDarkTheme(appContext)
         val activeColor = if (isDark) 0xE6FFFFFF.toInt() else 0xDC1C1C1E.toInt()
         val inactiveColor = if (isDark) 0x5AFFFFFF.toInt() else 0x501C1C1E.toInt()
