@@ -787,11 +787,12 @@ internal class QuickLauncherVolumeBrightnessPanel(
 
     private fun scheduleRecentLongPress(index: Int, touchX: Float, localY: Float) {
         cancelRecentLongPress()
-        recentLongPressRunnable = Runnable {
+        val runnable = Runnable {
             recentLongPressRunnable = null
             showRecentContextMenu(index, touchX, localY)
         }
-        mainHandler.postDelayed(recentLongPressRunnable, RECENT_LONG_PRESS_MS)
+        recentLongPressRunnable = runnable
+        mainHandler.postDelayed(runnable, RECENT_LONG_PRESS_MS)
     }
 
     private fun showRecentContextMenu(index: Int, touchX: Float, localY: Float) {
