@@ -88,13 +88,13 @@ internal class QuickLauncherVolumeBrightnessPanel(
         /** 后台应用列表滚动门槛（dp）。 */
         private const val LIST_DRAG_SLOP_DP = 4f
         /** 图标与关闭胶囊之间的间距（dp）。 */
-        private const val CLOSE_GAP_DP = 4f
+        private const val CLOSE_GAP_DP = 2f
         /** 关闭胶囊宽度相对图标宽度的比例（扁长条，按效果图比例）。 */
         private const val CLOSE_WIDTH_RATIO = 0.50f
         /** 关闭胶囊高度相对图标宽度的比例（约 8–10dp）。 */
         private const val CLOSE_HEIGHT_RATIO = 0.22f
-        /** 后台应用行高相对图标直径的比例（按效果图深蓝圆间距）。 */
-        private const val RECENT_ROW_HEIGHT_RATIO = 2.1f
+        /** 后台应用行高相对图标直径的比例：图标间距约 3/4 图标，保证一屏可见 5–6 个。 */
+        private const val RECENT_ROW_HEIGHT_RATIO = 1.75f
         /** 后台应用长按弹出菜单延时（ms）。 */
         private const val RECENT_LONG_PRESS_MS = 450L
     }
@@ -792,9 +792,12 @@ internal class QuickLauncherVolumeBrightnessPanel(
         val barRect = rect(lastQuickLauncherPanelRect)
         if (barRect.isEmpty) return
         host.hapticConfirmLaunch()
+        // 布局工厂无条件把菜单宽度截断到 panelRect.width() - 16dp；条面板只有 25–41dp 宽，
+        // 传全屏矩形作为 panelRect 才能保住菜单文字宽度（inlineInPanel=false 时位置仍按 anchor 计算）。
+        val fullRect = RectF(0f, 0f, host.viewWidth().toFloat(), host.viewHeight().toFloat())
         recentContextMenu = TaskSwitcherContextMenuLayoutFactory.build(
             side = host.side(),
-            panelRect = barRect,
+            panelRect = fullRect,
             listRect = recentListRect(barRect),
             rowIndex = index,
             packageName = chip.packageName,
