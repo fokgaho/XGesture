@@ -1,36 +1,62 @@
 package com.slideindex.app.util
 
+import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import com.slideindex.app.diagnostic.EdgeDiag
+import com.slideindex.app.service.VolumeWriteBridgeActivity
 import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * 音量直连系统档位（通用版；原版 ContinuousAdjustController / VolumeControlHelper 的原逻辑保持不动）。
+ * 音量直连系统档位（通用版 H+A；原版 ContinuousAdjustController / VolumeControlHelper 的原逻辑保持不动）。
  *
  * 保留直连的三个特性，只对「绝对设置没到位」做通用兜底：
  * 1. 行程按调节条轨道高度换算（整条高度 = 0→100%），而不是原版的半屏固定行程；
  * 2. 目标档位线性换算、逐 1 级，无异步队列、无 10 级网格吸附；
  * 3. 同步 `setStreamVolume` 后立即回读，返回系统真实 fraction 用于显示。
  *
- * 当 ROM（如 ColorOS）静默忽略绝对设置、或单步 adjust 不是 1 档时：
- * - 绝不在主线程调用 `adjustStreamVolume`（避免主线程阻塞与系统音量条震荡）；
- * - 把收敛交给后台单线程，复用 [VolumeControlHelper.applyStreamLevel] 的回读校验、
- *   实测步长缓存、网格吸附与单调推进，只处理最新目标。
- * 正常 ROM 一次写入即到位，回退分支根本不触发，行为与纯直连完全一致。
+ * H（前台桥）：Android 17 后台音频强化下，浮层面板没有可见 Activity，ColorOS 等启用强制阻断的 ROM
+ * 会静默忽略 `setStreamVolume`，只留下 10 级 `adjustStreamVolume` 步进（不跳级但无法 1% 递进）。
+ * 连续写入被拒时按需拉起透明 [VolumeWriteBridgeActivity]，在面板调节期间保持可见以获得前台豁免，
+ * 停止调节后超时自动释放；正常 ROM 一次写入即到位，桥永不启动，手感零变化。
+ *
+ * A（算法兜底）：绝对设置未到位时，后台单线程复用 [VolumeControlHelper.applyStreamLevel] 的回读校验、
+ * 实测步长缓存、网格吸附与单调推进，不在主线程调用 `adjustStreamVolume`。桥拉起失败时仍保证不跳级。
  */
 internal object DirectVolumeAdjust {
     private const val TAG = "DirectVolumeAdjust"
 
+    /** 连续多少次绝对写入被拒后才拉起前台桥（抑制 vivo/小米单帧回读滞后的误触发）。 */
+    private const val BRIDGE_REJECT_THRESHOLD = 2
+
+    /** 偏差小于该档数视为四舍五入误差，不算被强化拦截。 */
+    private const val BRIDGE_MIN_GAP = 2
+
+    private const val BRIDGE_RELEASE_DELAY_MS = 1_500L
+    private const val BRIDGE_LAUNCH_THROTTLE_MS = 1_000L
+
+    private val mainHandler = Handler(Looper.getMainLooper())
     private val fallbackExecutor = Executors.newSingleThreadExecutor()
     private val pendingFallbackWant = AtomicInteger(Int.MIN_VALUE)
+
+    @Volatile private var bridgeVisible = false
+    @Volatile private var bridgeActivityRef: Activity? = null
+    private var lastLaunchAtMs = 0L
+    private var consecutiveRejects = 0
+    private var lastWriteContext: Context? = null
+    private var lastWriteFraction = Float.NaN
+
+    private val releaseBridgeTask = Runnable { releaseBridgeNow() }
 
     // 诊断包埋点（EdgeDiag 仅 debug 生效）：记录目标档位与系统回读，定位 ColorOS 的静默忽略/步长异常。
     private val diagHandler = Handler(Looper.getMainLooper())
@@ -75,24 +101,99 @@ internal object DirectVolumeAdjust {
         }
         val max = manager.getStreamMaxVolume(stream).coerceAtLeast(min + 1)
         val want = (clamped * (max - min)).roundToInt() + min
+        lastWriteContext = context.applicationContext
+        lastWriteFraction = clamped
         runCatching { manager.setStreamVolume(stream, want, 0) }
             .onFailure { Log.w(TAG, "setStreamVolume failed want=$want", it) }
         val actual = manager.getStreamVolume(stream).coerceIn(min, max)
         var fallbackApplied = "none"
         if (actual != want) {
+            if (abs(actual - want) >= BRIDGE_MIN_GAP) {
+                consecutiveRejects++
+                maybeLaunchBridge(context)
+            } else {
+                consecutiveRejects = 0
+            }
             fallbackApplied = "asyncFallback"
             scheduleFallback(context.applicationContext, stream, min, max, want)
+        } else {
+            consecutiveRejects = 0
         }
+        scheduleBridgeRelease()
         EdgeDiag.log(
             "volume",
             "direct fraction=${String.format(Locale.US, "%.4f", clamped)} want=$want " +
-                "setActual=$actual fallback=$fallbackApplied range=$min..$max", // i18n-ignore
+                "setActual=$actual fallback=$fallbackApplied bridge=$bridgeVisible range=$min..$max", // i18n-ignore
         )
         diagContext = context.applicationContext
         lastDiagWant = want
         diagHandler.removeCallbacks(delayedReadback)
         diagHandler.postDelayed(delayedReadback, 200L)
         return (actual - min).toFloat() / (max - min)
+    }
+
+    /** 手势结束时把最新目标再写一次，避免 6ms 预算内没收敛完就停在中途。 */
+    fun flushPending() {
+        val ctx = lastWriteContext ?: return
+        val fraction = lastWriteFraction
+        if (fraction.isNaN()) return
+        write(ctx, fraction)
+    }
+
+    fun onBridgeCreated(activity: Activity) {
+        bridgeActivityRef = activity
+        scheduleBridgeRelease()
+    }
+
+    /** 桥进入前台可见：重写最新目标档位，恢复逐 1 级写入。 */
+    fun onBridgeVisible() {
+        bridgeVisible = true
+        consecutiveRejects = 0
+        scheduleBridgeRelease()
+        val ctx = lastWriteContext ?: return
+        val fraction = lastWriteFraction
+        if (fraction.isNaN()) return
+        mainHandler.post { write(ctx, fraction) }
+    }
+
+    fun onBridgeHidden() {
+        bridgeVisible = false
+    }
+
+    fun onBridgeDestroyed(activity: Activity) {
+        if (bridgeActivityRef === activity) bridgeActivityRef = null
+        bridgeVisible = false
+        consecutiveRejects = 0
+    }
+
+    /** 释放桥：面板关闭/超时/用户按返回键时调用。 */
+    fun releaseBridgeNow() {
+        mainHandler.removeCallbacks(releaseBridgeTask)
+        bridgeActivityRef?.let { activity ->
+            runCatching {
+                if (!activity.isFinishing) activity.finish()
+            }
+        }
+        bridgeActivityRef = null
+        bridgeVisible = false
+        consecutiveRejects = 0
+    }
+
+    private fun maybeLaunchBridge(context: Context) {
+        if (consecutiveRejects < BRIDGE_REJECT_THRESHOLD || bridgeVisible) return
+        val now = SystemClock.uptimeMillis()
+        if (now - lastLaunchAtMs < BRIDGE_LAUNCH_THROTTLE_MS) return
+        lastLaunchAtMs = now
+        val intent = Intent(context, VolumeWriteBridgeActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+        runCatching { context.startActivity(intent) }
+            .onFailure { Log.w(TAG, "launch volume bridge failed", it) }
+        EdgeDiag.log("volume", "bridgeLaunch rejects=$consecutiveRejects") // i18n-ignore
+    }
+
+    private fun scheduleBridgeRelease() {
+        mainHandler.removeCallbacks(releaseBridgeTask)
+        mainHandler.postDelayed(releaseBridgeTask, BRIDGE_RELEASE_DELAY_MS)
     }
 
     /** 后台单线程收敛：只在最新目标仍未到位时复用原版的回读校验与自适应步长。 */
