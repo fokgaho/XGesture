@@ -87,8 +87,8 @@ internal class QuickLauncherVolumeBrightnessPanel(
         private const val PAGE_DOTS_HEIGHT_DP = 20f
         /** 后台应用列表滚动门槛（dp）。 */
         private const val LIST_DRAG_SLOP_DP = 4f
-        /** 图标与关闭胶囊之间的间距（dp）。 */
-        private const val CLOSE_GAP_DP = 2f
+        /** 图标与关闭胶囊之间的间距，相对图标直径：上下等比（图标底↔胶囊↔下一图标顶等距）。 */
+        private const val CLOSE_GAP_RATIO = 0.205f
         /** 关闭胶囊宽度相对图标宽度的比例（扁长条，按效果图比例）。 */
         private const val CLOSE_WIDTH_RATIO = 0.50f
         /** 关闭胶囊高度相对图标宽度的比例（约 8–10dp）。 */
@@ -571,7 +571,7 @@ internal class QuickLauncherVolumeBrightnessPanel(
         val w = icon.width() * CLOSE_WIDTH_RATIO
         val h = (icon.width() * CLOSE_HEIGHT_RATIO).coerceAtLeast(host.dp(6f))
         val cx = icon.centerX()
-        val top = icon.bottom + host.dp(CLOSE_GAP_DP)
+        val top = icon.bottom + icon.width() * CLOSE_GAP_RATIO
         return RectF(cx - w / 2f, top, cx + w / 2f, top + h)
     }
 
