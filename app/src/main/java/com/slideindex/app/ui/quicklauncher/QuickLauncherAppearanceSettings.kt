@@ -268,6 +268,19 @@ fun quickLauncherVolumeBrightnessCardItems(
             },
         )
         add(
+            settingsCardScopeItem("volume-brightness-bar-recent-apps") {
+                MiuixSwitchRow(
+                    title = stringResource(R.string.quick_launcher_volume_brightness_bar_recent_apps),
+                    summary = stringResource(R.string.quick_launcher_volume_brightness_bar_recent_apps_desc),
+                    checked = display.volumeBrightnessBarRecentAppsEnabled,
+                    enabled = enabled && display.volumeBrightnessBarsEnabled,
+                    onCheckedChange = { checked ->
+                        onDisplayChange(display.copy(volumeBrightnessBarRecentAppsEnabled = checked))
+                    },
+                )
+            },
+        )
+        add(
             settingsCardScopeItem("volume-brightness-bar-inner-side") {
                 MiuixSwitchRow(
                     title = stringResource(R.string.quick_launcher_volume_brightness_bars_inner_side),

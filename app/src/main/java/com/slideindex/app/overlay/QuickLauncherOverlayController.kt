@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.RectF
 import android.media.AudioManager
@@ -13,6 +14,7 @@ import android.view.MotionEvent
 import androidx.core.content.ContextCompat
 import com.slideindex.app.R
 import com.slideindex.app.data.AppInfo
+import com.slideindex.app.data.AppRepository
 import com.slideindex.app.diagnostic.EdgeDiag
 import com.slideindex.app.gesture.ActionExecutor
 import com.slideindex.app.gesture.FloatBallOverlayAnchorPolicy
@@ -89,6 +91,8 @@ internal class QuickLauncherOverlayController(
         fun settings(): AppSettings
         override fun side(): PanelSide
         fun apps(): List<AppInfo>
+        fun iconFor(app: AppInfo): Bitmap
+        fun appRepository(): AppRepository
         fun gestureSession(): GestureSession
         fun zoneLayout(): GestureZoneLayout
         fun pathRecognizer(): SwipePathRecognizer
@@ -1275,9 +1279,9 @@ internal class QuickLauncherOverlayController(
         quickLauncherEdgePageZone = 0
         quickLauncherEdgeAutoPageSeeded = false
         cancelBlankLongPress()
-        // 条面板每次随面板开启刷新亮度/音量当前值（开关关闭时不必读取）。
+        // 条面板每次随面板开启刷新亮度/音量当前值、回到第一页并按需刷新后台应用。
         if (host.settings().quickLauncherDisplay.volumeBrightnessBarsEnabled) {
-            volumeBrightnessPanel.refresh()
+            volumeBrightnessPanel.onSessionStart()
         }
         renderer.prewarm(quickLauncherPrewarmOrder())
         quickLauncherAnchorRawY = quickLauncherAnchorRawY
@@ -1312,6 +1316,7 @@ internal class QuickLauncherOverlayController(
     }
 
     fun onSessionEnd() {
+        volumeBrightnessPanel.onSessionEnd()
         overlayBackHandler?.detach()
         overlayBackHandler = null
         // 面板真的收起了：锁屏监听撤掉。归属包名 / 恢复信息只在「不是因切走而隐藏」时才清 ——

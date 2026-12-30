@@ -66,6 +66,10 @@ internal class EdgeGestureOverlayHosts(
 
     override fun apps(): List<AppInfo> = appsProvider()
 
+    override fun iconFor(app: AppInfo): Bitmap = iconForFn(app)
+
+    override fun appRepository(): AppRepository = appRepository
+
     override fun gestureSession(): GestureSession = gestureSession
 
     override fun zoneLayout(): GestureZoneLayout = zoneLayout

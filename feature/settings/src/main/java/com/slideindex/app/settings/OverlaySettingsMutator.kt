@@ -1081,6 +1081,8 @@ class OverlaySettingsMutator @Inject constructor(
             settings.volumeBrightnessBarsSwapped
         prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BARS_INNER_SIDE] =
             settings.volumeBrightnessBarsInnerSide
+        prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BAR_RECENT_APPS_ENABLED] =
+            settings.volumeBrightnessBarRecentAppsEnabled
         prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_CYCLIC_PAGING] = settings.cyclicPaging
     }
 

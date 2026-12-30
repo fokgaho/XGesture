@@ -7476,6 +7476,10 @@ or revoke permanent Root for Shell in APatch.</string>
     <string name="quick_launcher_bar_double_tap_action_pick">Pick double-tap action</string>
     <string name="quick_launcher_volume_brightness_bars_swapped">Swap volume and brightness</string>
     <string name="quick_launcher_volume_brightness_bars_swapped_desc">Put the volume bar on top and the brightness bar below.</string>
+    <string name="quick_launcher_volume_brightness_bar_recent_apps">Second page: recent apps</string>
+    <string name="quick_launcher_volume_brightness_bar_recent_apps_desc">Add a second page with recent app icons; tap the red X to force-stop an app. Requires Shizuku/root.</string>
+    <string name="quick_launcher_bar_recent_apps_empty">No recent apps</string>
+    <string name="quick_launcher_bar_recent_apps_no_permission">Shizuku/root required</string>
     <string name="quick_launcher_volume_brightness_bars_inner_side">Bar panel hugs screen edge</string>
     <string name="quick_launcher_volume_brightness_bars_inner_side_desc">On: hug the screen edge. Off: move toward the center.</string>
     <string name="gesture_action_quick_todo">Quick todo</string>

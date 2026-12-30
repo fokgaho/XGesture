@@ -91,6 +91,11 @@ data class QuickLauncherDisplaySettings(
      */
     val volumeBrightnessBarsInnerSide: Boolean = false,
     /**
+     * 条面板第二页显示后台应用图标（顶部圆点翻页，图标右上角红叉 force-stop）。
+     * 关（默认）= 只有音量/亮度一页，不显示页码。
+     */
+    val volumeBrightnessBarRecentAppsEnabled: Boolean = false,
+    /**
      * 多页时是否首尾相接循环翻页。
      *
      * 默认开启；关掉后恢复边界行为：第一页/最后一页继续向边界外拖会带边缘阻尼，
@@ -282,6 +287,9 @@ data class QuickLauncherDisplaySettings(
                     prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BARS_SWAPPED] ?: false,
                 volumeBrightnessBarsInnerSide =
                     prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BARS_INNER_SIDE] ?: false,
+                volumeBrightnessBarRecentAppsEnabled =
+                    prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BAR_RECENT_APPS_ENABLED]
+                        ?: false,
                 cyclicPaging = prefs[SettingsPreferenceKeys.QUICK_LAUNCHER_CYCLIC_PAGING] ?: true,
             )
         }

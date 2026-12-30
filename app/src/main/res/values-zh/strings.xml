@@ -7488,6 +7488,10 @@ RAM</string>
     <string name="quick_launcher_bar_double_tap_action_pick">选择双击动作</string>
     <string name="quick_launcher_volume_brightness_bars_swapped">音量亮度上下互换</string>
     <string name="quick_launcher_volume_brightness_bars_swapped_desc">开启后音量条在上、亮度条在下</string>
+    <string name="quick_launcher_volume_brightness_bar_recent_apps">条面板第二页：后台应用</string>
+    <string name="quick_launcher_volume_brightness_bar_recent_apps_desc">顶部圆点翻到第二页显示后台应用图标，点图标右上角红叉强制停止应用（需 Shizuku/root）</string>
+    <string name="quick_launcher_bar_recent_apps_empty">暂无后台应用</string>
+    <string name="quick_launcher_bar_recent_apps_no_permission">需 Shizuku/root</string>
     <string name="quick_launcher_volume_brightness_bars_inner_side">条面板贴近屏幕边缘</string>
     <string name="quick_launcher_volume_brightness_bars_inner_side_desc">开启：贴近屏幕边缘；关闭：靠近屏幕中间</string>
     <string name="gesture_action_quick_todo">快速记待办</string>
