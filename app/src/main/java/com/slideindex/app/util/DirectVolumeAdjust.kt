@@ -3,7 +3,11 @@ package com.slideindex.app.util
 import android.content.Context
 import android.media.AudioManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
+import com.slideindex.app.diagnostic.EdgeDiag
+import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
@@ -18,6 +22,24 @@ import kotlin.math.roundToInt
  */
 internal object DirectVolumeAdjust {
     private const val TAG = "DirectVolumeAdjust"
+
+    // 诊断包埋点（EdgeDiag 仅 debug 生效）：记录目标档位与系统回读，定位 ColorOS 的静默忽略/步长异常。
+    private val diagHandler = Handler(Looper.getMainLooper())
+    private var diagContext: Context? = null
+    @Volatile private var lastDiagWant = -1
+    private val delayedReadback = Runnable {
+        val ctx = diagContext ?: return@Runnable
+        val manager = ctx.getSystemService(AudioManager::class.java) ?: return@Runnable
+        val stream = AudioManager.STREAM_MUSIC
+        val min = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            manager.getStreamMinVolume(stream)
+        } else {
+            0
+        }
+        val max = manager.getStreamMaxVolume(stream).coerceAtLeast(min + 1)
+        val after = manager.getStreamVolume(stream).coerceIn(min, max)
+        EdgeDiag.log("volume", "directDelayed +200ms want=$lastDiagWant actual=$after range=$min..$max") // i18n-ignore
+    }
 
     /** 与 AdjustLevelIndicatorLayoutEngine.layout 的 iconArea / labelArea 对齐。 */
     private const val TRACK_ICON_AREA_DP = 36f
@@ -47,16 +69,29 @@ internal object DirectVolumeAdjust {
         runCatching { manager.setStreamVolume(stream, want, 0) }
             .onFailure { Log.w(TAG, "setStreamVolume failed want=$want", it) }
         var actual = manager.getStreamVolume(stream).coerceIn(min, max)
+        val setActual = actual
+        var adjustApplied = "none"
         if (actual != want) {
+            val raise = want > actual
+            adjustApplied = if (raise) "raise" else "lower"
             runCatching {
                 manager.adjustStreamVolume(
                     stream,
-                    if (want > actual) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER,
+                    if (raise) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER,
                     0,
                 )
             }.onFailure { Log.w(TAG, "adjustStreamVolume failed", it) }
             actual = manager.getStreamVolume(stream).coerceIn(min, max)
         }
+        EdgeDiag.log(
+            "volume",
+            "direct fraction=${String.format(Locale.US, "%.4f", clamped)} want=$want " +
+                "setActual=$setActual adjust=$adjustApplied adjustActual=$actual range=$min..$max", // i18n-ignore
+        )
+        diagContext = context.applicationContext
+        lastDiagWant = want
+        diagHandler.removeCallbacks(delayedReadback)
+        diagHandler.postDelayed(delayedReadback, 200L)
         return (actual - min).toFloat() / (max - min)
     }
 }

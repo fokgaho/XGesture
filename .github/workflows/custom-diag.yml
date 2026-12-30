@@ -1,0 +1,88 @@
+name: Custom Diagnostic Coexist APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: custom-diag-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-diag:
+    name: Build coexist diagnostic APK (no R8)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Setup Keystore
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+        run: |
+          if [ -z "$RELEASE_KEYSTORE_BASE64" ]; then
+            echo "ERROR: RELEASE_KEYSTORE_BASE64 secret is not configured." >&2
+            exit 1
+          fi
+          mkdir -p app/keystore
+          echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > app/keystore/release.jks
+          cat > keystore.properties <<EOF
+          storeFile=app/keystore/release.jks
+          storePassword=${RELEASE_STORE_PASSWORD}
+          keyAlias=${RELEASE_KEY_ALIAS:-slideindex}
+          keyPassword=${RELEASE_KEY_PASSWORD}
+          EOF
+
+      - name: Build Lite Debug Coexist APK (no R8)
+        run: ./gradlew :app:assembleLiteDebug -Pcoexist=true --build-cache
+
+      - name: Read version
+        id: version
+        run: |
+          VERSION=$(python3 -c "import json; print(json.load(open('app/build/outputs/apk/lite/debug/output-metadata.json'))['elements'][0]['versionName'])")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Rename APK
+        run: |
+          SRC=$(ls app/build/outputs/apk/lite/debug/*.apk | head -n 1)
+          DST="xgesture-${{ steps.version.outputs.version }}-diag.apk"
+          cp "$SRC" "$DST"
+          ls -la "$DST"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: xgesture-diag-apk
+          path: xgesture-${{ steps.version.outputs.version }}-diag.apk
+          if-no-files-found: error
+
+      - name: Publish to Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: custom-diag-v${{ steps.version.outputs.version }}
+          name: 共存诊断版 v${{ steps.version.outputs.version }}
+          prerelease: true
+          body: |
+            共存诊断包（applicationId=com.slideindex.app.diag，debug 不压缩，与原版同签名并行安装）。
+            用于采集 ColorOS 音量直连档位回读日志：打开「音量直连系统档位」滑几次音量后，
+            在「扩展 → 诊断与日志 → 分享诊断报告」导出文件。
+            构建提交：${{ github.sha }}
+          files: xgesture-${{ steps.version.outputs.version }}-diag.apk
+          fail_on_unmatched_files: true

@@ -29,6 +29,9 @@ val keystoreProperties = Properties().apply {
     }
 }
 
+// 共存诊断包：`./gradlew :app:assembleLiteDebug -Pcoexist=true`，与原版同签名可并行安装。
+val coexist = (findProperty("coexist") as String?)?.toBoolean() ?: false
+
 android {
     namespace = "com.slideindex.app"
     compileSdk = 37
@@ -37,7 +40,8 @@ android {
     compileSdkMinor = 2
 
     defaultConfig {
-        applicationId = "com.slideindex.app"
+        applicationId = if (coexist) "com.slideindex.app.diag" else "com.slideindex.app"
+        manifestPlaceholders["appLabel"] = if (coexist) "X手势·诊断" else "@string/app_name"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = 37
         versionCode = 155
