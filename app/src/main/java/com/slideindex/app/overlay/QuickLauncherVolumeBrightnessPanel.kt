@@ -93,8 +93,8 @@ internal class QuickLauncherVolumeBrightnessPanel(
         private const val CLOSE_WIDTH_RATIO = 0.50f
         /** 关闭胶囊高度相对图标宽度的比例（约 8–10dp）。 */
         private const val CLOSE_HEIGHT_RATIO = 0.22f
-        /** 后台应用行高相对图标直径的比例：图标间距约 3/4 图标，保证一屏可见 5–6 个。 */
-        private const val RECENT_ROW_HEIGHT_RATIO = 1.75f
+        /** 后台应用行高相对图标直径的比例：一屏约可见 4.5 个图标。 */
+        private const val RECENT_ROW_HEIGHT_RATIO = 1.63f
         /** 后台应用长按弹出菜单延时（ms）。 */
         private const val RECENT_LONG_PRESS_MS = 450L
     }
