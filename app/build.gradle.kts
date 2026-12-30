@@ -41,7 +41,7 @@ android {
 
     defaultConfig {
         applicationId = if (coexist) "com.slideindex.app.diag" else "com.slideindex.app"
-        manifestPlaceholders["appLabel"] = if (coexist) "X手势·诊断" else "@string/app_name"
+        manifestPlaceholders["appLabel"] = if (coexist) "X手势·通用" else "@string/app_name"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = 37
         versionCode = 155

@@ -8,20 +8,29 @@ import android.os.Looper
 import android.util.Log
 import com.slideindex.app.diagnostic.EdgeDiag
 import java.util.Locale
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.roundToInt
 
 /**
- * 音量直连系统档位（新算法，独立文件；原版 ContinuousAdjustController / VolumeControlHelper 的原逻辑保持不动）。
+ * 音量直连系统档位（通用版；原版 ContinuousAdjustController / VolumeControlHelper 的原逻辑保持不动）。
  *
- * 每次滑动：
- * 1. 把目标档位一次性 `setStreamVolume` 写入系统（无退避、无 10 级网格吸附、无异步队列）；
- * 2. 回读系统真实档位，若未到位按方向 `adjustStreamVolume` ±1 单步修正一次；
- * 3. 返回系统真实 fraction（0..1），调用方直接用于显示。
+ * 保留直连的三个特性，只对「绝对设置没到位」做通用兜底：
+ * 1. 行程按调节条轨道高度换算（整条高度 = 0→100%），而不是原版的半屏固定行程；
+ * 2. 目标档位线性换算、逐 1 级，无异步队列、无 10 级网格吸附；
+ * 3. 同步 `setStreamVolume` 后立即回读，返回系统真实 fraction 用于显示。
  *
- * 行程：按调节条轨道高度换算（整条高度 = 0→100%）。
+ * 当 ROM（如 ColorOS）静默忽略绝对设置、或单步 adjust 不是 1 档时：
+ * - 绝不在主线程调用 `adjustStreamVolume`（避免主线程阻塞与系统音量条震荡）；
+ * - 把收敛交给后台单线程，复用 [VolumeControlHelper.applyStreamLevel] 的回读校验、
+ *   实测步长缓存、网格吸附与单调推进，只处理最新目标。
+ * 正常 ROM 一次写入即到位，回退分支根本不触发，行为与纯直连完全一致。
  */
 internal object DirectVolumeAdjust {
     private const val TAG = "DirectVolumeAdjust"
+
+    private val fallbackExecutor = Executors.newSingleThreadExecutor()
+    private val pendingFallbackWant = AtomicInteger(Int.MIN_VALUE)
 
     // 诊断包埋点（EdgeDiag 仅 debug 生效）：记录目标档位与系统回读，定位 ColorOS 的静默忽略/步长异常。
     private val diagHandler = Handler(Looper.getMainLooper())
@@ -68,30 +77,55 @@ internal object DirectVolumeAdjust {
         val want = (clamped * (max - min)).roundToInt() + min
         runCatching { manager.setStreamVolume(stream, want, 0) }
             .onFailure { Log.w(TAG, "setStreamVolume failed want=$want", it) }
-        var actual = manager.getStreamVolume(stream).coerceIn(min, max)
-        val setActual = actual
-        var adjustApplied = "none"
+        val actual = manager.getStreamVolume(stream).coerceIn(min, max)
+        var fallbackApplied = "none"
         if (actual != want) {
-            val raise = want > actual
-            adjustApplied = if (raise) "raise" else "lower"
-            runCatching {
-                manager.adjustStreamVolume(
-                    stream,
-                    if (raise) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER,
-                    0,
-                )
-            }.onFailure { Log.w(TAG, "adjustStreamVolume failed", it) }
-            actual = manager.getStreamVolume(stream).coerceIn(min, max)
+            fallbackApplied = "asyncFallback"
+            scheduleFallback(context.applicationContext, stream, min, max, want)
         }
         EdgeDiag.log(
             "volume",
             "direct fraction=${String.format(Locale.US, "%.4f", clamped)} want=$want " +
-                "setActual=$setActual adjust=$adjustApplied adjustActual=$actual range=$min..$max", // i18n-ignore
+                "setActual=$actual fallback=$fallbackApplied range=$min..$max", // i18n-ignore
         )
         diagContext = context.applicationContext
         lastDiagWant = want
         diagHandler.removeCallbacks(delayedReadback)
         diagHandler.postDelayed(delayedReadback, 200L)
         return (actual - min).toFloat() / (max - min)
+    }
+
+    /** 后台单线程收敛：只在最新目标仍未到位时复用原版的回读校验与自适应步长。 */
+    private fun scheduleFallback(
+        appContext: Context,
+        stream: Int,
+        min: Int,
+        max: Int,
+        want: Int,
+    ) {
+        pendingFallbackWant.set(want)
+        runCatching {
+            fallbackExecutor.execute {
+                val target = pendingFallbackWant.get()
+                if (target == Int.MIN_VALUE) return@execute
+                val manager = appContext.getSystemService(AudioManager::class.java) ?: return@execute
+                val current = manager.getStreamVolume(stream).coerceIn(min, max)
+                if (current == target) {
+                    pendingFallbackWant.compareAndSet(target, Int.MIN_VALUE)
+                    return@execute
+                }
+                val finalLevel = runCatching {
+                    VolumeControlHelper.applyStreamLevel(manager, stream, target, min, max)
+                }.getOrElse {
+                    Log.w(TAG, "fallback applyStreamLevel failed", it)
+                    manager.getStreamVolume(stream).coerceIn(min, max)
+                }
+                pendingFallbackWant.compareAndSet(target, Int.MIN_VALUE)
+                EdgeDiag.log(
+                    "volume",
+                    "directFallback target=$target actual=$finalLevel range=$min..$max", // i18n-ignore
+                )
+            }
+        }.onFailure { Log.w(TAG, "fallback schedule failed", it) }
     }
 }

@@ -1,0 +1,91 @@
+name: Custom Coexist R8 APK
+
+on:
+  workflow_dispatch:
+  # 仅本工作流文件变更时自动触发一次，便于无 token 时手动推送触发；日常代码推送不会重复构建共存包。
+  push:
+    paths:
+      - ".github/workflows/custom-coexist.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: custom-coexist-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-coexist:
+    name: Build coexist R8 APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Setup Keystore
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+        run: |
+          if [ -z "$RELEASE_KEYSTORE_BASE64" ]; then
+            echo "ERROR: RELEASE_KEYSTORE_BASE64 secret is not configured." >&2
+            exit 1
+          fi
+          mkdir -p app/keystore
+          echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > app/keystore/release.jks
+          cat > keystore.properties <<EOF
+          storeFile=app/keystore/release.jks
+          storePassword=${RELEASE_STORE_PASSWORD}
+          keyAlias=${RELEASE_KEY_ALIAS:-slideindex}
+          keyPassword=${RELEASE_KEY_PASSWORD}
+          EOF
+
+      - name: Build Lite Release Coexist APK (R8)
+        run: ./gradlew :app:assembleLiteRelease -Pcoexist=true --build-cache
+
+      - name: Read version
+        id: version
+        run: |
+          VERSION=$(python3 -c "import json; print(json.load(open('app/build/outputs/apk/lite/release/output-metadata.json'))['elements'][0]['versionName'])")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Rename APK
+        run: |
+          SRC=$(ls app/build/outputs/apk/lite/release/xgesture-*-lite.apk | head -n 1)
+          DST="xgesture-${{ steps.version.outputs.version }}-coexist.apk"
+          cp "$SRC" "$DST"
+          ls -la "$DST"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: xgesture-coexist-apk
+          path: xgesture-${{ steps.version.outputs.version }}-coexist.apk
+          if-no-files-found: error
+
+      - name: Publish to Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: custom-coexist-v${{ steps.version.outputs.version }}
+          name: 通用共存版 v${{ steps.version.outputs.version }}
+          prerelease: true
+          body: |
+            通用音量直连共存包（applicationId=com.slideindex.app.diag，R8 压缩，与原版同签名并行安装）。
+            直连保留条长行程、逐 1 级、同步直写与真实回读；绝对设置未到位时由后台单线程复用原版回读校验与自适应步长收敛，不在主线程 adjust。
+            构建提交：${{ github.sha }}
+          files: xgesture-${{ steps.version.outputs.version }}-coexist.apk
+          fail_on_unmatched_files: true
