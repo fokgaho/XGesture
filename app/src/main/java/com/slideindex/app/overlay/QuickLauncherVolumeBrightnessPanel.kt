@@ -29,6 +29,7 @@ import com.slideindex.app.settings.QuickLauncherDisplaySettings
 import com.slideindex.app.util.BrightnessControlHelper
 import com.slideindex.app.util.ContinuousAdjustController
 import com.slideindex.app.util.GestureActionIconBitmap
+import com.slideindex.app.util.QuickLauncherIconResolver
 import com.slideindex.app.util.TaskManagerUtil
 import com.slideindex.app.util.VolumeControlHelper
 import kotlin.math.max
