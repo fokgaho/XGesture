@@ -12,8 +12,8 @@ import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
 import android.media.AudioManager
-import android.animation.DecelerateInterpolator
 import android.animation.ValueAnimator
+import android.view.animation.DecelerateInterpolator
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
