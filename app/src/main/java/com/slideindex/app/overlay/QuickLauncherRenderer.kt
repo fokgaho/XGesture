@@ -271,10 +271,11 @@ internal class QuickLauncherRenderer(
             val iconLeft = rect.left + host.dp(10f)
             val iconTop = rect.centerY() - iconSize / 2f
             if (icon != null) {
-                canvas.drawBitmap(
+                IconMaskDraw.draw(
+                    canvas,
                     icon,
-                    null,
                     RectF(iconLeft, iconTop, iconLeft + iconSize, iconTop + iconSize),
+                    quickLauncherEffectiveShape,
                     menuIconPaint,
                 )
             }

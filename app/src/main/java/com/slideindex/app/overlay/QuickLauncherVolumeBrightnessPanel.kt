@@ -73,17 +73,17 @@ internal class QuickLauncherVolumeBrightnessPanel(
         private const val VOLUME_SETTLE_MS = 600L
         /** 同一条内双击判定窗口（ms）。 */
         private const val DOUBLE_TAP_WINDOW_MS = 280L
-        /** 操作条横向放大比例（激活度 0→1 时最多放大 18%）。 */
-        private const val ACTIVE_STRETCH = 0.18f
+        /** 操作条横向放大比例（激活度 0→1 时最多放大 9%）。 */
+        private const val ACTIVE_STRETCH = 0.09f
         /** 操作条纵向放大比例（受内边距限制，不压到相邻条/页码区）。 */
-        private const val ACTIVE_STRETCH_Y = 0.08f
+        private const val ACTIVE_STRETCH_Y = 0.04f
         /** 激活/回落动画时长（ms）。 */
         private const val ACTIVATE_DURATION_MS = 120L
         private const val DEACTIVATE_DURATION_MS = 180L
         /** 双击脉冲时长（ms）。 */
         private const val PULSE_DURATION_MS = 220L
-        /** 底部页码指示区高度（dp）。 */
-        private const val PAGE_DOTS_HEIGHT_DP = 18f
+        /** 底部页码指示区高度（dp）：与快速启动器页码距底边一致。 */
+        private const val PAGE_DOTS_HEIGHT_DP = 20f
         /** 后台应用列表滚动门槛（dp）。 */
         private const val LIST_DRAG_SLOP_DP = 4f
         /** 红叉直径（dp）。 */
@@ -524,8 +524,8 @@ internal class QuickLauncherVolumeBrightnessPanel(
     private fun recentIconSize(): Float =
         min(barWidth() * 0.9f, host.dp(28f)).coerceAtLeast(host.dp(18f))
 
-    /** 后台应用每行的高度。 */
-    private fun recentRowHeight(): Float = recentIconSize() + host.dp(10f)
+    /** 后台应用每行的高度：图标间距约为图标尺寸的 3/4。 */
+    private fun recentRowHeight(): Float = recentIconSize() * 1.75f
 
     private fun maxRecentScroll(panelRect: RectF): Float =
         max(0f, recentApps.size * recentRowHeight() - recentListRect(panelRect).height())
@@ -629,18 +629,20 @@ internal class QuickLauncherVolumeBrightnessPanel(
         )
     }
 
-    /** 底部横向两圆点页码指示：与滑条同轴居中，当前页实心高亮、另一页半透明。 */
+    /** 底部横向两圆点页码指示：尺寸/间距/配色与快速启动器一致，距底边 10dp、与滑条同轴居中。 */
     private fun drawPageDots(canvas: Canvas, panelRect: RectF) {
-        val dots = pageDotsRect(panelRect)
-        val dotSize = host.dp(6f)
-        val gap = host.dp(10f)
+        val dotRadius = host.dp(2.5f)
+        val dotGap = host.dp(6f)
         val cx = barRect(panelRect, 0).centerX()
-        val cy = dots.centerY()
+        val cy = panelRect.bottom - host.dp(10f)
+        val isDark = OverlayPanelTheme.isDarkTheme(appContext)
+        val activeColor = if (isDark) 0xE6FFFFFF.toInt() else 0xDC1C1C1E.toInt()
+        val inactiveColor = if (isDark) 0x5AFFFFFF.toInt() else 0x501C1C1E.toInt()
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         for (page in 0..1) {
-            val x = cx + (page - 0.5f) * (dotSize + gap)
-            paint.color = if (page == currentPage) 0xF2FFFFFF.toInt() else 0x55FFFFFF.toInt()
-            canvas.drawCircle(x, cy, dotSize / 2f, paint)
+            val x = cx + (page - 0.5f) * (dotRadius * 2f + dotGap)
+            paint.color = if (page == currentPage) activeColor else inactiveColor
+            canvas.drawCircle(x, cy, dotRadius, paint)
         }
     }
 
@@ -664,6 +666,8 @@ internal class QuickLauncherVolumeBrightnessPanel(
             return
         }
         val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val settings = host.settings()
+        val iconShape = settings.quickLauncherDisplay.panelIconShape.resolve(settings.globalIconShape)
         val closePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = closeRed
             style = Paint.Style.FILL
@@ -680,7 +684,7 @@ internal class QuickLauncherVolumeBrightnessPanel(
             val iconRect = recentIconRect(panelRect, index)
             if (iconRect.bottom < list.top || iconRect.top > list.bottom) return@forEachIndexed
             val bitmap = recentAppIcon(chip, iconRect.width().roundToInt().coerceAtLeast(1))
-            if (bitmap != null) canvas.drawBitmap(bitmap, null, iconRect, iconPaint)
+            if (bitmap != null) IconMaskDraw.draw(canvas, bitmap, iconRect, iconShape, iconPaint)
             val close = recentCloseRect(panelRect, index)
             canvas.drawCircle(close.centerX(), close.centerY(), close.width() / 2f, closePaint)
             val r = close.width() * 0.22f
