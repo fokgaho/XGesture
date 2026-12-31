@@ -247,8 +247,8 @@ internal class EdgeGestureOverlayHosts(
     override fun exitEmbeddedTaskSwitcher() =
         view.taskSwitcherOverlayController.exitEmbedded()
 
-    override fun drawEmbeddedTaskSwitcher(canvas: Canvas, panelRect: RectF) =
-        view.taskSwitcherOverlayController.drawEmbedded(canvas, panelRect)
+    override fun drawEmbeddedTaskSwitcher(canvas: Canvas, panelRect: RectF, topInset: Float) =
+        view.taskSwitcherOverlayController.drawEmbedded(canvas, panelRect, topInset)
 
     override fun handleEmbeddedTaskSwitcherTouch(event: MotionEvent, localX: Float, localY: Float): Boolean =
         view.taskSwitcherOverlayController.handleEmbeddedTouch(event, localX, localY)

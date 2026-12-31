@@ -46,13 +46,16 @@ object TaskSwitcherLayoutEngine {
          * 按该矩形重排列表区、footer 与滚动范围。
          */
         embeddedPanelRect: RectF? = null,
+        /** 嵌入模式下列表区顶部内缩（快速启动器工具栏高度），避免第一行被工具栏遮挡。 */
+        embeddedTopInset: Float = 0f,
     ): Pair<TaskSwitcherPanelLayout, Float> {
         val rowHeight = host.dp(42f)
         val footerHeight = host.dp(36f)
         if (embeddedPanelRect != null && !embeddedPanelRect.isEmpty) {
             val panel = RectF(embeddedPanelRect)
-            val listHeight = (panel.height() - footerHeight).coerceAtLeast(rowHeight)
-            val listRect = RectF(panel.left, panel.top, panel.right, panel.top + listHeight)
+            val listTop = panel.top + embeddedTopInset.coerceAtLeast(0f)
+            val listHeight = (panel.bottom - footerHeight - listTop).coerceAtLeast(rowHeight)
+            val listRect = RectF(panel.left, listTop, panel.right, listTop + listHeight)
             val closeAllRect = RectF(
                 panel.left,
                 panel.bottom - footerHeight,

@@ -163,7 +163,8 @@ internal class QuickLauncherRenderer(
 
         // 后台应用模式：任务切换器嵌入面板内容区，只保留面板底与工具栏。
         if (ctrl.quickLauncherRecentsMode) {
-            host.drawEmbeddedTaskSwitcher(canvas, panelRect)
+            val toolbarHeight = ctrl.quickLauncherPanelController.toolbarLayoutMetrics().toolbarHeight
+            host.drawEmbeddedTaskSwitcher(canvas, panelRect, toolbarHeight)
             if (drawToolbar) {
                 ctrl.quickLauncherPanelController.drawToolbar(canvas, panelRect)
             }

@@ -133,7 +133,7 @@ internal class QuickLauncherOverlayController(
         /** 嵌入模式：把任务切换器画进快速启动器面板内容区。 */
         fun enterEmbeddedTaskSwitcher(panelRect: RectF)
         fun exitEmbeddedTaskSwitcher()
-        fun drawEmbeddedTaskSwitcher(canvas: Canvas, panelRect: RectF)
+        fun drawEmbeddedTaskSwitcher(canvas: Canvas, panelRect: RectF, topInset: Float)
         fun handleEmbeddedTaskSwitcherTouch(event: MotionEvent, localX: Float, localY: Float): Boolean
     }
 

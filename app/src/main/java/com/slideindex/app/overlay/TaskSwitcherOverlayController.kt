@@ -109,6 +109,7 @@ internal class TaskSwitcherOverlayController(
 
     /** 嵌入模式：非空表示正在快速启动器面板矩形内渲染（由快速启动器控制器设置）。 */
     internal var embeddedPanelRect: RectF? = null
+    private var embeddedTopInset = 0f
     internal var taskSwitcherScrollDragging = false
     internal var taskSwitcherScrollDragStartY = 0f
     internal var taskSwitcherScrollDragStartOffset = 0f
@@ -225,6 +226,7 @@ internal class TaskSwitcherOverlayController(
             offsetXPx = host.dp(settings.taskSwitcherOffsetXDp.toFloat()),
             offsetYPx = host.dp(settings.taskSwitcherOffsetYDp.toFloat()),
             embeddedPanelRect = embeddedPanelRect,
+            embeddedTopInset = embeddedTopInset,
         )
         taskSwitcherScrollOffset = offset
         return layout
@@ -262,6 +264,7 @@ internal class TaskSwitcherOverlayController(
     internal fun exitEmbedded() {
         if (embeddedPanelRect == null) return
         embeddedPanelRect = null
+        embeddedTopInset = 0f
         taskSwitcherLoadGeneration++
         taskSwitcherLayout = null
         touchHandler.clearTaskSwitcherPickHighlights()
@@ -277,9 +280,11 @@ internal class TaskSwitcherOverlayController(
     }
 
     /** 嵌入模式绘制：只画列表/footer/菜单，背景由快速启动器面板提供。 */
-    internal fun drawEmbedded(canvas: Canvas, panelRect: RectF) {
-        if (embeddedPanelRect == null || embeddedPanelRect != panelRect) {
+    internal fun drawEmbedded(canvas: Canvas, panelRect: RectF, topInset: Float = 0f) {
+        if (embeddedPanelRect == null || embeddedPanelRect != panelRect || embeddedTopInset != topInset) {
             embeddedPanelRect = RectF(panelRect)
+            embeddedTopInset = topInset
+            taskSwitcherLayout = null
         }
         val layout = computeTaskSwitcherLayout()
         taskSwitcherLayout = layout
