@@ -131,7 +131,7 @@ internal class QuickLauncherOverlayController(
         fun setPanelPresentationFocus(needsFocus: Boolean)
 
         /** 嵌入模式：把任务切换器画进快速启动器面板内容区。 */
-        fun enterEmbeddedTaskSwitcher(panelRect: RectF)
+        fun enterEmbeddedTaskSwitcher(panelRect: RectF, layoutSide: PanelSide)
         fun exitEmbeddedTaskSwitcher()
         fun drawEmbeddedTaskSwitcher(canvas: Canvas, panelRect: RectF, topInset: Float)
         fun handleEmbeddedTaskSwitcherTouch(event: MotionEvent, localX: Float, localY: Float): Boolean
@@ -1538,7 +1538,7 @@ internal class QuickLauncherOverlayController(
         if (quickLauncherRecentsMode == enabled) return
         quickLauncherRecentsMode = enabled
         if (enabled) {
-            host.enterEmbeddedTaskSwitcher(quickLauncherPanelRect())
+            host.enterEmbeddedTaskSwitcher(quickLauncherPanelRect(), quickLauncherLayoutSide())
         } else {
             host.exitEmbeddedTaskSwitcher()
         }

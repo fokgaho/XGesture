@@ -172,11 +172,11 @@ internal class TaskSwitcherPickResolver(
         if (localX < left || localX > right) return false
         val sampleRow = layout.rows.firstOrNull { RectF.intersects(layout.listRect, it.rowRect) } ?: return false
         val column = TaskSwitcherLayoutEngine.closeColumnRect(host, sampleRow.rowRect)
-        val panelInteriorStart = when (host.side()) {
+        val panelInteriorStart = when (host.taskSwitcherLayoutSide()) {
             PanelSide.LEFT, PanelSide.BOTTOM, PanelSide.TOP -> column.right + host.dp(2f)
             PanelSide.RIGHT -> layout.panelRect.left + host.dp(2f)
         }
-        val panelInteriorEnd = when (host.side()) {
+        val panelInteriorEnd = when (host.taskSwitcherLayoutSide()) {
             PanelSide.LEFT, PanelSide.BOTTOM, PanelSide.TOP -> layout.panelRect.right - host.dp(2f)
             PanelSide.RIGHT -> column.left - host.dp(2f)
         }

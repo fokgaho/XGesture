@@ -354,7 +354,7 @@ internal class TaskSwitcherOverlayController(
                         start.x,
                         start.y,
                         panel,
-                        host.side(),
+                        host.taskSwitcherLayoutSide(),
                     )
                     return TaskSwitcherPointer(start.x + enterOffsetX, start.y)
                 }
@@ -610,7 +610,7 @@ internal class TaskSwitcherOverlayController(
      * 同一区域持续停留才计时，换区或回到面板内清零。
      */
     private fun updateTaskSwitcherCursorOutside(point: TaskSwitcherCursorPoint, panel: RectF) {
-        val zone = classifyTaskSwitcherCursorOutside(point.x, point.y, panel, host.side())
+        val zone = classifyTaskSwitcherCursorOutside(point.x, point.y, panel, host.taskSwitcherLayoutSide())
         taskSwitcherCursorArmed = advanceTaskSwitcherCursorArmed(taskSwitcherCursorArmed, zone)
         if (!taskSwitcherCursorArmed) return
         if (zone == taskSwitcherCursorOutsideZone) return

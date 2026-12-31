@@ -150,8 +150,8 @@ internal class TaskSwitcherRenderer(
                         rowHighlightPaint,
                         layout,
                         panelCorner,
-                        roundTopLeading = host.side() == PanelSide.LEFT,
-                        roundTopTrailing = host.side() == PanelSide.RIGHT
+                        roundTopLeading = host.taskSwitcherLayoutSide() == PanelSide.LEFT,
+                        roundTopTrailing = host.taskSwitcherLayoutSide() == PanelSide.RIGHT
                     )
                 }
                 if (index == state.freeWindowHighlight) {
@@ -253,7 +253,7 @@ internal class TaskSwitcherRenderer(
         val slideOffset = if (menu.inlineInPanel) {
             0f
         } else {
-            when (host.side()) {
+            when (host.taskSwitcherLayoutSide()) {
                 PanelSide.LEFT, PanelSide.BOTTOM, PanelSide.TOP -> -host.dp(10f) * (1f - progress)
                 PanelSide.RIGHT -> host.dp(10f) * (1f - progress)
             }
@@ -261,7 +261,7 @@ internal class TaskSwitcherRenderer(
         val pivotX = if (menu.inlineInPanel) {
             menu.menuRect.centerX()
         } else {
-            when (host.side()) {
+            when (host.taskSwitcherLayoutSide()) {
                 PanelSide.LEFT, PanelSide.BOTTOM, PanelSide.TOP -> menu.menuRect.left
                 PanelSide.RIGHT -> menu.menuRect.right
             }

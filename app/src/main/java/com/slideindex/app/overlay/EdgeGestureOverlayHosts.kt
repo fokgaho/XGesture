@@ -241,11 +241,19 @@ internal class EdgeGestureOverlayHosts(
     override fun setPanelPresentationFocus(needsFocus: Boolean) =
         onShellPanelFocusChangeFn(needsFocus)
 
-    override fun enterEmbeddedTaskSwitcher(panelRect: RectF) =
-        view.taskSwitcherOverlayController.enterEmbedded(panelRect)
+    private var taskSwitcherLayoutSideOverride: PanelSide? = null
 
-    override fun exitEmbeddedTaskSwitcher() =
+    override fun taskSwitcherLayoutSide(): PanelSide = taskSwitcherLayoutSideOverride ?: side()
+
+    override fun enterEmbeddedTaskSwitcher(panelRect: RectF, layoutSide: PanelSide) {
+        taskSwitcherLayoutSideOverride = layoutSide
+        view.taskSwitcherOverlayController.enterEmbedded(panelRect)
+    }
+
+    override fun exitEmbeddedTaskSwitcher() {
+        taskSwitcherLayoutSideOverride = null
         view.taskSwitcherOverlayController.exitEmbedded()
+    }
 
     override fun drawEmbeddedTaskSwitcher(canvas: Canvas, panelRect: RectF, topInset: Float) =
         view.taskSwitcherOverlayController.drawEmbedded(canvas, panelRect, topInset)

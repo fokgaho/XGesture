@@ -133,7 +133,7 @@ object TaskSwitcherLayoutEngine {
         // 上下侧触钮是横条，`trigger.right` 只是横条右端、不是屏幕边 —— 沿用它向右展开
         // 必然把面板推出屏幕（底部触钮触发时只剩一条边可见）。横条没有"内侧"，
         // 改为以触发点（手指按下位置）为水平中心，再夹进左右边距。
-        val preferredLeft = when (host.side()) {
+        val preferredLeft = when (host.taskSwitcherLayoutSide()) {
             PanelSide.LEFT -> trigger.right + gap
             PanelSide.RIGHT -> trigger.left - gap - panelWidth
             PanelSide.BOTTOM, PanelSide.TOP -> if (viewWidth > 0f) {
@@ -150,7 +150,7 @@ object TaskSwitcherLayoutEngine {
         // 面板较高时锚点本来就被夹到底部）时，直接拿未夹的锚点加偏移会整体溢出、再夹回同一边，
         // 表现为「怎么调位置都不动」。先把默认位置夹进屏幕，再叠加水平 / 垂直偏移并再夹一次。
         // 右侧呼出的面板与左侧镜像：同一个正的水平偏移在右侧应向左（向屏幕内）移动。
-        val horizontalOffsetPx = if (host.side() == PanelSide.RIGHT) -offsetXPx else offsetXPx
+        val horizontalOffsetPx = if (host.taskSwitcherLayoutSide() == PanelSide.RIGHT) -offsetXPx else offsetXPx
         val baseLeft = if (viewWidth > 0f) {
             preferredLeft.coerceSafe(horizontalMargin, maxLeft)
         } else {
@@ -161,7 +161,7 @@ object TaskSwitcherLayoutEngine {
         } else {
             baseLeft + horizontalOffsetPx
         }
-        val rawTop = if (host.side() == PanelSide.TOP) {
+        val rawTop = if (host.taskSwitcherLayoutSide() == PanelSide.TOP) {
             trigger.bottom + gap
         } else {
             anchorY - min(rowHeight, visibleListHeight.coerceAtLeast(rowHeight)) / 2f
@@ -200,7 +200,7 @@ object TaskSwitcherLayoutEngine {
     fun closeColumnRect(host: TaskSwitcherLayoutHost, rowRect: RectF): RectF {
         val size = actionSize(host)
         val pad = closeEdgePadding(host)
-        return when (host.side()) {
+        return when (host.taskSwitcherLayoutSide()) {
             PanelSide.LEFT, PanelSide.BOTTOM, PanelSide.TOP -> RectF(rowRect.left + pad, rowRect.top, rowRect.left + pad + size, rowRect.bottom)
             PanelSide.RIGHT -> RectF(rowRect.right - pad - size, rowRect.top, rowRect.right - pad, rowRect.bottom)
         }
@@ -223,7 +223,7 @@ object TaskSwitcherLayoutEngine {
         val column = closeColumnRect(host, rowRect)
         val slop = hitSlop(host)
         val gapReach = host.dp(10f)
-        return when (host.side()) {
+        return when (host.taskSwitcherLayoutSide()) {
             PanelSide.LEFT, PanelSide.BOTTOM, PanelSide.TOP -> RectF(column.left - slop - gapReach, column.top, column.right + slop, column.bottom)
             PanelSide.RIGHT -> RectF(column.left - slop, column.top, column.right + slop + gapReach, column.bottom)
         }
@@ -233,7 +233,7 @@ object TaskSwitcherLayoutEngine {
         val inset = actionIconInset(host)
         val radius = gripDotRadius(host)
         val gapX = gripGapX(host)
-        return when (host.side()) {
+        return when (host.taskSwitcherLayoutSide()) {
             PanelSide.LEFT, PanelSide.BOTTOM, PanelSide.TOP -> rowRect.right - inset - gapX - radius
             PanelSide.RIGHT -> rowRect.left + inset + radius
         }
@@ -243,14 +243,14 @@ object TaskSwitcherLayoutEngine {
         gripX(host, rowRect) + gripGapX(host) / 2f
 
     fun iconLeft(host: TaskSwitcherLayoutHost, row: TaskSwitcherRowLayout): Float {
-        return when (host.side()) {
+        return when (host.taskSwitcherLayoutSide()) {
             PanelSide.LEFT, PanelSide.BOTTOM, PanelSide.TOP -> closeColumnRect(host, row.rowRect).right + host.dp(4f)
             PanelSide.RIGHT -> handleColumnRect(host, row.rowRect).right + host.dp(4f)
         }
     }
 
     fun labelMaxWidth(host: TaskSwitcherLayoutHost, row: TaskSwitcherRowLayout, labelX: Float): Float {
-        return when (host.side()) {
+        return when (host.taskSwitcherLayoutSide()) {
             PanelSide.LEFT, PanelSide.BOTTOM, PanelSide.TOP -> handleColumnRect(host, row.rowRect).left - labelX - host.dp(8f)
             PanelSide.RIGHT -> closeColumnRect(host, row.rowRect).left - labelX - host.dp(6f)
         }.coerceAtLeast(host.dp(24f))

@@ -115,7 +115,7 @@ internal class TaskSwitcherContextMenuHandler(
         val anchorX = host.panelEnterAdjustedX(ctrl.lastTaskSwitcherTouchX, layout.panelRect)
         val anchorY = ctrl.lastTaskSwitcherTouchY
         val menu = TaskSwitcherContextMenuLayoutFactory.build(
-            side = host.side(),
+            side = host.taskSwitcherLayoutSide(),
             panelRect = layout.panelRect,
             listRect = layout.listRect,
             rowIndex = index,
