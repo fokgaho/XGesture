@@ -44,8 +44,8 @@ android {
         manifestPlaceholders["appLabel"] = if (coexist) "X手势·通用" else "@string/app_name"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = 37
-        versionCode = 155
-        versionName = "1.99.95"
+        versionCode = 156
+        versionName = "1.99.111"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         // 输入法诊断日志（ImeDiagnostics）。默认关：正式包零开销。

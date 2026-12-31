@@ -7175,8 +7175,16 @@ RAM</string>
     <string name="dock_position_title">Положение Dock</string>
     <string name="dock_position_summary">Край экрана для закрепления Dock</string>
     <string name="dock_edge_bottom">Снизу</string>
+    <string name="dock_edge_top">Сверху</string>
     <string name="dock_edge_left">Слева</string>
     <string name="dock_edge_right">Справа</string>
+    <string name="dock_bar_alignment_title">Выравнивание Dock</string>
+    <string name="dock_bar_alignment_summary">Положение свёрнутой и развёрнутой панели Dock вдоль выбранной стороны</string>
+    <string name="dock_align_left">Слева</string>
+    <string name="dock_align_center">По центру</string>
+    <string name="dock_align_right">Справа</string>
+    <string name="dock_align_top">Сверху</string>
+    <string name="dock_align_bottom">Снизу</string>
     <string name="dock_capsule_style_title">Стиль капсулы</string>
     <string name="dock_capsule_style_summary">Настройка ширины, толщины, отступа и прозрачности</string>
     <string name="dock_capsule_width_label">Ширина</string>
@@ -7221,6 +7229,8 @@ RAM</string>
     <string name="dock_done">Готово</string>
     <string name="dock_app_long_press_menu_title">Меню долгого нажатия на значок</string>
     <string name="dock_app_long_press_menu_subtitle">Показывать меню (свободное окно, закрыть, остановить, о приложении) при удержании</string>
+    <string name="dock_app_shortcuts_in_menu_title">Показывать ярлыки приложения в меню</string>
+    <string name="dock_app_shortcuts_in_menu_subtitle">Отображать встроенные ярлыки Android в меню долгого нажатия (требуется Shizuku/Root или права лаунчера)</string>
     <string name="dock_show_status_bar_title">Строка состояния</string>
     <string name="dock_show_status_bar_subtitle">Показывать время, день недели, дату и заряд батареи внизу Dock</string>
     <string name="dock_show_toolbar_title">Панель быстрых переключателей</string>
@@ -7510,7 +7520,6 @@ RAM</string>
     <string name="quick_launcher_row_spacing">Интервал между строками</string>
     <string name="widget_panel_duplicate">Дублировать макет</string>
     <string name="widget_panel_apply_layout_all">Применить размер и положение ко всем</string>
-    <string name="dock_capsule_along_position_label">Положение вдоль края</string>
     <string name="dock_hide_lock_screen_title">Скрывать на экране блокировки</string>
     <string name="dock_hide_lock_screen_subtitle">Автоматически скрывать при блокировке устройства и показывать после разблокировки</string>
     <string name="side_gestures_tab_direct_dial">Диск</string>
