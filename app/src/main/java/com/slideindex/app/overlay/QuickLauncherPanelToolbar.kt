@@ -285,6 +285,7 @@ internal class QuickLauncherPanelToolbar(
         } else {
             return (!switchButtonRect.isEmpty && switchButtonRect.contains(localX, localY)) ||
                 (!pinButtonRect.isEmpty && pinButtonRect.contains(localX, localY)) ||
+                (!recentsButtonRect.isEmpty && recentsButtonRect.contains(localX, localY)) ||
                 (!closeButtonRect.isEmpty && closeButtonRect.contains(localX, localY))
         }
     }
@@ -302,6 +303,7 @@ internal class QuickLauncherPanelToolbar(
             editButtonRect.setEmpty()
             closeButtonRect.setEmpty()
             pinButtonRect.setEmpty()
+            recentsButtonRect.setEmpty()
             cachedPanelWidth = -1f
             return
         }
@@ -329,6 +331,7 @@ internal class QuickLauncherPanelToolbar(
                 editButtonRect.offset(dx, dy)
                 closeButtonRect.offset(dx, dy)
                 pinButtonRect.offset(dx, dy)
+                recentsButtonRect.offset(dx, dy)
                 cachedPanelLeft = panelRect.left
                 cachedPanelTop = panelRect.top
             }
