@@ -56,14 +56,14 @@ internal class QuickLauncherTouchHandler(
         val panelRect = ctrl.quickLauncherPanelRect()
         val contentRect = ctrl.quickLauncherPanelController.combinedContentRect(panelRect)
         val touchX = host.panelEnterAdjustedX(localX, contentRect)
+        // 亮度/音量条面板：位于快速启动器面板上方，区域内手势单独消费，
+        // 不触发面板翻页、格子选择或关闭（后台应用模式下同样可用）。
+        if (ctrl.volumeBrightnessPanel.handleTouch(event, touchX, localY, panelRect)) {
+            return true
+        }
         // 后台应用模式：工具栏按钮仍由快速启动器处理（返回/关闭），其余触摸交给嵌入的任务切换器。
         if (ctrl.quickLauncherRecentsMode) {
             return handleRecentsModeTouch(event, touchX, localX, localY, panelRect)
-        }
-        // 亮度/音量条面板：位于快速启动器面板上方，区域内手势单独消费，
-        // 不触发面板翻页、格子选择或关闭。
-        if (ctrl.volumeBrightnessPanel.handleTouch(event, touchX, localY, panelRect)) {
-            return true
         }
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             swipeConsumed = false

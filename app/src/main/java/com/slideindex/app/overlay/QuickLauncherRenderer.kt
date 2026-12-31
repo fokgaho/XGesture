@@ -168,6 +168,8 @@ internal class QuickLauncherRenderer(
             if (drawToolbar) {
                 ctrl.quickLauncherPanelController.drawToolbar(canvas, panelRect)
             }
+            // 后台应用模式下条面板仍显示在快速启动器面板旁边。
+            ctrl.volumeBrightnessPanel.draw(canvas, panelRect)
             return
         }
 
