@@ -172,6 +172,10 @@ class EdgeGestureOverlayView(
     private val adjustPanelController: AdjustPanelOverlayController = AdjustPanelOverlayController(overlayHosts)
     private val taskSwitcherController: TaskSwitcherOverlayController = TaskSwitcherOverlayController(overlayHosts)
 
+    /** 供宿主把任务切换器嵌入快速启动器面板内容区使用。 */
+    internal val taskSwitcherOverlayController: TaskSwitcherOverlayController
+        get() = taskSwitcherController
+
     private var overlayAccessibilityDelegate: OverlayAccessibilityDelegate? = null
     private var lastAccessibilityFingerprint: Int = 0
 

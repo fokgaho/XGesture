@@ -56,6 +56,8 @@ internal class QuickLauncherPanelController(
         fun movePanelAnchor(deltaX: Float, deltaY: Float)
         fun togglePinMode()
         fun isPinned(): Boolean
+        fun toggleRecentsMode()
+        fun recentsModeActive(): Boolean
         fun onFolderOpen(globalIndex: Int)
         fun onFolderItemsUpdated(globalIndex: Int, newChildren: List<QuickLauncherItem>)
         fun onOpenItemConfig(globalIndex: Int)
@@ -78,6 +80,9 @@ internal class QuickLauncherPanelController(
     fun switchToPanel(panelId: String) = host.switchToPanel(panelId)
     fun movePanelAnchor(deltaX: Float, deltaY: Float) = host.movePanelAnchor(deltaX, deltaY)
     fun togglePinMode() = host.togglePinMode()
+    fun toggleRecentsMode() = host.toggleRecentsMode()
+    fun armToolbarAction(action: ToolbarAction?) = toolbar.setArmedToolbarAction(action)
+    fun recentsModeActive(): Boolean = host.recentsModeActive()
 
     private val toolbar = QuickLauncherPanelToolbar(this, host)
     internal val dragAnimator = QuickLauncherDragAnimator()

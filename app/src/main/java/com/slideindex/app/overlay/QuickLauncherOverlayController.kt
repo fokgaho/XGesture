@@ -129,6 +129,12 @@ internal class QuickLauncherOverlayController(
         fun clearEdgeCaptureTouchActive()
         fun onInitiatingEdgeGestureReleased()
         fun setPanelPresentationFocus(needsFocus: Boolean)
+
+        /** 嵌入模式：把任务切换器画进快速启动器面板内容区。 */
+        fun enterEmbeddedTaskSwitcher(panelRect: RectF)
+        fun exitEmbeddedTaskSwitcher()
+        fun drawEmbeddedTaskSwitcher(canvas: Canvas, panelRect: RectF)
+        fun handleEmbeddedTaskSwitcherTouch(event: MotionEvent, localX: Float, localY: Float): Boolean
     }
 
     private val renderer = QuickLauncherRenderer(this)
@@ -303,6 +309,10 @@ internal class QuickLauncherOverlayController(
                 this@QuickLauncherOverlayController.togglePinMode()
             override fun isPinned(): Boolean =
                 host.gestureSession().quickLauncherPinned()
+            override fun toggleRecentsMode() =
+                this@QuickLauncherOverlayController.toggleRecentsMode()
+            override fun recentsModeActive(): Boolean =
+                quickLauncherRecentsMode
             override fun onFolderOpen(globalIndex: Int) {
                 openFolder(globalIndex)
             }
@@ -1279,6 +1289,10 @@ internal class QuickLauncherOverlayController(
         if (host.settings().quickLauncherDisplay.volumeBrightnessBarsEnabled) {
             volumeBrightnessPanel.onSessionStart()
         }
+        if (quickLauncherRecentsMode) {
+            quickLauncherRecentsMode = false
+            host.exitEmbeddedTaskSwitcher()
+        }
         renderer.prewarm(quickLauncherPrewarmOrder())
         quickLauncherAnchorRawY = quickLauncherAnchorRawY
             ?.takeIf { it > 0f }
@@ -1312,6 +1326,10 @@ internal class QuickLauncherOverlayController(
     }
 
     fun onSessionEnd() {
+        if (quickLauncherRecentsMode) {
+            quickLauncherRecentsMode = false
+            host.exitEmbeddedTaskSwitcher()
+        }
         volumeBrightnessPanel.onSessionEnd()
         overlayBackHandler?.detach()
         overlayBackHandler = null
@@ -1396,6 +1414,10 @@ internal class QuickLauncherOverlayController(
         }
         // 添加页**真的挡在前面**时，返回键留给它；被 Home 丢到后台的旧实例不能再吞面板的返回。
         if (QuickLauncherAddTrampoline.isAddPageInFront()) return false
+        if (quickLauncherRecentsMode) {
+            setRecentsMode(false)
+            return true
+        }
         if (folderOpen) {
             closeFolder()
             return true
@@ -1502,6 +1524,24 @@ internal class QuickLauncherOverlayController(
             panel.set(newLeft, newTop, newLeft + w, newTop + h)
         }
         host.notifyPresentationTouchRequirementChanged()
+        host.invalidate()
+    }
+
+    /** 后台应用模式：任务切换器嵌入快速启动器面板内容区（右上角按钮切换）。 */
+    internal var quickLauncherRecentsMode = false
+
+    internal fun toggleRecentsMode() {
+        setRecentsMode(!quickLauncherRecentsMode)
+    }
+
+    internal fun setRecentsMode(enabled: Boolean) {
+        if (quickLauncherRecentsMode == enabled) return
+        quickLauncherRecentsMode = enabled
+        if (enabled) {
+            host.enterEmbeddedTaskSwitcher(quickLauncherPanelRect())
+        } else {
+            host.exitEmbeddedTaskSwitcher()
+        }
         host.invalidate()
     }
 

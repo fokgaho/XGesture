@@ -13,7 +13,7 @@ internal class QuickLauncherPanelToolbar(
     private val controller: QuickLauncherPanelController,
     private val host: QuickLauncherPanelController.Host
 ) {
-    enum class ToolbarAction { ADD, SWITCH, EDIT, CLOSE, PIN }
+    enum class ToolbarAction { ADD, SWITCH, EDIT, CLOSE, PIN, RECENTS }
 
     data class ToolbarLayoutMetrics(
         val toolbarHeight: Float,
@@ -28,6 +28,7 @@ internal class QuickLauncherPanelToolbar(
     private val editButtonRect = RectF()
     private val closeButtonRect = RectF()
     private val pinButtonRect = RectF()
+    private val recentsButtonRect = RectF()
     private val toolbarRect = RectF()
     private val deleteBadgeRects = mutableListOf<RectF>()
 
@@ -113,6 +114,7 @@ internal class QuickLauncherPanelToolbar(
         cancelCapsuleLongPress()
         isDraggingPanel = false
         capsuleLongPressConsumed = false
+        recentsButtonRect.setEmpty()
         invalidateLayoutCache()
     }
 
@@ -355,6 +357,7 @@ internal class QuickLauncherPanelToolbar(
 
         if (currentEditMode) {
             pinButtonRect.setEmpty()
+            recentsButtonRect.setEmpty()
             addButtonRect.set(panelRect.left + sidePadding, buttonTop, panelRect.left + sidePadding + btnSize, buttonBottom)
 
             var rightCursor = panelRect.right - sidePadding
@@ -401,6 +404,9 @@ internal class QuickLauncherPanelToolbar(
             pinButtonRect.set(panelRect.left + sidePadding, buttonTop, panelRect.left + sidePadding + btnSize, buttonBottom)
 
             var rightCursor = panelRect.right - sidePadding
+            // 右上角「后台应用」按钮：点击把任务切换器嵌入快速启动器面板内容区。
+            recentsButtonRect.set(rightCursor - btnSize, buttonTop, rightCursor, buttonBottom)
+            rightCursor -= (btnSize + gap)
             if (pinned) {
                 closeButtonRect.set(rightCursor - btnSize, buttonTop, rightCursor, buttonBottom)
                 rightCursor -= (btnSize + gap)
@@ -413,7 +419,7 @@ internal class QuickLauncherPanelToolbar(
             val suffix = if (currentMultiple) " ▾" else ""
             val label = "$name$suffix"
             val textW = toolbarIconPaint.measureText(label)
-            val maxAllowedW = (panelRect.width() - (sidePadding + btnSize + gap) * 2f).coerceAtLeast(0f)
+            val maxAllowedW = (panelRect.width() - (sidePadding + btnSize + gap) * 3f).coerceAtLeast(0f)
             if (maxAllowedW >= host.dp(24f)) {
                 val desiredW = if (currentMultiple) {
                     (textW + host.dp(22f)).coerceIn(host.dp(64f), host.dp(160f))
@@ -465,6 +471,16 @@ internal class QuickLauncherPanelToolbar(
             }
             if (controller.pinned && !closeButtonRect.isEmpty) {
                 drawToolbarButton(canvas, closeButtonRect, ToolbarAction.CLOSE, Color.argb(200, 160, 160, 160), active = false, isDark = isDark)
+            }
+            if (!recentsButtonRect.isEmpty) {
+                drawToolbarButton(
+                    canvas,
+                    recentsButtonRect,
+                    ToolbarAction.RECENTS,
+                    theme.accent,
+                    active = controller.recentsModeActive(),
+                    isDark = isDark,
+                )
             }
         }
 
@@ -600,6 +616,10 @@ internal class QuickLauncherPanelToolbar(
             ToolbarAction.PIN -> {
                 controller.togglePinMode()
             }
+            ToolbarAction.RECENTS -> {
+                controller.toggleRecentsMode()
+                host.hapticTick()
+            }
         }
         armedToolbarAction = null
         return true
@@ -696,11 +716,37 @@ internal class QuickLauncherPanelToolbar(
             ToolbarAction.PIN -> {
                 drawPinIcon(canvas, rect.centerX(), rect.centerY(), host.dp(13f), controller.pinned, textColor)
             }
+            ToolbarAction.RECENTS -> {
+                drawRecentsIcon(canvas, rect.centerX(), rect.centerY(), host.dp(13f), textColor)
+            }
         }
+    }
+
+    /** 「后台应用」图标：圆角卡片 + 两条列表横线。 */
+    private fun drawRecentsIcon(canvas: Canvas, cx: Float, cy: Float, size: Float, color: Int) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color
+            style = Paint.Style.STROKE
+            strokeWidth = host.dp(1.35f)
+            strokeCap = Paint.Cap.ROUND
+        }
+        val w = size
+        val h = size * 0.82f
+        val rect = RectF(cx - w / 2f, cy - h / 2f, cx + w / 2f, cy + h / 2f)
+        canvas.drawRoundRect(rect, host.dp(2.5f), host.dp(2.5f), paint)
+        val inset = w * 0.24f
+        val y1 = cy - h * 0.18f
+        val y2 = cy + h * 0.18f
+        canvas.drawLine(cx - w / 2f + inset, y1, cx + w / 2f - inset, y1, paint)
+        canvas.drawLine(cx - w / 2f + inset, y2, cx + w / 2f - inset, y2, paint)
     }
 
     private fun toolbarActionAt(localX: Float, localY: Float): ToolbarAction? {
         val slop = host.dp(4f)
+        if (!recentsButtonRect.isEmpty) {
+            val r = RectF(recentsButtonRect.left - slop, recentsButtonRect.top - slop, recentsButtonRect.right + slop, recentsButtonRect.bottom + slop)
+            if (r.contains(localX, localY)) return ToolbarAction.RECENTS
+        }
         if (!editButtonRect.isEmpty) {
             val r = RectF(editButtonRect.left - slop, editButtonRect.top - slop, editButtonRect.right + slop, editButtonRect.bottom + slop)
             if (r.contains(localX, localY)) return ToolbarAction.EDIT

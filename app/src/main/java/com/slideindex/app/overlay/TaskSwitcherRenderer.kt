@@ -54,7 +54,8 @@ internal class TaskSwitcherRenderer(
     fun drawPanelContent(
         canvas: Canvas,
         layout: TaskSwitcherPanelLayout,
-        state: TaskSwitcherRenderState
+        state: TaskSwitcherRenderState,
+        drawBackground: Boolean = true
     ) {
         val theme = OverlayPanelTheme.colors(host.context)
         val rowHighlightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = theme.rowHighlight }
@@ -79,17 +80,19 @@ internal class TaskSwitcherRenderer(
         val spec = OverlayMaterialSpec.fromContext(host.context)
         val isDark = OverlayPanelTheme.isDarkTheme(host.context)
         val panelCorner = spec.cornerRadiusPx(host.density())
-        val blurDrawn = frostedGlassDrawable.draw(
-            canvas = canvas,
-            bounds = panel,
-            spec = spec,
-            density = host.density(),
-            isDark = isDark,
-            cornerRadiusPx = panelCorner,
-        )
-        if (!blurDrawn) {
-            elevatedCardPaint.color = spec.solidFallbackColor(isDark)
-            canvas.drawRoundRect(panel, panelCorner, panelCorner, elevatedCardPaint)
+        if (drawBackground) {
+            val blurDrawn = frostedGlassDrawable.draw(
+                canvas = canvas,
+                bounds = panel,
+                spec = spec,
+                density = host.density(),
+                isDark = isDark,
+                cornerRadiusPx = panelCorner,
+            )
+            if (!blurDrawn) {
+                elevatedCardPaint.color = spec.solidFallbackColor(isDark)
+                canvas.drawRoundRect(panel, panelCorner, panelCorner, elevatedCardPaint)
+            }
         }
 
         if (layout.rows.isEmpty()) {

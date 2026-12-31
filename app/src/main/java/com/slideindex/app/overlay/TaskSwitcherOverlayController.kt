@@ -106,6 +106,9 @@ internal class TaskSwitcherOverlayController(
     internal var taskSwitcherFrozenAnchorLocalY: Float? = null
     internal var taskSwitcherFrozenAnchorLocalX: Float? = null
     internal var taskSwitcherScrollOffset = 0f
+
+    /** 嵌入模式：非空表示正在快速启动器面板矩形内渲染（由快速启动器控制器设置）。 */
+    internal var embeddedPanelRect: RectF? = null
     internal var taskSwitcherScrollDragging = false
     internal var taskSwitcherScrollDragStartY = 0f
     internal var taskSwitcherScrollDragStartOffset = 0f
@@ -179,7 +182,7 @@ internal class TaskSwitcherOverlayController(
         val generation = ++taskSwitcherLoadGeneration
         RecentTasksLoader.refreshAsync(host.appRepository()) { fresh ->
             if (generation != taskSwitcherLoadGeneration) return@refreshAsync
-            if (host.gestureSession().panelMode() != OverlayPanelMode.TASK_SWITCHER) return@refreshAsync
+            if (host.gestureSession().panelMode() != OverlayPanelMode.TASK_SWITCHER && !embeddedActive()) return@refreshAsync
             dataReadyAtMs = SystemClock.uptimeMillis()
             Log.i(
                 PERF_TAG,
@@ -221,16 +224,71 @@ internal class TaskSwitcherOverlayController(
             // 「固定水平 / 垂直位置」：在默认锚点位置基础上叠加的 dp 偏移。
             offsetXPx = host.dp(settings.taskSwitcherOffsetXDp.toFloat()),
             offsetYPx = host.dp(settings.taskSwitcherOffsetYDp.toFloat()),
+            embeddedPanelRect = embeddedPanelRect,
         )
         taskSwitcherScrollOffset = offset
         return layout
     }
 
     internal fun invalidateTaskSwitcherPanel() {
-        if (host.gestureSession().panelMode() == OverlayPanelMode.TASK_SWITCHER) {
+        if (host.gestureSession().panelMode() == OverlayPanelMode.TASK_SWITCHER || embeddedActive()) {
             host.invalidate()
         }
     }
+
+    /** 嵌入模式是否生效（任务切换器画在快速启动器面板内）。 */
+    internal fun embeddedActive(): Boolean =
+        embeddedPanelRect != null && host.gestureSession().panelMode() == OverlayPanelMode.QUICK_LAUNCHER
+
+    /** 进入嵌入模式：按快速启动器面板矩形加载最近任务并重置临时状态。 */
+    internal fun enterEmbedded(panelRect: RectF) {
+        embeddedPanelRect = RectF(panelRect)
+        taskSwitcherLoadGeneration++
+        taskSwitcherLayout = null
+        touchHandler.clearTaskSwitcherPickHighlights()
+        dismissTaskSwitcherContextMenu(immediate = true)
+        touchHandler.cancelTaskSwitcherScrollMotion()
+        touchHandler.cancelTaskSwitcherCloseLongPress()
+        touchHandler.cancelTaskSwitcherRowLongPress()
+        taskSwitcherScrollOffset = 0f
+        taskSwitcherScrollDragging = false
+        taskSwitcherOverscrollOffset = 0f
+        taskSwitcherGestureScrolled = false
+        taskSwitcherExiting = false
+        loadTaskSwitcherApps(deferInvalidate = false)
+    }
+
+    /** 退出嵌入模式：清理状态，不影响快速启动器会话本身。 */
+    internal fun exitEmbedded() {
+        if (embeddedPanelRect == null) return
+        embeddedPanelRect = null
+        taskSwitcherLoadGeneration++
+        taskSwitcherLayout = null
+        touchHandler.clearTaskSwitcherPickHighlights()
+        dismissTaskSwitcherContextMenu(immediate = true)
+        touchHandler.cancelTaskSwitcherScrollMotion()
+        touchHandler.cancelTaskSwitcherCloseLongPress()
+        touchHandler.cancelTaskSwitcherRowLongPress()
+        taskSwitcherScrollOffset = 0f
+        taskSwitcherScrollDragging = false
+        taskSwitcherOverscrollOffset = 0f
+        taskSwitcherGestureScrolled = false
+        taskSwitcherExiting = false
+    }
+
+    /** 嵌入模式绘制：只画列表/footer/菜单，背景由快速启动器面板提供。 */
+    internal fun drawEmbedded(canvas: Canvas, panelRect: RectF) {
+        if (embeddedPanelRect == null || embeddedPanelRect != panelRect) {
+            embeddedPanelRect = RectF(panelRect)
+        }
+        val layout = computeTaskSwitcherLayout()
+        taskSwitcherLayout = layout
+        renderer.drawPanelContent(canvas, layout, taskSwitcherRenderState(), drawBackground = false)
+    }
+
+    /** 嵌入模式触摸：复用任务切换器自己的点击/滚动/长按/关闭全部逻辑。 */
+    internal fun handleEmbeddedTouch(event: MotionEvent, localX: Float, localY: Float): Boolean =
+        touchHandler.handleTouch(event, localX, localY)
 
     /**
      * 根据本次触摸事件更新触控光标，返回给命中测试用的 raw local 坐标。
@@ -331,6 +389,14 @@ internal class TaskSwitcherOverlayController(
         runAfter: (() -> Unit)? = null
     ) {
         if (taskSwitcherExiting) return
+        if (embeddedActive()) {
+            touchHandler.cancelTaskSwitcherScrollMotion()
+            dismissTaskSwitcherContextMenu(immediate = true)
+            host.setPanelPresentationFocus(false)
+            runAfter?.invoke()
+            host.gestureSession().endSession()
+            return
+        }
         touchHandler.cancelTaskSwitcherScrollMotion()
         dismissTaskSwitcherContextMenu(immediate = true)
         taskSwitcherExiting = true

@@ -161,6 +161,15 @@ internal class QuickLauncherRenderer(
         host.panelContentRect().set(panelRect)
         drawQuickLauncherPanelChrome(canvas, panelRect)
 
+        // 后台应用模式：任务切换器嵌入面板内容区，只保留面板底与工具栏。
+        if (ctrl.quickLauncherRecentsMode) {
+            host.drawEmbeddedTaskSwitcher(canvas, panelRect)
+            if (drawToolbar) {
+                ctrl.quickLauncherPanelController.drawToolbar(canvas, panelRect)
+            }
+            return
+        }
+
         val dragAnimator = ctrl.quickLauncherPanelController.dragAnimator
         val isEditDragging = ctrl.quickLauncherPanelController.editMode &&
             ctrl.quickLauncherPanelController.isDragging()

@@ -18,6 +18,7 @@ internal class QuickLauncherTouchHandler(
     private var swipeStartX: Float = 0f
     private var swipeStartY: Float = 0f
     private var swipeConsumed: Boolean = false
+    private var recentsToolbarArmed: QuickLauncherPanelToolbar.ToolbarAction? = null
 
     fun handleTouch(event: MotionEvent, localX: Float, localY: Float): Boolean {
         if (ctrl.quickLauncherExiting) return true
@@ -55,6 +56,10 @@ internal class QuickLauncherTouchHandler(
         val panelRect = ctrl.quickLauncherPanelRect()
         val contentRect = ctrl.quickLauncherPanelController.combinedContentRect(panelRect)
         val touchX = host.panelEnterAdjustedX(localX, contentRect)
+        // 后台应用模式：工具栏按钮仍由快速启动器处理（返回/关闭），其余触摸交给嵌入的任务切换器。
+        if (ctrl.quickLauncherRecentsMode) {
+            return handleRecentsModeTouch(event, touchX, localX, localY, panelRect)
+        }
         // 亮度/音量条面板：位于快速启动器面板上方，区域内手势单独消费，
         // 不触发面板翻页、格子选择或关闭。
         if (ctrl.volumeBrightnessPanel.handleTouch(event, touchX, localY, panelRect)) {
@@ -484,6 +489,50 @@ internal class QuickLauncherTouchHandler(
         host.gestureSession().finishLeaveOpenFingerTracking()
         host.notifyPresentationTouchRequirementChanged()
         host.invalidate()
+    }
+
+    /** 后台应用模式触摸：工具栏按钮走工具栏提交，其余全部交给嵌入的任务切换器。 */
+    private fun handleRecentsModeTouch(
+        event: MotionEvent,
+        touchX: Float,
+        localX: Float,
+        localY: Float,
+        panelRect: RectF,
+    ): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                val action = ctrl.quickLauncherPanelController.resolveToolbarAction(touchX, localY, panelRect)
+                if (action != null) {
+                    recentsToolbarArmed = action
+                    ctrl.quickLauncherPanelController.armToolbarAction(action)
+                    return true
+                }
+                recentsToolbarArmed = null
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (recentsToolbarArmed != null) return true
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val armed = recentsToolbarArmed
+                recentsToolbarArmed = null
+                if (armed != null) {
+                    if (event.actionMasked == MotionEvent.ACTION_UP) {
+                        ctrl.quickLauncherPanelController.commitToolbarAtRelease(
+                            localX = touchX,
+                            localY = localY,
+                            panelRect = panelRect,
+                            tapGesture = true,
+                            toolbarCommitAllowed = true,
+                            allowSlideRelease = false,
+                        )
+                    } else {
+                        ctrl.quickLauncherPanelController.armToolbarAction(null)
+                    }
+                    return true
+                }
+            }
+        }
+        return host.handleEmbeddedTaskSwitcherTouch(event, localX, localY)
     }
 
     internal fun endQuickLauncherAfterLaunch(deferMs: Long) {

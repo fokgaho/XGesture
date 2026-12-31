@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.RectF
+import android.view.MotionEvent
 import android.view.View
 import com.slideindex.app.data.AppInfo
 import com.slideindex.app.data.AppRepository
@@ -239,4 +240,16 @@ internal class EdgeGestureOverlayHosts(
 
     override fun setPanelPresentationFocus(needsFocus: Boolean) =
         onShellPanelFocusChangeFn(needsFocus)
+
+    override fun enterEmbeddedTaskSwitcher(panelRect: RectF) =
+        view.taskSwitcherOverlayController.enterEmbedded(panelRect)
+
+    override fun exitEmbeddedTaskSwitcher() =
+        view.taskSwitcherOverlayController.exitEmbedded()
+
+    override fun drawEmbeddedTaskSwitcher(canvas: Canvas, panelRect: RectF) =
+        view.taskSwitcherOverlayController.drawEmbedded(canvas, panelRect)
+
+    override fun handleEmbeddedTaskSwitcherTouch(event: MotionEvent, localX: Float, localY: Float): Boolean =
+        view.taskSwitcherOverlayController.handleEmbeddedTouch(event, localX, localY)
 }

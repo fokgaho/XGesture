@@ -41,9 +41,49 @@ object TaskSwitcherLayoutEngine {
          */
         offsetXPx: Float = 0f,
         offsetYPx: Float = 0f,
+        /**
+         * 嵌入模式：外部指定面板矩形（快速启动器面板）。非空时忽略自身的位置/宽度/高度计算，
+         * 按该矩形重排列表区、footer 与滚动范围。
+         */
+        embeddedPanelRect: RectF? = null,
     ): Pair<TaskSwitcherPanelLayout, Float> {
         val rowHeight = host.dp(42f)
         val footerHeight = host.dp(36f)
+        if (embeddedPanelRect != null && !embeddedPanelRect.isEmpty) {
+            val panel = RectF(embeddedPanelRect)
+            val listHeight = (panel.height() - footerHeight).coerceAtLeast(rowHeight)
+            val listRect = RectF(panel.left, panel.top, panel.right, panel.top + listHeight)
+            val closeAllRect = RectF(
+                panel.left,
+                panel.bottom - footerHeight,
+                panel.right,
+                panel.bottom,
+            )
+            val contentHeight = if (rows.isEmpty()) {
+                (host.dp(52f) - footerHeight).coerceAtLeast(0f)
+            } else {
+                rows.size * rowHeight
+            }
+            val maxScrollOffset = (contentHeight - listHeight).coerceAtLeast(0f)
+            val coercedOffset = scrollOffset.coerceIn(0f, maxScrollOffset)
+            val rowLayouts = rows.mapIndexed { index, entry ->
+                val rowTop = listRect.top + index * rowHeight - coercedOffset
+                val rowRect = RectF(panel.left, rowTop, panel.right, rowTop + rowHeight)
+                val closeRect = closeHitRect(host, rowRect)
+                val freeWindowRect = handleColumnRect(host, rowRect)
+                TaskSwitcherRowLayout(entry, rowRect, closeRect, freeWindowRect)
+            }
+            val embeddedLayout = TaskSwitcherPanelLayout(
+                panelRect = panel,
+                listRect = listRect,
+                rows = rowLayouts,
+                closeAllRect = closeAllRect,
+                scrollOffset = coercedOffset,
+                maxScrollOffset = maxScrollOffset,
+                listScrollPeekHeight = 0f,
+            )
+            return embeddedLayout to coercedOffset
+        }
         val verticalMargin = host.dp(32f)
         val viewWidth = host.viewWidth().toFloat()
         val horizontalMargin = host.dp(16f)
