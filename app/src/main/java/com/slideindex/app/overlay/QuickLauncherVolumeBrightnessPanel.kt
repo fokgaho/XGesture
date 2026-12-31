@@ -19,23 +19,15 @@ import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.MotionEvent
-import com.slideindex.app.R
-import com.slideindex.app.data.AppInfo
 import com.slideindex.app.gesture.GestureAction
-import com.slideindex.app.launcher.QuickLauncherItem
 import com.slideindex.app.launcher.QuickLauncherItemCodec
-import com.slideindex.app.launcher.QuickLauncherItemType
 import com.slideindex.app.settings.QuickLauncherDisplaySettings
 import com.slideindex.app.util.BrightnessControlHelper
 import com.slideindex.app.util.ContinuousAdjustController
 import com.slideindex.app.util.GestureActionIconBitmap
-import com.slideindex.app.util.QuickLauncherIconResolver
-import com.slideindex.app.util.TaskManagerUtil
-import com.slideindex.app.util.TaskSwitcherMenuActions
 import com.slideindex.app.util.VolumeControlHelper
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.roundToInt
 
 /**
  * 独立于快速启动器面板的「亮度 / 音量条面板」（竖向版）。
@@ -83,20 +75,6 @@ internal class QuickLauncherVolumeBrightnessPanel(
         private const val DEACTIVATE_DURATION_MS = 180L
         /** 双击脉冲时长（ms）。 */
         private const val PULSE_DURATION_MS = 220L
-        /** 底部页码指示区高度（dp）：与快速启动器页码距底边一致。 */
-        private const val PAGE_DOTS_HEIGHT_DP = 20f
-        /** 后台应用列表滚动门槛（dp）。 */
-        private const val LIST_DRAG_SLOP_DP = 4f
-        /** 图标与关闭胶囊之间的间距，相对图标直径：上下等比（图标底↔胶囊↔下一图标顶等距）。 */
-        private const val CLOSE_GAP_RATIO = 0.205f
-        /** 关闭胶囊宽度相对图标宽度的比例（扁长条，按效果图比例）。 */
-        private const val CLOSE_WIDTH_RATIO = 0.50f
-        /** 关闭胶囊高度相对图标宽度的比例（约 8–10dp）。 */
-        private const val CLOSE_HEIGHT_RATIO = 0.22f
-        /** 后台应用行高相对图标直径的比例：一屏约可见 4.5 个图标。 */
-        private const val RECENT_ROW_HEIGHT_RATIO = 1.63f
-        /** 后台应用长按弹出菜单延时（ms）。 */
-        private const val RECENT_LONG_PRESS_MS = 450L
     }
 
     /** 设置开关：库 → 快速启动器 → 外观里的「音量条/亮度条面板」。 */
@@ -108,14 +86,6 @@ internal class QuickLauncherVolumeBrightnessPanel(
     /** 条面板是否靠内侧：false（默认）= 靠外侧，true = 靠内侧。 */
     private fun placeOnInnerSide(): Boolean =
         host.settings().quickLauncherDisplay.volumeBrightnessBarsInnerSide
-
-    /** 是否开启第二页后台应用（默认关）。 */
-    private fun recentAppsEnabled(): Boolean =
-        host.settings().quickLauncherDisplay.volumeBrightnessBarRecentAppsEnabled
-
-    /** 底部页码区高度：开启第二页时才占位。 */
-    private fun pageDotsHeight(): Float =
-        if (recentAppsEnabled()) host.dp(PAGE_DOTS_HEIGHT_DP) else 0f
 
     /** 条面板与快速启动器面板之间的间距。 */
     private fun panelGap(): Float =
@@ -155,8 +125,6 @@ internal class QuickLauncherVolumeBrightnessPanel(
     private val sliderFill = 0xA6FFFFFF.toInt()
     private val iconColor = 0xF2FFFFFF.toInt()
     private val iconColorOnFill = 0xE6000000.toInt()
-    private val closeRed = 0xFFE53935.toInt()
-    private val closeCross = 0xFFFFFFFF.toInt()
 
     // ---------------- 状态 ----------------
     private var brightnessFraction = 0.5f
@@ -166,38 +134,10 @@ internal class QuickLauncherVolumeBrightnessPanel(
 
     private enum class StripTarget { BRIGHTNESS, VOLUME }
 
-    /** 当前页：0 = 音量/亮度条，1 = 后台应用。 */
-    private var currentPage = 0
     private var brightnessActivation = 0f
     private var volumeActivation = 0f
     private var activationAnimator: ValueAnimator? = null
     private var pulseAnimator: ValueAnimator? = null
-
-    /** 第二页后台应用条目（图标 + 任务标识）。 */
-    private data class RecentAppChip(
-        val packageName: String,
-        val app: AppInfo,
-        val taskId: Int,
-        val rawIdentifier: String,
-        val topComponent: String,
-        val userId: Int,
-    )
-
-    private var recentApps = mutableListOf<RecentAppChip>()
-    private var recentAppsLoading = false
-    private var recentScrollY = 0f
-    private var recentListStartY = 0f
-    private var recentListStartScroll = 0f
-    private var recentListMoved = false
-    private var recentListTapIndex = -1
-    private var lastQuickLauncherPanelRect = RectF()
-    private var recentLongPressRunnable: Runnable? = null
-    private var recentContextMenu: TaskSwitcherContextMenuLayout? = null
-    private var recentMenuHighlight = -1
-    private var recentMenuAwaitingRelease = false
-    private var recentMenuTapActive = false
-    private var pageDotTapActive = false
-    private var pageDotTapStartY = 0f
 
     /** 连续调节控制器：拖动预览、松手提交、最新值优先。 */
     private val continuousAdjust = ContinuousAdjustController(appContext, overlayBrightness = null)
@@ -225,24 +165,15 @@ internal class QuickLauncherVolumeBrightnessPanel(
         refresh()
     }
 
-    /** 每次快速启动器会话开始：回到第一页、清激活态，读取当前值并按需刷新后台应用。 */
+    /** 每次快速启动器会话开始：清激活态并读取当前亮度/音量。 */
     internal fun onSessionStart() {
-        dismissRecentContextMenu()
-        currentPage = 0
-        recentScrollY = 0f
         resetActivation()
         resetTapHistory()
-        recentListMoved = false
-        pageDotTapActive = false
         refresh()
-        if (recentAppsEnabled()) refreshRecentApps()
     }
 
-    /** 会话结束：重置翻页与激活态，避免下次呼出残留。 */
+    /** 会话结束：重置触摸与激活态，避免下次呼出残留。 */
     internal fun onSessionEnd() {
-        dismissRecentContextMenu()
-        currentPage = 0
-        recentScrollY = 0f
         resetTouch()
         resetActivation()
     }
@@ -260,11 +191,7 @@ internal class QuickLauncherVolumeBrightnessPanel(
         volumeSettleRunnable = null
         lastVolumeDragEndMs = 0L
         resetTapHistory()
-        dismissRecentContextMenu()
         resetActivation()
-        currentPage = 0
-        recentListMoved = false
-        pageDotTapActive = false
         clearGlass()
     }
 
@@ -312,45 +239,6 @@ internal class QuickLauncherVolumeBrightnessPanel(
             }
             start()
         }
-    }
-
-    /** 后台异步读取最近任务并映射为已安装应用图标。 */
-    private fun refreshRecentApps() {
-        if (!recentAppsEnabled() || !TaskManagerUtil.hasPermission()) {
-            recentApps = mutableListOf()
-            recentScrollY = 0f
-            host.invalidate()
-            return
-        }
-        if (recentAppsLoading) return
-        recentAppsLoading = true
-        val appsSnapshot = host.apps()
-        val appsByPackage = appsSnapshot.associateBy { it.packageName }
-        val selfPackage = appContext.packageName
-        Thread {
-            val chips = runCatching {
-                val seen = LinkedHashSet<String>()
-                TaskManagerUtil.refreshRecentTasks().mapNotNull { ref ->
-                    val pkg = ref.identifier.substringBefore('/').substringBefore(':')
-                    if (pkg.isBlank() || pkg == selfPackage || !seen.add(pkg)) return@mapNotNull null
-                    val app = appsByPackage[pkg] ?: return@mapNotNull null
-                    RecentAppChip(
-                        packageName = pkg,
-                        app = app,
-                        taskId = ref.taskId,
-                        rawIdentifier = ref.identifier,
-                        topComponent = ref.topComponent.orEmpty(),
-                        userId = ref.userId,
-                    )
-                }
-            }.getOrDefault(emptyList())
-            mainHandler.post {
-                recentAppsLoading = false
-                recentApps = chips.toMutableList()
-                recentScrollY = max(0f, recentScrollY)
-                host.invalidate()
-            }
-        }.start()
     }
 
     /** 让本帧不再使用的毛玻璃层退出合成，避免残留上一帧的模糊区域。 */
@@ -505,74 +393,23 @@ internal class QuickLauncherVolumeBrightnessPanel(
         }
         val top = panelRect.top.coerceAtLeast(0f)
         var bottom = panelRect.bottom.coerceAtMost(screenHeight)
-        val needHeight = 2f * barW + 3f * pad + pageDotsHeight()
+        val needHeight = 2f * barW + 3f * pad
         if (bottom - top < needHeight) return RectF(0f, 0f, 0f, 0f)
         bottom = top + (bottom - top).coerceAtLeast(needHeight)
         return RectF(left, top, left + panelWidth, bottom)
     }
-
-    /** 底部页码指示区（横向两圆点），仅在开启第二页时存在。 */
-    private fun pageDotsRect(panelRect: RectF): RectF =
-        RectF(panelRect.left, panelRect.bottom - pageDotsHeight(), panelRect.right, panelRect.bottom)
 
     /** 第 [row] 行滑条的矩形：0 = 顶部行，1 = 底部行（按互换开关决定含义）。 */
     private fun barRect(panelRect: RectF, row: Int): RectF {
         val pad = innerPadding()
         val barW = barWidth()
         val contentTop = panelRect.top + pad
-        val contentBottom = panelRect.bottom - pageDotsHeight() - pad
+        val contentBottom = panelRect.bottom - pad
         val contentH = contentBottom - contentTop
         val rowH = (contentH - pad) / 2f
         val rowTop = contentTop + row * (rowH + pad)
         val left = panelRect.left + pad
         return RectF(left, rowTop, left + barW, rowTop + rowH)
-    }
-
-    /** 第二页后台应用列表可视区域：横向与面板同宽，给 3/4 面板宽的图标留足空间。 */
-    private fun recentListRect(panelRect: RectF): RectF {
-        val pad = innerPadding()
-        return RectF(
-            panelRect.left,
-            panelRect.top + pad,
-            panelRect.right,
-            panelRect.bottom - pageDotsHeight() - pad,
-        )
-    }
-
-    /** 后台应用图标尺寸：面板宽度的 3/4，单列居中。 */
-    private fun recentIconSize(): Float =
-        (barWidth() + innerPadding() * 2f) * 0.75f
-
-    /** 后台应用每行的高度：按效果图约 2.1 倍图标直径，给胶囊与上下留足空间。 */
-    private fun recentRowHeight(): Float = recentIconSize() * RECENT_ROW_HEIGHT_RATIO
-
-    private fun maxRecentScroll(panelRect: RectF): Float =
-        max(0f, recentApps.size * recentRowHeight() - recentListRect(panelRect).height())
-
-    /** 第 [index] 个后台应用在列表坐标系中的矩形（已减去滚动偏移）。 */
-    private fun recentChipRect(panelRect: RectF, index: Int): RectF {
-        val list = recentListRect(panelRect)
-        val rowH = recentRowHeight()
-        val top = list.top + index * rowH - recentScrollY
-        return RectF(list.left, top, list.right, top + rowH)
-    }
-
-    /** 第 [index] 个后台应用图标矩形（行顶部对齐）。 */
-    private fun recentIconRect(panelRect: RectF, index: Int): RectF {
-        val chip = recentChipRect(panelRect, index)
-        val size = recentIconSize()
-        val cx = chip.centerX()
-        return RectF(cx - size / 2f, chip.top, cx + size / 2f, chip.top + size)
-    }
-
-    /** 第 [index] 个后台应用图标正下方的红色胶囊关闭按钮。 */
-    private fun recentCloseRect(panelRect: RectF, index: Int): RectF {
-        val icon = recentIconRect(panelRect, index)
-        val w = icon.width() * CLOSE_WIDTH_RATIO
-        val h = (icon.width() * CLOSE_HEIGHT_RATIO).coerceAtLeast(host.dp(6f))
-        val cx = icon.centerX()
-        val top = icon.bottom + icon.width() * CLOSE_GAP_RATIO
-        return RectF(cx - w / 2f, top, cx + w / 2f, top + h)
     }
 
     /** 滑条轨道矩形：占满整条（图标盖在轨道顶部，纯显示、不占轨道）。 */
@@ -598,12 +435,6 @@ internal class QuickLauncherVolumeBrightnessPanel(
             return
         }
         drawCard(canvas, rect)
-        if (recentAppsEnabled()) drawPageDots(canvas, rect)
-        if (currentPage == 1) {
-            drawRecentApps(canvas, rect)
-            drawRecentContextMenu(canvas)
-            return
-        }
         val radius = barWidth() / 2f
         val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = sliderTrack
@@ -647,236 +478,6 @@ internal class QuickLauncherVolumeBrightnessPanel(
             bar.right + expandX,
             bar.bottom + expandBottom,
         )
-    }
-
-    /** 底部横向两圆点页码指示：尺寸/间距/配色/垂直位置与快速启动器一致（内容底部与面板底部中点）。 */
-    private fun drawPageDots(canvas: Canvas, panelRect: RectF) {
-        val dotRadius = host.dp(2.5f)
-        val dotGap = host.dp(6f)
-        val cx = barRect(panelRect, 0).centerX()
-        val contentBottom = panelRect.bottom - pageDotsHeight() - innerPadding()
-        val cy = (contentBottom + panelRect.bottom) / 2f
-        val isDark = OverlayPanelTheme.isDarkTheme(appContext)
-        val activeColor = if (isDark) 0xE6FFFFFF.toInt() else 0xDC1C1C1E.toInt()
-        val inactiveColor = if (isDark) 0x5AFFFFFF.toInt() else 0x501C1C1E.toInt()
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        for (page in 0..1) {
-            val x = cx + (page - 0.5f) * (dotRadius * 2f + dotGap)
-            paint.color = if (page == currentPage) activeColor else inactiveColor
-            canvas.drawCircle(x, cy, dotRadius, paint)
-        }
-    }
-
-    /** 第二页后台应用：单列图标 + 下方红色胶囊关闭按钮 + 底部渐隐。 */
-    private fun drawRecentApps(canvas: Canvas, panelRect: RectF) {
-        val list = recentListRect(panelRect)
-        val maxScroll = maxRecentScroll(panelRect)
-        recentScrollY = recentScrollY.coerceIn(0f, maxScroll)
-        if (recentApps.isEmpty()) {
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0x99FFFFFF.toInt()
-                textSize = host.sp(11f)
-                textAlign = Paint.Align.CENTER
-            }
-            val msg = if (TaskManagerUtil.hasPermission()) {
-                appContext.getString(R.string.quick_launcher_bar_recent_apps_empty)
-            } else {
-                appContext.getString(R.string.quick_launcher_bar_recent_apps_no_permission)
-            }
-            canvas.drawText(msg, list.centerX(), list.centerY() + paint.textSize / 3f, paint)
-            return
-        }
-        val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        val settings = host.settings()
-        val iconShape = settings.quickLauncherDisplay.panelIconShape.resolve(settings.globalIconShape)
-        val closePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = closeRed
-            style = Paint.Style.FILL
-        }
-        val crossPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = closeCross
-            style = Paint.Style.STROKE
-            strokeWidth = max(1.4f, host.dp(1.4f))
-            strokeCap = Paint.Cap.ROUND
-        }
-        val save = canvas.save()
-        canvas.clipRect(list)
-        recentApps.forEachIndexed { index, chip ->
-            val iconRect = recentIconRect(panelRect, index)
-            if (iconRect.bottom < list.top || iconRect.top > list.bottom) return@forEachIndexed
-            val bitmap = recentAppIcon(chip, iconRect.width().roundToInt().coerceAtLeast(1))
-            if (bitmap != null) IconMaskDraw.draw(canvas, bitmap, iconRect, iconShape, iconPaint)
-            val close = recentCloseRect(panelRect, index)
-            val radius = close.height() / 2f
-            canvas.drawRoundRect(close, radius, radius, closePaint)
-            val r = close.height() * 0.22f
-            canvas.drawLine(close.centerX() - r, close.centerY() - r, close.centerX() + r, close.centerY() + r, crossPaint)
-            canvas.drawLine(close.centerX() + r, close.centerY() - r, close.centerX() - r, close.centerY() + r, crossPaint)
-        }
-        canvas.restoreToCount(save)
-    }
-
-    /**
-     * 后台应用图标：走快速启动器同一条图标解析链（含全局图标覆盖与全局图标形状），
-     * 缓存未命中时提交后台解析，绘制路径不阻塞。
-     */
-    private fun recentAppIcon(chip: RecentAppChip, sizePx: Int): Bitmap? {
-        val settings = host.settings()
-        val shape = settings.quickLauncherDisplay.panelIconShape.resolve(settings.globalIconShape)
-        val action = GestureAction.LaunchApp(
-            packageName = chip.packageName,
-            cloneUserId = chip.userId.coerceAtLeast(0),
-        )
-        val item = QuickLauncherItem(
-            type = QuickLauncherItemType.ACTION,
-            payload = QuickLauncherItemCodec.encodeActionPayload(action),
-            label = chip.app.label,
-        )
-        val key = buildString {
-            append("recent-bar\u0000").append(chip.packageName).append('\u0000').append(chip.userId)
-            append('\u0000').append(sizePx).append('\u0000').append(shape.name)
-            append('\u0000').append(com.slideindex.app.ui.IconThemeRevision.value)
-            append('\u0000').append(com.slideindex.app.ui.GlobalIconStore.revision)
-            append('\u0000').append(com.slideindex.app.ui.IconPlateModeState.plateCacheStamp)
-        }
-        OverlayIconLoader.peek(key)?.let { return it }
-        val appsByPackage = host.apps().associateBy { it.packageName }
-        val shortcuts = settings.activityShortcuts
-        val commands = settings.shellCommands
-        OverlayIconLoader.request(
-            key = key,
-            urgent = true,
-            load = {
-                QuickLauncherIconResolver.iconBitmap(
-                    item = item,
-                    appsByPackage = appsByPackage,
-                    size = sizePx,
-                    context = appContext,
-                    activityShortcuts = shortcuts,
-                    shellCommands = commands,
-                    fvShape = shape,
-                )
-            },
-            onReady = { host.invalidate() },
-        )
-        return null
-    }
-
-    // ---------------- 后台应用长按菜单（复用任务切换器菜单项与布局） ----------------
-
-    private fun cancelRecentLongPress() {
-        recentLongPressRunnable?.let { mainHandler.removeCallbacks(it) }
-        recentLongPressRunnable = null
-    }
-
-    private fun dismissRecentContextMenu() {
-        cancelRecentLongPress()
-        recentContextMenu = null
-        recentMenuHighlight = -1
-        recentMenuAwaitingRelease = false
-        recentMenuTapActive = false
-        host.invalidate()
-    }
-
-    private fun scheduleRecentLongPress(index: Int, touchX: Float, localY: Float) {
-        cancelRecentLongPress()
-        val runnable = Runnable {
-            recentLongPressRunnable = null
-            showRecentContextMenu(index, touchX, localY)
-        }
-        recentLongPressRunnable = runnable
-        mainHandler.postDelayed(runnable, RECENT_LONG_PRESS_MS)
-    }
-
-    private fun showRecentContextMenu(index: Int, touchX: Float, localY: Float) {
-        val chip = recentApps.getOrNull(index) ?: return
-        val barRect = rect(lastQuickLauncherPanelRect)
-        if (barRect.isEmpty) return
-        host.hapticConfirmLaunch()
-        // 布局工厂无条件把菜单宽度截断到 panelRect.width() - 16dp；条面板只有 25–41dp 宽，
-        // 传全屏矩形作为 panelRect 才能保住菜单文字宽度（inlineInPanel=false 时位置仍按 anchor 计算）。
-        val fullRect = RectF(0f, 0f, host.viewWidth().toFloat(), host.viewHeight().toFloat())
-        recentContextMenu = TaskSwitcherContextMenuLayoutFactory.build(
-            side = host.side(),
-            panelRect = fullRect,
-            listRect = recentListRect(barRect),
-            rowIndex = index,
-            packageName = chip.packageName,
-            items = TaskSwitcherMenuActions.buildMenuItems(appContext),
-            viewWidth = host.viewWidth(),
-            viewHeight = host.viewHeight(),
-            density = host.density(),
-            anchorX = touchX,
-            anchorY = localY,
-            inlineInPanel = false,
-        )
-        recentMenuHighlight = -1
-        recentMenuAwaitingRelease = true
-        recentMenuTapActive = false
-        host.invalidate()
-    }
-
-    private fun updateRecentMenuHighlight(touchX: Float, localY: Float): Boolean {
-        val menu = recentContextMenu ?: return false
-        val idx = menu.itemRects.indexOfFirst { it.contains(touchX, localY) }
-        if (idx != recentMenuHighlight) {
-            recentMenuHighlight = idx
-            if (idx >= 0) host.hapticTick()
-            host.invalidate()
-        }
-        return true
-    }
-
-    private fun executeRecentMenuSelection(touchX: Float, localY: Float): Boolean {
-        val menu = recentContextMenu ?: return false
-        val idx = menu.itemRects.indexOfFirst { it.contains(touchX, localY) }
-        dismissRecentContextMenu()
-        if (idx < 0) return true
-        val item = menu.items[idx]
-        TaskSwitcherMenuActions.execute(
-            context = host.context,
-            item = item,
-            packageName = menu.packageName,
-            settings = host.settings(),
-            onSessionEnd = if (item.type == TaskSwitcherMenuItemType.FREE_WINDOW) {
-                { host.gestureSession().endSession() }
-            } else {
-                null
-            },
-        )
-        if (item.type == TaskSwitcherMenuItemType.APP_INFO) {
-            host.post { host.gestureSession().endSession() }
-        }
-        return true
-    }
-
-    private fun drawRecentContextMenu(canvas: Canvas) {
-        val menu = recentContextMenu ?: return
-        val theme = OverlayPanelTheme.colors(appContext)
-        val isDark = OverlayPanelTheme.isDarkTheme(appContext)
-        val corner = host.dp(10f)
-        // 不透明实色底，避免菜单文字与下方应用图标叠在一起看不清。
-        val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (isDark) 0xFF242428.toInt() else 0xFFF5F5F7.toInt()
-        }
-        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = theme.divider
-            style = Paint.Style.STROKE
-            strokeWidth = host.dp(0.5f)
-        }
-        val highlightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = theme.rowHighlight }
-        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = theme.textPrimary
-            textSize = host.sp(14f)
-        }
-        canvas.drawRoundRect(menu.menuRect, corner, corner, cardPaint)
-        canvas.drawRoundRect(menu.menuRect, corner, corner, borderPaint)
-        menu.items.forEachIndexed { index, item ->
-            val r = menu.itemRects[index]
-            if (index == recentMenuHighlight) canvas.drawRect(r, highlightPaint)
-            val baseline = r.centerY() - (textPaint.descent() + textPaint.ascent()) / 2f
-            canvas.drawText(item.label, r.left + host.dp(16f), baseline, textPaint)
-        }
     }
 
     private fun fractionFor(target: StripTarget): Float =
@@ -1075,80 +676,11 @@ internal class QuickLauncherVolumeBrightnessPanel(
             resetTapHistory()
             return false
         }
-        // 长按菜单画在条面板矩形之外，必须在 rect.contains 之前接管菜单区域的触摸：
-        // 长按弹出后松手不消失，再点菜单项才执行；点菜单外或会话结束才关闭。
-        val openMenu = recentContextMenu
-        if (openMenu != null) {
-            when (action) {
-                MotionEvent.ACTION_DOWN -> {
-                    if (openMenu.menuRect.contains(touchX, localY)) {
-                        recentMenuTapActive = true
-                        recentMenuHighlight = openMenu.itemRects.indexOfFirst {
-                            it.contains(touchX, localY)
-                        }
-                        host.invalidate()
-                        return true
-                    }
-                    dismissRecentContextMenu()
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    if (recentMenuTapActive || recentMenuAwaitingRelease) {
-                        return updateRecentMenuHighlight(touchX, localY)
-                    }
-                    dismissRecentContextMenu()
-                    return true
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    if (recentMenuAwaitingRelease) {
-                        recentMenuAwaitingRelease = false
-                        if (action == MotionEvent.ACTION_UP && recentMenuHighlight >= 0) {
-                            executeRecentMenuSelection(touchX, localY)
-                        } else {
-                            recentMenuHighlight = -1
-                            host.invalidate()
-                        }
-                        resetTouch()
-                        return true
-                    }
-                    if (recentMenuTapActive) {
-                        recentMenuTapActive = false
-                        resetTouch()
-                        if (action == MotionEvent.ACTION_UP) {
-                            executeRecentMenuSelection(touchX, localY)
-                        }
-                        return true
-                    }
-                    dismissRecentContextMenu()
-                    resetTouch()
-                    return true
-                }
-            }
-        }
         val rect = rect(panelRect)
         if (action == MotionEvent.ACTION_DOWN) {
             resetTouch()
             if (rect.isEmpty || !rect.contains(touchX, localY)) return false
             touchActive = true
-            if (recentAppsEnabled() && pageDotsRect(rect).contains(touchX, localY)) {
-                pageDotTapActive = true
-                pageDotTapStartY = localY
-                return true
-            }
-            if (currentPage == 1) {
-                lastQuickLauncherPanelRect = panelRect
-                recentListMoved = false
-                recentListStartY = localY
-                recentListStartScroll = recentScrollY
-                val index = recentApps.indices.firstOrNull {
-                    recentChipRect(rect, it).contains(touchX, localY)
-                } ?: -1
-                recentListTapIndex = index
-                // 图标长按弹任务切换器菜单；胶囊关闭按钮不启动长按。
-                if (index >= 0 && recentIconRect(rect, index).contains(touchX, localY)) {
-                    scheduleRecentLongPress(index, touchX, localY)
-                }
-                return true
-            }
             val dividerY = barRect(rect, 0).bottom + innerPadding() / 2f
             val row = if (localY < dividerY) 0 else 1
             val target = targetForRow(row)
@@ -1172,31 +704,6 @@ internal class QuickLauncherVolumeBrightnessPanel(
         if (!touchActive) return false
         val isUp = action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL
         if (isUp) {
-            if (pageDotTapActive) {
-                pageDotTapActive = false
-                resetTouch()
-                if (action == MotionEvent.ACTION_UP &&
-                    kotlin.math.abs(localY - pageDotTapStartY) < host.dp(LIST_DRAG_SLOP_DP)
-                ) {
-                    currentPage = if (currentPage == 0) 1 else 0
-                    resetActivation()
-                    resetTapHistory()
-                    if (currentPage == 1) refreshRecentApps()
-                    host.invalidate()
-                }
-                return true
-            }
-            if (currentPage == 1) {
-                cancelRecentLongPress()
-                val moved = recentListMoved
-                val tapIndex = recentListTapIndex
-                resetTouch()
-                if (action == MotionEvent.ACTION_UP && !moved && tapIndex >= 0) {
-                    handleRecentTap(rect, touchX, localY)
-                }
-                host.invalidate()
-                return true
-            }
             val target = dragTarget
             val moved = dragMoved
             resetTouch()
@@ -1243,19 +750,6 @@ internal class QuickLauncherVolumeBrightnessPanel(
             return true
         }
         if (action != MotionEvent.ACTION_MOVE) return true
-        if (pageDotTapActive) return true
-        if (currentPage == 1) {
-            val delta = localY - recentListStartY
-            if (kotlin.math.abs(delta) >= host.dp(LIST_DRAG_SLOP_DP)) {
-                recentListMoved = true
-                cancelRecentLongPress()
-            }
-            if (recentListMoved) {
-                recentScrollY = (recentListStartScroll - delta).coerceIn(0f, maxRecentScroll(rect))
-                host.invalidate()
-            }
-            return true
-        }
         val target = dragTarget ?: return true
         if (!dragMoved) {
             val slopDp = if (target == StripTarget.VOLUME) VOLUME_DRAG_SLOP_DP else DRAG_SLOP_DP
@@ -1289,47 +783,6 @@ internal class QuickLauncherVolumeBrightnessPanel(
         touchActive = false
         dragTarget = null
         dragMoved = false
-        recentListMoved = false
-        recentListTapIndex = -1
-        pageDotTapActive = false
-        cancelRecentLongPress()
-    }
-
-    /** 第二页轻点：红叉移除最近任务卡片并 force-stop，图标切到该应用。 */
-    private fun handleRecentTap(rect: RectF, touchX: Float, localY: Float) {
-        val index = recentApps.indices.firstOrNull {
-            recentChipRect(rect, it).contains(touchX, localY)
-        } ?: return
-        val chip = recentApps[index]
-        if (recentCloseRect(rect, index).contains(touchX, localY)) {
-            recentApps.removeAt(index)
-            host.hapticTick()
-            Thread {
-                TaskManagerUtil.forceStopPackage(chip.packageName)
-                if (TaskManagerUtil.hasPermission()) {
-                    val removed = if (chip.taskId > 0) {
-                        TaskManagerUtil.removeTaskById(chip.taskId)
-                    } else {
-                        TaskManagerUtil.removeTaskByPackage(chip.packageName)
-                    }
-                    if (!removed && chip.taskId > 0) {
-                        TaskManagerUtil.removeTaskByPackage(chip.packageName)
-                    }
-                }
-            }.start()
-            mainHandler.postDelayed({ refreshRecentApps() }, 350L)
-            host.invalidate()
-            return
-        }
-        host.hapticConfirmLaunch()
-        host.actionExecutor().switchToRecentTask(
-            taskId = chip.taskId,
-            rawIdentifier = chip.rawIdentifier,
-            topComponent = chip.topComponent,
-            packageName = chip.packageName,
-            settings = host.settings(),
-        )
-        host.post { host.gestureSession().endSession() }
     }
 
     private fun resetTapHistory() {

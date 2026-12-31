@@ -273,9 +273,6 @@ internal object SettingsPreferenceKeys {
     /** 条面板靠内侧/靠外侧（见 [QuickLauncherDisplaySettings.volumeBrightnessBarsInnerSide]）。 */
     val QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BARS_INNER_SIDE =
         booleanPreferencesKey("quick_launcher_volume_brightness_bars_inner_side")
-    /** 条面板第二页显示后台应用图标（见 [QuickLauncherDisplaySettings.volumeBrightnessBarRecentAppsEnabled]）。 */
-    val QUICK_LAUNCHER_VOLUME_BRIGHTNESS_BAR_RECENT_APPS_ENABLED =
-        booleanPreferencesKey("quick_launcher_volume_brightness_bar_recent_apps_enabled")
     /** 快速启动器多页时是否首尾循环翻页（见 [QuickLauncherDisplaySettings.cyclicPaging]）。 */
     val QUICK_LAUNCHER_CYCLIC_PAGING = booleanPreferencesKey("quick_launcher_cyclic_paging")
     val QUICK_LAUNCHER_LEFT = stringSetPreferencesKey("quick_launcher_left")

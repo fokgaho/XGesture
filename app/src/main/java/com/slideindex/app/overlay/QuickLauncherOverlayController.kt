@@ -6,7 +6,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.RectF
 import android.media.AudioManager
@@ -14,7 +13,6 @@ import android.view.MotionEvent
 import androidx.core.content.ContextCompat
 import com.slideindex.app.R
 import com.slideindex.app.data.AppInfo
-import com.slideindex.app.data.AppRepository
 import com.slideindex.app.diagnostic.EdgeDiag
 import com.slideindex.app.gesture.ActionExecutor
 import com.slideindex.app.gesture.FloatBallOverlayAnchorPolicy
@@ -91,8 +89,6 @@ internal class QuickLauncherOverlayController(
         fun settings(): AppSettings
         override fun side(): PanelSide
         fun apps(): List<AppInfo>
-        fun iconFor(app: AppInfo): Bitmap
-        fun appRepository(): AppRepository
         fun gestureSession(): GestureSession
         fun zoneLayout(): GestureZoneLayout
         fun pathRecognizer(): SwipePathRecognizer
