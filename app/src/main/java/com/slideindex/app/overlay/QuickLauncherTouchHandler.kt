@@ -505,16 +505,33 @@ internal class QuickLauncherTouchHandler(
                 if (action != null) {
                     recentsToolbarArmed = action
                     ctrl.quickLauncherPanelController.armToolbarAction(action)
+                    // 标题胶囊（SWITCH）同样支持长按切面板与拖动移动面板，行为与普通模式一致。
+                    if (action == QuickLauncherPanelToolbar.ToolbarAction.SWITCH) {
+                        ctrl.quickLauncherPanelController.onCapsuleDown(touchX, localY)
+                    }
                     return true
                 }
                 recentsToolbarArmed = null
             }
             MotionEvent.ACTION_MOVE -> {
-                if (recentsToolbarArmed != null) return true
+                val armed = recentsToolbarArmed
+                if (armed == QuickLauncherPanelToolbar.ToolbarAction.SWITCH) {
+                    if (ctrl.quickLauncherPanelController.onCapsuleMove(touchX, localY)) {
+                        host.invalidate()
+                    }
+                    return true
+                }
+                if (armed != null) return true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 val armed = recentsToolbarArmed
                 recentsToolbarArmed = null
+                if (armed == QuickLauncherPanelToolbar.ToolbarAction.SWITCH) {
+                    ctrl.quickLauncherPanelController.onCapsuleUp()
+                    ctrl.quickLauncherPanelController.armToolbarAction(null)
+                    host.invalidate()
+                    return true
+                }
                 if (armed != null) {
                     if (event.actionMasked == MotionEvent.ACTION_UP) {
                         ctrl.quickLauncherPanelController.commitToolbarAtRelease(

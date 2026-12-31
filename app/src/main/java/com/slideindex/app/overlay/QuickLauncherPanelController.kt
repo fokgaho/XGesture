@@ -82,6 +82,9 @@ internal class QuickLauncherPanelController(
     fun togglePinMode() = host.togglePinMode()
     fun toggleRecentsMode() = host.toggleRecentsMode()
     fun armToolbarAction(action: ToolbarAction?) = toolbar.setArmedToolbarAction(action)
+    fun onCapsuleDown(localX: Float, localY: Float) = toolbar.onCapsuleDown(localX, localY)
+    fun onCapsuleMove(localX: Float, localY: Float): Boolean = toolbar.onCapsuleMove(localX, localY)
+    fun onCapsuleUp(): Boolean = toolbar.onCapsuleUp()
     fun recentsModeActive(): Boolean = host.recentsModeActive()
 
     private val toolbar = QuickLauncherPanelToolbar(this, host)
