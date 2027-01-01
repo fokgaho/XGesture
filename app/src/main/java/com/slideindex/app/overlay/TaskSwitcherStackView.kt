@@ -40,6 +40,7 @@ internal class TaskSwitcherStackView(
     private val renderer = StackRenderer()
     private val touch = StackTouch()
     private var progressAnimator: ValueAnimator? = null
+    private var dismissAllActive = false
 
     private val margin: Float get() = host.dp(8f)
     private val exitShift: Float get() = host.dp(120f)
@@ -59,10 +60,11 @@ internal class TaskSwitcherStackView(
         return closeAllTextWidth to closeAllTextHeight
     }
 
+    // 卡宽略收窄 + 步进 0.42 卡宽：静止时前卡 + 两张后卡都完整落在面板内（左右各留 8dp 边距），不再被面板边缘切掉。
     private fun cardWidthFor(listWidth: Float): Float =
-        (listWidth * 0.58f - margin).coerceAtLeast(host.dp(64f))
+        (listWidth * 0.56f - margin).coerceAtLeast(host.dp(64f))
 
-    private fun cardStepFor(listWidth: Float): Float = cardWidthFor(listWidth) * 0.5f
+    private fun cardStepFor(listWidth: Float): Float = cardWidthFor(listWidth) * 0.42f
 
     private fun scaleFor(r: Float): Float =
         if (r < 0f) (1f + r * 0.08f).coerceAtLeast(0.80f)
@@ -79,7 +81,7 @@ internal class TaskSwitcherStackView(
         val n = entries.size
         val listWidth = listRect.width()
         val cardWidth = cardWidthFor(listWidth)
-        val step = cardWidth * 0.5f
+        val step = cardWidth * 0.42f
         val cardHeight = minOf(cardWidth * 1.72f, listRect.height() - host.dp(24f)).coerceAtLeast(host.dp(80f))
         progress = progress.coerceIn(0f, (n - 1).coerceAtLeast(0).toFloat())
         val rightBase = listRect.right - margin - cardWidth
@@ -192,6 +194,49 @@ internal class TaskSwitcherStackView(
         a.start()
     }
 
+    /**
+     * 「全部关闭」动画：从最前的可关闭卡片开始，一张张自动上划飞出消失；
+     * 每关掉一张，剩余卡片自动重新排布并向焦点位聚拢。
+     */
+    fun startDismissAll() {
+        if (dismissAllActive) return
+        dismissAllActive = true
+        dismissAllNext()
+    }
+
+    private fun dismissAllNext() {
+        val entries = ctrl.recentApps
+        if (entries.isEmpty()) {
+            dismissAllActive = false
+            return
+        }
+        // 选当前最靠前（离焦点最近）的未锁定卡片；锁定的跳过。
+        var target = -1
+        var best = Float.MAX_VALUE
+        entries.forEachIndexed { index, entry ->
+            if (entry.isLocked) return@forEachIndexed
+            val r = index - progress
+            if (r <= -1f) return@forEachIndexed
+            val dist = abs(r)
+            if (dist < best) {
+                best = dist
+                target = index
+            }
+        }
+        if (target < 0) {
+            dismissAllActive = false
+            return
+        }
+        val cardH = ctrl.taskSwitcherLayout?.rows?.getOrNull(target)?.rowRect?.height()
+            ?: host.dp(260f)
+        renderer.startVerticalAnimation(target, 0f, -cardH - host.dp(24f), dismiss = true) {
+            val closingRightOfFocus = target < progress - 0.001f
+            if (closingRightOfFocus) progress = (progress - 1f).coerceAtLeast(0f)
+            ctrl.touchHandler.performStackClose(target)
+            dismissAllNext()
+        }
+    }
+
     fun draw(canvas: Canvas, panel: RectF, topInset: Float) {
         val layout = layout(panel, topInset)
         ctrl.taskSwitcherLayout = layout
@@ -208,6 +253,7 @@ internal class TaskSwitcherStackView(
         renderer.cancelAnimations()
         renderer.cancelMarquee()
         renderer.clearGlass()
+        dismissAllActive = false
         progress = 0f
     }
 
@@ -651,7 +697,7 @@ internal class TaskSwitcherStackView(
                     if (closeAllHighlight) {
                         val hit = up && layout.closeAllRect.contains(adjustX, localY)
                         reset()
-                        if (hit) ctrl.touchHandler.performStackCloseAll()
+                        if (hit) startDismissAll()
                         return true
                     }
                     val target = targetIndex
