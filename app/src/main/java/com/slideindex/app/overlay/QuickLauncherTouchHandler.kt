@@ -21,9 +21,17 @@ internal class QuickLauncherTouchHandler(
     /** 本次手势是否已因位移超过触摸容差而取消长按，避免轻点抖动误触长按。 */
     private var longPressSlopCancelled: Boolean = false
     private var recentsToolbarArmed: QuickLauncherPanelToolbar.ToolbarAction? = null
+    /** 后台应用模式下从面板外按下退回快速启动器后，吞掉本次手势剩余的 MOVE/UP，避免被当成"点面板外"关闭面板。 */
+    private var recentsExitSwipeSwallow: Boolean = false
 
     fun handleTouch(event: MotionEvent, localX: Float, localY: Float): Boolean {
         if (ctrl.quickLauncherExiting) return true
+        if (recentsExitSwipeSwallow) {
+            if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
+                recentsExitSwipeSwallow = false
+            }
+            return true
+        }
         if (ctrl.longPressMenuOpen) {
             return ctrl.handleLongPressMenuTouch(event, localX, localY) { entry ->
                 val action = QuickLauncherSlotAction.parseOverride(entry.actionPayload)
@@ -533,6 +541,14 @@ internal class QuickLauncherTouchHandler(
                     return true
                 }
                 recentsToolbarArmed = null
+                // 返回手势（从屏幕边缘向内划）或面板外触摸：从后台应用退回快速启动器面板，
+                // 不能让事件漏给下层应用（那会变成返回桌面/关掉下面的 App）。
+                if (!panelRect.contains(touchX, localY)) {
+                    recentsExitSwipeSwallow = true
+                    ctrl.setRecentsMode(false)
+                    host.invalidate()
+                    return true
+                }
             }
             MotionEvent.ACTION_MOVE -> {
                 val armed = recentsToolbarArmed

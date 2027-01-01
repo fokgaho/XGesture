@@ -36,7 +36,7 @@ internal class TaskSwitcherStackView(
     private val touch = StackTouch()
 
     private fun cardWidthFor(listWidth: Float): Float =
-        (listWidth * 0.66f).coerceAtMost(listWidth - host.dp(24f)).coerceAtLeast(host.dp(72f))
+        (listWidth * 0.54f).coerceAtMost(listWidth - host.dp(24f)).coerceAtLeast(host.dp(64f))
 
     fun layout(panel: RectF, topInset: Float): TaskSwitcherPanelLayout {
         val listTop = panel.top + topInset
@@ -45,9 +45,13 @@ internal class TaskSwitcherStackView(
         val entries = ctrl.recentApps
         val cardWidth = cardWidthFor(listRect.width())
         val step = cardWidth + host.dp(8f)
-        val maxCardHeight = (listRect.height() - host.dp(26f)).coerceAtLeast(host.dp(80f))
-        val cardHeight = minOf(cardWidth * 1.42f, maxCardHeight).coerceAtLeast(host.dp(80f))
-        val cardTop = listRect.centerY() - cardHeight / 2f
+        // 卡片上方留一条标题带：小图标 + 应用名（类似 iOS 后台卡片上方的应用标题）。
+        val headerBand = host.dp(26f)
+        val areaTop = listTop + headerBand
+        val areaHeight = (listRect.bottom - areaTop).coerceAtLeast(host.dp(80f))
+        val maxCardHeight = (areaHeight - host.dp(14f)).coerceAtLeast(host.dp(80f))
+        val cardHeight = minOf(cardWidth * 1.38f, maxCardHeight).coerceAtLeast(host.dp(80f))
+        val cardTop = areaTop + (areaHeight - cardHeight) / 2f
         val maxScroll = if (entries.size > 1) (entries.size - 1) * step else 0f
         scrollOffset = scrollOffset.coerceIn(0f, maxScroll)
         // iPhone 后台式：焦点卡水平居中，左右相邻旧卡各露出一截。
@@ -98,7 +102,7 @@ internal class TaskSwitcherStackView(
         private val cardBgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val highlightPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = host.sp(13.5f) }
+        private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = host.sp(12f) }
         private val closeAllPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = host.sp(12.5f)
             textAlign = Paint.Align.CENTER
@@ -236,33 +240,40 @@ internal class TaskSwitcherStackView(
                     canvas.drawRoundRect(cardRect, corner, corner, highlightPaint)
                 }
 
-                val iconSize = minOf(host.dp(64f), cardRect.width() * 0.42f).coerceAtLeast(host.dp(32f))
+                val iconSize = minOf(host.dp(56f), cardRect.width() * 0.46f).coerceAtLeast(host.dp(30f))
                 iconRect.set(
                     cardRect.centerX() - iconSize / 2f,
-                    cardRect.top + cardRect.height() * 0.43f - iconSize / 2f,
+                    cardRect.centerY() - iconSize / 2f,
                     cardRect.centerX() + iconSize / 2f,
-                    cardRect.top + cardRect.height() * 0.43f + iconSize / 2f,
+                    cardRect.centerY() + iconSize / 2f,
                 )
                 if (bitmap != null && !bitmap.isRecycled) {
                     IconMaskDraw.draw(canvas, bitmap, iconRect, host.settings().globalIconShape, iconPaint)
                 }
 
-                val maxLabelW = cardRect.width() - host.dp(12f)
+                if (entry.isLocked) {
+                    drawLockBadge(canvas, cardRect, theme, totalAlpha)
+                }
+
+                // 卡片上方标题：小图标 + 应用名（左侧对齐卡片，长名跑马灯）。
                 val label = entry.app.label.orEmpty()
-                labelRect.set(
-                    cardRect.centerX() - maxLabelW / 2f,
-                    cardRect.top + cardRect.height() * 0.76f - host.sp(7f),
-                    cardRect.centerX() + maxLabelW / 2f,
-                    cardRect.top + cardRect.height() * 0.76f + host.sp(7f),
-                )
+                val headerCenterY = cardRect.top - host.dp(13f)
+                val hIcon = host.dp(16f)
+                val hIconLeft = cardRect.left + host.dp(2f)
+                if (bitmap != null && !bitmap.isRecycled) {
+                    iconRect.set(hIconLeft, headerCenterY - hIcon / 2f, hIconLeft + hIcon, headerCenterY + hIcon / 2f)
+                    IconMaskDraw.draw(canvas, bitmap, iconRect, host.settings().globalIconShape, iconPaint)
+                }
+                val nameX = hIconLeft + hIcon + host.dp(5f)
+                val maxLabelW = (cardRect.right - host.dp(4f) - nameX).coerceAtLeast(host.dp(16f))
+                labelRect.set(nameX, headerCenterY - host.sp(9f), nameX + maxLabelW, headerCenterY + host.sp(9f))
                 labelPaint.color = theme.textPrimary
                 labelPaint.alpha = totalAlpha
                 labelPaint.textAlign = Paint.Align.LEFT
-                val baseline = labelRect.centerY() - (labelPaint.descent() + labelPaint.ascent()) / 2f
+                val baseline = headerCenterY - (labelPaint.descent() + labelPaint.ascent()) / 2f
                 val textWidth = labelPaint.measureText(label)
                 if (textWidth <= maxLabelW) {
-                    labelPaint.textAlign = Paint.Align.CENTER
-                    canvas.drawText(label, cardRect.centerX(), baseline, labelPaint)
+                    canvas.drawText(label, nameX, baseline, labelPaint)
                 } else {
                     overflow = true
                     val travel = (textWidth - maxLabelW).coerceAtLeast(1f)
@@ -276,10 +287,6 @@ internal class TaskSwitcherStackView(
                     canvas.clipRect(labelRect)
                     canvas.drawText(label, labelRect.left - travel * progress, baseline, labelPaint)
                     canvas.restore()
-                }
-
-                if (entry.isLocked) {
-                    drawLockBadge(canvas, cardRect, theme, totalAlpha)
                 }
             }
             canvas.restore()
