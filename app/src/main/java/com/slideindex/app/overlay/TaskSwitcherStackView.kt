@@ -103,8 +103,10 @@ internal class TaskSwitcherStackView(
             strokeWidth = host.dp(1.5f)
         }
         private val cardRect = RectF()
+        private val shadowRect = RectF()
         private val labelRect = RectF()
         private val iconRect = RectF()
+        private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
         private var marqueeRunnable: Runnable? = null
         private var marqueeStartMs = 0L
@@ -212,6 +214,9 @@ internal class TaskSwitcherStackView(
                 val h = base.height() * focusFactor
                 cardRect.set(cx - w / 2f, cy - h / 2f, cx + w / 2f, cy + h / 2f)
 
+                // 卡片投影：后画的卡片（右侧/焦点）在相邻卡片上叠一层柔和阴影，增强前后层次。
+                drawCardShadow(canvas, cardRect, corner, theme.panelShadow, totalAlpha)
+
                 cardBgPaint.color = theme.cardBackground
                 cardBgPaint.alpha = totalAlpha
                 canvas.drawRoundRect(cardRect, corner, corner, cardBgPaint)
@@ -301,6 +306,33 @@ internal class TaskSwitcherStackView(
                 )
             }
             syncMarquee(overflow)
+        }
+
+        /**
+         * 卡片投影：多层逐渐扩大的圆角矩形叠加，外淡内浓，模拟柔和阴影。
+         * 阴影范围略大于卡片间距，让右侧（后画）卡片的阴影压到左侧相邻卡片边缘。
+         */
+        private fun drawCardShadow(canvas: Canvas, rect: RectF, corner: Float, shadowColor: Int, alpha: Int) {
+            val baseAlpha = (((shadowColor ushr 24) and 0xFF) / 255f).coerceAtLeast(0.24f)
+            if (alpha <= 0) return
+            val layers = 6
+            val maxSpread = host.dp(14f)
+            val maxDy = host.dp(3f)
+            shadowPaint.color = shadowColor
+            for (i in layers downTo 1) {
+                val f = i / layers.toFloat()
+                val spread = maxSpread * f
+                val dy = maxDy * f
+                shadowRect.set(
+                    rect.left - spread,
+                    rect.top - spread * 0.55f + dy,
+                    rect.right + spread,
+                    rect.bottom + spread * 0.85f + dy,
+                )
+                val layerAlpha = baseAlpha * (0.08f + 0.12f * (1f - f)) * (alpha / 255f)
+                shadowPaint.alpha = (layerAlpha * 255f).roundToInt().coerceIn(0, 255)
+                canvas.drawRoundRect(shadowRect, corner + spread * 0.85f, corner + spread * 0.85f, shadowPaint)
+            }
         }
 
         private fun drawLockBadge(canvas: Canvas, rect: RectF, theme: OverlayPanelTheme.Colors, alpha: Int) {
