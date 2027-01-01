@@ -298,44 +298,11 @@ internal class TaskSwitcherTouchHandler(
                             ctrl.taskSwitcherCloseLongPressTriggered = true
                             longPressHandler.toggleLock(closeIndex, packageName, !isLocked)
                         }
-                        !isLocked -> {
-                            host.hapticConfirmLaunch()
-                            val entry = recentEntry
-                            if (entry.taskId > 0) {
-                                ctrl.recentApps.removeAll { it.taskId == entry.taskId }
-                                RecentTasksLoader.removeTaskIds(listOf(entry.taskId))
-                            } else {
-                                ctrl.recentApps.removeAll { it.app.packageName == packageName }
-                                RecentTasksLoader.removePackages(listOf(packageName))
-                            }
-                            TaskSwitcherLockStore.setLocked(host.context, packageName, locked = false)
-                            ctrl.taskSwitcherLayout = null
-                            if (ctrl.recentApps.isEmpty()) {
-                                ctrl.endTaskSwitcherSession()
-                            } else {
-                                host.invalidate()
-                            }
-                            dismissTaskCards(listOf(entry))
-                        }
+                        !isLocked -> closeRecentEntry(closeIndex)
                     }
                 }
             }
-            ctrl.taskSwitcherCloseAllHighlight -> {
-                host.hapticConfirmLaunch()
-                val entries = ctrl.recentApps.filterNot { it.isLocked }
-                val packages = entries.map { it.app.packageName }
-                val dismissed = packages.toSet()
-                ctrl.recentApps.removeAll { it.app.packageName in dismissed }
-                RecentTasksLoader.removePackages(packages)
-                RecentTasksLoader.removeTaskIds(entries.map { it.taskId })
-                ctrl.taskSwitcherLayout = null
-                if (ctrl.recentApps.isEmpty()) {
-                    ctrl.endTaskSwitcherSession()
-                } else {
-                    host.invalidate()
-                }
-                dismissTaskCards(entries)
-            }
+            ctrl.taskSwitcherCloseAllHighlight -> closeAllRecentEntries()
             ctrl.taskSwitcherFreeWindowHighlight >= 0 -> {
                 val app = ctrl.recentApps.getOrNull(ctrl.taskSwitcherFreeWindowHighlight)?.app
                 if (app != null) {
@@ -352,20 +319,87 @@ internal class TaskSwitcherTouchHandler(
                     ctrl.endTaskSwitcherSession()
                 }
             }
-            ctrl.taskSwitcherRowHighlight >= 0 && !ctrl.taskSwitcherRowLongPressTriggered -> {
-                val entry = ctrl.recentApps.getOrNull(ctrl.taskSwitcherRowHighlight)
-                ctrl.endTaskSwitcherSession(runBeforeExit = true) {
-                    entry?.let {
-                        host.hapticConfirmLaunch()
-                        host.actionExecutor().switchToRecentTask(
-                            taskId = it.taskId,
-                            rawIdentifier = it.rawIdentifier,
-                            topComponent = it.topComponent,
-                            packageName = it.app.packageName,
-                            settings = host.settings()
-                        )
-                    }
-                }
+            ctrl.taskSwitcherRowHighlight >= 0 && !ctrl.taskSwitcherRowLongPressTriggered ->
+                launchRecentEntry(ctrl.taskSwitcherRowHighlight)
+        }
+    }
+
+    /** 嵌入横向堆叠卡片共用的关闭/锁定/启动/菜单操作（与纵向任务切换器同一套业务）。 */
+    internal fun performStackClose(index: Int) {
+        val entry = ctrl.recentApps.getOrNull(index) ?: return
+        if (entry.isLocked) return
+        closeRecentEntry(index)
+    }
+
+    internal fun performStackToggleLock(index: Int) {
+        val entry = ctrl.recentApps.getOrNull(index) ?: return
+        longPressHandler.toggleLock(index, entry.app.packageName, !entry.isLocked)
+    }
+
+    internal fun performStackCloseAll() = closeAllRecentEntries()
+
+    internal fun performStackLaunch(index: Int) = launchRecentEntry(index)
+
+    internal fun performStackShowMenu(index: Int) = contextMenuHandler.showContextMenu(index)
+
+    internal fun performStackMenuTouch(
+        event: MotionEvent,
+        localX: Float,
+        localY: Float,
+    ): Boolean = contextMenuHandler.handleContextMenuTouch(event, localX, localY)
+
+    internal fun isStackMenuActive(): Boolean = ctrl.taskSwitcherContextMenu != null
+
+    private fun closeRecentEntry(index: Int) {
+        val recentEntry = ctrl.recentApps.getOrNull(index) ?: return
+        val packageName = recentEntry.app.packageName
+        host.hapticConfirmLaunch()
+        if (recentEntry.taskId > 0) {
+            ctrl.recentApps.removeAll { it.taskId == recentEntry.taskId }
+            RecentTasksLoader.removeTaskIds(listOf(recentEntry.taskId))
+        } else {
+            ctrl.recentApps.removeAll { it.app.packageName == packageName }
+            RecentTasksLoader.removePackages(listOf(packageName))
+        }
+        TaskSwitcherLockStore.setLocked(host.context, packageName, locked = false)
+        ctrl.taskSwitcherLayout = null
+        if (ctrl.recentApps.isEmpty()) {
+            ctrl.endTaskSwitcherSession()
+        } else {
+            host.invalidate()
+        }
+        dismissTaskCards(listOf(recentEntry))
+    }
+
+    private fun closeAllRecentEntries() {
+        host.hapticConfirmLaunch()
+        val entries = ctrl.recentApps.filterNot { it.isLocked }
+        val packages = entries.map { it.app.packageName }
+        val dismissed = packages.toSet()
+        ctrl.recentApps.removeAll { it.app.packageName in dismissed }
+        RecentTasksLoader.removePackages(packages)
+        RecentTasksLoader.removeTaskIds(entries.map { it.taskId })
+        ctrl.taskSwitcherLayout = null
+        if (ctrl.recentApps.isEmpty()) {
+            ctrl.endTaskSwitcherSession()
+        } else {
+            host.invalidate()
+        }
+        dismissTaskCards(entries)
+    }
+
+    private fun launchRecentEntry(index: Int) {
+        val entry = ctrl.recentApps.getOrNull(index)
+        ctrl.endTaskSwitcherSession(runBeforeExit = true) {
+            entry?.let {
+                host.hapticConfirmLaunch()
+                host.actionExecutor().switchToRecentTask(
+                    taskId = it.taskId,
+                    rawIdentifier = it.rawIdentifier,
+                    topComponent = it.topComponent,
+                    packageName = it.app.packageName,
+                    settings = host.settings()
+                )
             }
         }
     }

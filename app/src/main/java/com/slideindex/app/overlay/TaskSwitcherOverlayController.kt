@@ -72,8 +72,9 @@ internal class TaskSwitcherOverlayController(
         fun setPanelPresentationFocus(needsFocus: Boolean)
     }
 
-    private val renderer = TaskSwitcherRenderer(host)
-    private val touchHandler = TaskSwitcherTouchHandler(this)
+    internal val renderer = TaskSwitcherRenderer(host)
+    internal val touchHandler = TaskSwitcherTouchHandler(this)
+    internal val stackView = TaskSwitcherStackView(this)
 
     internal var recentApps = mutableListOf<RecentAppEntry>()
     internal var taskSwitcherLayout: TaskSwitcherPanelLayout? = null
@@ -110,6 +111,7 @@ internal class TaskSwitcherOverlayController(
     /** 嵌入模式：非空表示正在快速启动器面板矩形内渲染（由快速启动器控制器设置）。 */
     internal var embeddedPanelRect: RectF? = null
     private var embeddedTopInset = 0f
+    internal var embeddedStackTopInset: Float = 0f
     internal var taskSwitcherScrollDragging = false
     internal var taskSwitcherScrollDragStartY = 0f
     internal var taskSwitcherScrollDragStartOffset = 0f
@@ -265,6 +267,8 @@ internal class TaskSwitcherOverlayController(
         if (embeddedPanelRect == null) return
         embeddedPanelRect = null
         embeddedTopInset = 0f
+        embeddedStackTopInset = 0f
+        stackView.cancel()
         taskSwitcherLoadGeneration++
         taskSwitcherLayout = null
         touchHandler.clearTaskSwitcherPickHighlights()
@@ -284,16 +288,18 @@ internal class TaskSwitcherOverlayController(
         if (embeddedPanelRect == null || embeddedPanelRect != panelRect || embeddedTopInset != topInset) {
             embeddedPanelRect = RectF(panelRect)
             embeddedTopInset = topInset
+            embeddedStackTopInset = topInset
             taskSwitcherLayout = null
         }
-        val layout = computeTaskSwitcherLayout()
-        taskSwitcherLayout = layout
-        renderer.drawPanelContent(canvas, layout, taskSwitcherRenderState(), drawBackground = false)
+        // 嵌入快速启动器：横向堆叠卡片（新卡右、旧卡左），独立任务切换器仍走纵向列表。
+        stackView.draw(canvas, panelRect, topInset)
     }
 
-    /** 嵌入模式触摸：复用任务切换器自己的点击/滚动/长按/关闭全部逻辑。 */
-    internal fun handleEmbeddedTouch(event: MotionEvent, localX: Float, localY: Float): Boolean =
-        touchHandler.handleTouch(event, localX, localY)
+    /** 嵌入模式触摸：横向堆叠卡片手势（左右翻卡、上划关闭、下划锁定、点卡切 App、长按菜单）。 */
+    internal fun handleEmbeddedTouch(event: MotionEvent, localX: Float, localY: Float): Boolean {
+        val panel = embeddedPanelRect ?: return false
+        return stackView.handleTouch(event, localX, localY, panel, embeddedStackTopInset)
+    }
 
     /**
      * 根据本次触摸事件更新触控光标，返回给命中测试用的 raw local 坐标。
