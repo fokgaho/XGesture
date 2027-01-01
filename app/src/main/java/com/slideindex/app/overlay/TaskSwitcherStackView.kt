@@ -122,9 +122,13 @@ internal class TaskSwitcherStackView(
 
     private data class CardPose(val left: Float, val scale: Float, val alpha: Float, val dy: Float)
 
-    /** 层级透明度：焦点 1.0；滑向右边缘（r 0→-1）时随第二张前进线性递减到 0；往左侧下层渐隐（左1 0.55、左2 0.35）。 */
+    /** 层级透明度：焦点 1.0；右滑退出全程不透明、到右缘最后一刻消失；往左侧下层渐隐（左1 0.55、左2 0.35）。 */
     private fun alphaFor(r: Float): Float = when {
-        r < 0f -> (r + 1f).coerceIn(0f, 1f)
+        // 右滑退出：全程保持不透明滑到面板右缘，只在最后 6% 行程（准备下置前）一次性消失。
+        r < 0f -> {
+            val t = r + 1f
+            if (t >= 0.06f) 1f else (t / 0.06f).coerceIn(0f, 1f)
+        }
         r < 1f -> 1f + (0.55f - 1f) * r.coerceIn(0f, 1f)
         r < 2f -> 0.55f + (0.35f - 0.55f) * (r - 1f).coerceIn(0f, 1f)
         else -> 0.35f * ((2.55f - r) / 0.55f).coerceIn(0f, 1f)
@@ -597,15 +601,10 @@ internal class TaskSwitcherStackView(
             val d = host.dp(22f) * (rect.width() / host.dp(132f)).coerceIn(0.75f, 1f)
             val cx = rect.left + host.dp(8f) + d / 2f
             val cy = rect.top + host.dp(8f) + d / 2f
-            // 与快速启动器工具栏按钮同款半透明玻璃圆底 + 白色锁图标（不再是灰底蓝锁）。
-            lockBgPaint.color = if (isDark) Color.argb(40, 255, 255, 255) else Color.argb(22, 0, 0, 0)
-            lockBgPaint.alpha = alpha
-            canvas.drawCircle(cx, cy, d / 2f, lockBgPaint)
-            lockBorderPaint.color = if (isDark) Color.argb(35, 255, 255, 255) else Color.argb(16, 0, 0, 0)
-            lockBorderPaint.strokeWidth = host.dp(0.75f)
-            lockBorderPaint.alpha = alpha
-            canvas.drawCircle(cx, cy, d / 2f, lockBorderPaint)
+            // 透明底：不画任何圆底/描边，仅白色锁形图标，带轻微投影保证浅色壁纸上可读。
             lockPaint.color = Color.WHITE
+            lockPaint.alpha = alpha
+            lockPaint.setShadowLayer(host.dp(1.5f), 0f, host.dp(0.5f), Color.argb(140, 0, 0, 0))
             lockPaint.alpha = alpha
             val k = d / host.dp(22f)
             val bw = host.dp(7f) * k
