@@ -9,7 +9,6 @@ import android.graphics.RectF
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.animation.DecelerateInterpolator
-import android.view.animation.OvershootInterpolator
 import com.slideindex.app.R
 import com.slideindex.app.overlay.layout.TaskSwitcherPanelLayout
 import com.slideindex.app.overlay.layout.TaskSwitcherRowEntry
@@ -137,8 +136,9 @@ internal class TaskSwitcherStackView(
             animOffsetY = fromY
             animAlpha = 1f
             val a = ValueAnimator.ofFloat(fromY, toY)
-            a.duration = if (dismiss) 220L else 280L
-            a.interpolator = if (dismiss) DecelerateInterpolator() else OvershootInterpolator(1.1f)
+            // 上划飞出：220ms 减速；下划回弹：单程平滑归位（不回弹过冲），避免来回跳两下。
+            a.duration = if (dismiss) 220L else 320L
+            a.interpolator = if (dismiss) DecelerateInterpolator() else DecelerateInterpolator(1.6f)
             a.addUpdateListener { anim ->
                 animOffsetY = anim.animatedValue as Float
                 if (dismiss) {
