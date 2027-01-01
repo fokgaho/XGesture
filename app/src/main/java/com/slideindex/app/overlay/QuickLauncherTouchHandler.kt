@@ -18,6 +18,8 @@ internal class QuickLauncherTouchHandler(
     private var swipeStartX: Float = 0f
     private var swipeStartY: Float = 0f
     private var swipeConsumed: Boolean = false
+    /** 本次手势是否已因位移超过触摸容差而取消长按，避免轻点抖动误触长按。 */
+    private var longPressSlopCancelled: Boolean = false
     private var recentsToolbarArmed: QuickLauncherPanelToolbar.ToolbarAction? = null
 
     fun handleTouch(event: MotionEvent, localX: Float, localY: Float): Boolean {
@@ -200,6 +202,7 @@ internal class QuickLauncherTouchHandler(
                     swipeStartGlobalIndex = ctrl.quickLauncherPanelController.itemPageOffset + host.panelGridSession().highlightedIndex
                     swipeStartX = localX
                     swipeStartY = localY
+                    longPressSlopCancelled = false
                 } else {
                     // 空白处（没有任何格子被高亮）：起长按计时。到点进编辑态，
                     // 短按松手仍是原来的"关闭面板"（见 ACTION_UP 分支）。
@@ -209,6 +212,17 @@ internal class QuickLauncherTouchHandler(
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
+                // 触摸容差位移后取消长按计时：单击时手指轻微漂移不再被判成长按
+                // （上划/下划槽仍按各自 24dp 阈值独立判定）。
+                if (!longPressSlopCancelled && swipeStartGlobalIndex >= 0) {
+                    val dx = localX - swipeStartX
+                    val dy = localY - swipeStartY
+                    val slop = host.dp(8f)
+                    if (dx * dx + dy * dy > slop * slop) {
+                        longPressSlopCancelled = true
+                        pickResolver.cancelLongPress()
+                    }
+                }
                 // 图标上划/下划：只有配置了该方向槽位才拦截，且必须早于横滑翻页方向锁；
                 // 未配置时完全沿用原手势（横滑翻页、高亮移动、长按开小窗均不受影响）。
                 if (!swipeConsumed && swipeStartGlobalIndex >= 0 &&

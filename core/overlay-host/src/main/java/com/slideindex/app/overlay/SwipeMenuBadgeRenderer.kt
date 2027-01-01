@@ -10,13 +10,13 @@ import kotlin.math.roundToInt
  * 「上划菜单」角标：左上角小圆 + 向上箭头。
  *
  * 尺寸与 [MacroBadgeRenderer] 等角标一致（直径 max(9dp, 0.27×图标)，白描边），
- * 只把位置移到左上角以避开右上角的「分身黄点」，配色改用 #52E187 绿底 + 深色上箭头。
+ * 只把位置移到左上角以避开右上角的「分身黄点」，配色改用 #52E187 绿底 + 白色上箭头。
  */
 object SwipeMenuBadgeRenderer {
     private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }
     private val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF52E187.toInt() }
     private val arrowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFF0E3321.toInt()
+        color = 0xFFFFFFFF.toInt()
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
