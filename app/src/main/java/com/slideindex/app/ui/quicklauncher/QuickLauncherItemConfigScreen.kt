@@ -386,6 +386,7 @@ fun QuickLauncherItemConfigScreen(
         val currentPayload = when {
             activeMenuIndex >= 0 -> menuItems.getOrNull(activeMenuIndex)?.actionPayload.orEmpty()
             activeSlot == ConfigSlot.CLICK -> clickPayload
+            activeSlot == ConfigSlot.DOUBLE_CLICK -> doubleClickPayload
             else -> swipeDownPayload
         }
         val currentAction = if (currentPayload.isNotBlank()) {
