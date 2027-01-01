@@ -399,19 +399,19 @@ internal class QuickLauncherOverlayController(
     internal val folderRect = RectF()
     /** Global child index in [folderSubPanelItems] to cell bounds on the current folder page. */
     internal val folderCellBounds = mutableListOf<Pair<Int, RectF>>()
-    // 长按图标弹出的快捷菜单（主面板与文件夹共用一套状态）。
+    // 上划图标弹出的「上划菜单」（主面板与文件夹共用一套状态；字段名沿用旧长按菜单以兼容）。
     internal var longPressMenuOpen: Boolean = false
     internal var longPressMenuEntries: List<QuickLauncherMenuItem> = emptyList()
     internal val longPressMenuRects = mutableListOf<RectF>()
     internal val longPressMenuBounds = RectF()
     internal var longPressMenuFromFolder: Boolean = false
     internal var longPressMenuPlacement: Int = 0
-    /** 菜单打开后的下一次 ACTION_DOWN 才开启选中跟踪；直接触发时本次手势的 MOVE/UP 要吞掉。 */
+    /** 上划菜单打开后的下一次 ACTION_DOWN 才开启选中跟踪；本次上划手势的 MOVE/UP 要吞掉。 */
     private var longPressMenuTouchTracking: Boolean = false
     /** 最近一次触摸的屏幕原始坐标（直接触发长按默认行为时作锚点）。 */
     internal var lastRawTouchX: Float = 0f
     internal var lastRawTouchY: Float = 0f
-    /** 全局「直接触发」下，无长按菜单的格子已立即触发默认长按行为，本次手势余下事件吞掉。 */
+    /** 旧「无菜单直接触发长按」残留标记（长按已恢复默认，保留字段兼容旧状态）。 */
     internal var quickLauncherLongPressImmediateConsumed: Boolean = false
     internal var folderLongPressImmediateConsumed: Boolean = false
     internal val folderCloseButtonBounds = RectF()
@@ -422,6 +422,7 @@ internal class QuickLauncherOverlayController(
     internal var folderLongPressArmed: Boolean = false
     internal var folderLongPressRunnable: Runnable? = null
 
+    /** 打开上划菜单（长按已恢复默认行为；方法名沿用旧名，供主面板与文件夹共用）。 */
     internal fun openLongPressMenu(
         entries: List<QuickLauncherMenuItem>,
         anchor: RectF,
@@ -448,8 +449,8 @@ internal class QuickLauncherOverlayController(
         longPressMenuEntries = emptyList()
         longPressMenuRects.clear()
         longPressMenuBounds.setEmpty()
-        // 清掉触发菜单时残留的格子高亮与按压/长按状态：
-        // 否则关闭后图标仍被选中，且再次在同一格长按不会重新起计时（需松手重来）。
+        // 清掉触发上划菜单时残留的格子高亮与按压/长按状态：
+        // 否则关闭后图标仍被选中，且再次在同一格上划不会重新弹出菜单（需松手重来）。
         host.panelGridSession().clearHighlight()
         touchHandler.pickResolver.cancelLongPress()
         quickLauncherPressIndex = -1

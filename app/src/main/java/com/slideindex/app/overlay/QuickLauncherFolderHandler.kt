@@ -392,6 +392,31 @@ internal class QuickLauncherFolderHandler(
                         } else {
                             QuickLauncherSlotAction.Slot.SWIPE_DOWN
                         }
+                        val menu = if (slot == QuickLauncherSlotAction.Slot.SWIPE_UP) {
+                            child?.effectiveLongPressMenuItems().orEmpty()
+                        } else emptyList()
+                        if (menu.isNotEmpty()) {
+                            val anchor = ctrl.folderCellBounds
+                                .firstOrNull { it.first == swipeStartChildIndex }?.second
+                            if (anchor != null) {
+                                swipeConsumed = true
+                                ctrl.cancelFolderLongPress()
+                                ctrl.folderHighlightLocalIndex = -1
+                                host.hapticTick()
+                                ctrl.openLongPressMenu(
+                                    entries = menu,
+                                    anchor = anchor,
+                                    fromFolder = true,
+                                    placement = if (host.settings().quickLauncherDisplay.longPressMenuAboveIcon) {
+                                        QuickLauncherItem.MENU_PLACEMENT_ABOVE
+                                    } else {
+                                        QuickLauncherItem.MENU_PLACEMENT_BELOW
+                                    },
+                                )
+                                host.invalidate()
+                                return true
+                            }
+                        }
                         val action = child?.let {
                             QuickLauncherSlotAction.parseOverride(
                                 QuickLauncherSlotAction.payloadOf(it, slot),
@@ -741,25 +766,6 @@ internal class QuickLauncherFolderHandler(
             return
         }
         cancelPendingDoubleTap()
-        if (longPress) {
-            val menu = childItem.effectiveLongPressMenuItems()
-            if (menu.isNotEmpty()) {
-                val anchor = ctrl.folderCellBounds.firstOrNull { it.first == hit }?.second
-                if (anchor != null) {
-                    ctrl.openLongPressMenu(
-                        entries = menu,
-                        anchor = anchor,
-                        fromFolder = true,
-                        placement = if (host.settings().quickLauncherDisplay.longPressMenuAboveIcon) {
-                            QuickLauncherItem.MENU_PLACEMENT_ABOVE
-                        } else {
-                            QuickLauncherItem.MENU_PLACEMENT_BELOW
-                        },
-                    )
-                    return
-                }
-            }
-        }
         val overrideAction = if (longPress) {
             null
         } else {

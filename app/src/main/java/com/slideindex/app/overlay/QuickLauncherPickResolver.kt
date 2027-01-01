@@ -225,22 +225,6 @@ internal class QuickLauncherPickResolver(
             return false
         }
         cancelPendingDoubleTap()
-        if (longPress) {
-            val menu = item.effectiveLongPressMenuItems()
-            if (menu.isNotEmpty()) {
-                val anchor = host.panelGridSession().cellBounds
-                    .getOrNull(host.panelGridSession().highlightedIndex)?.second
-                if (anchor != null) {
-                    ctrl.openLongPressMenu(
-                        entries = menu,
-                        anchor = anchor,
-                        fromFolder = false,
-                        placement = item.menuPlacement,
-                    )
-                    return false
-                }
-            }
-        }
         if (!longPress) {
             val overrideAction = QuickLauncherSlotAction.parseOverride(
                 QuickLauncherSlotAction.payloadOf(item, QuickLauncherSlotAction.Slot.CLICK),
@@ -356,56 +340,6 @@ internal class QuickLauncherPickResolver(
             if (host.panelGridSession().highlightedIndex == ctrl.quickLauncherLongPressIndex &&
                 ctrl.quickLauncherLongPressIndex >= 0
             ) {
-                val item = host.panelGridSession().highlightedQuickItem()
-                if (item != null && host.settings().quickLauncherDisplay.longPressMenuImmediate) {
-                    val menu = item.effectiveLongPressMenuItems()
-                    if (menu.isNotEmpty()) {
-                        val anchor = host.panelGridSession().cellBounds
-                            .getOrNull(host.panelGridSession().highlightedIndex)?.second
-                        if (anchor != null) {
-                            ctrl.quickLauncherLongPressArmed = false
-                            ctrl.quickLauncherLongPressIndex = -1
-                            ctrl.quickLauncherLongPressRunnable = null
-                            host.hapticLongThreshold()
-                            ctrl.openLongPressMenu(
-                                entries = menu,
-                                anchor = anchor,
-                                fromFolder = false,
-                                placement = if (host.settings().quickLauncherDisplay.longPressMenuAboveIcon) {
-                                    QuickLauncherItem.MENU_PLACEMENT_ABOVE
-                                } else {
-                                    QuickLauncherItem.MENU_PLACEMENT_BELOW
-                                },
-                            )
-                            return@Runnable
-                        }
-                    } else if (longPressEligible() &&
-                        host.settings().quickLauncherDisplay.longPressDefaultImmediate
-                    ) {
-                        // 没有配置长按菜单的格子：独立全局开关控制到点立即执行默认长按行为（小窗启动）。
-                        ctrl.quickLauncherLongPressArmed = false
-                        ctrl.quickLauncherLongPressIndex = -1
-                        ctrl.quickLauncherLongPressRunnable = null
-                        host.hapticConfirmLaunch()
-                        val launched = host.actionExecutor().launchQuickItem(
-                            item,
-                            host.settings(),
-                            longPressArmed = true,
-                            anchorRawX = ctrl.lastRawTouchX,
-                            anchorRawY = ctrl.lastRawTouchY,
-                            panelSide = host.side(),
-                        )
-                        if (item.type == QuickLauncherItemType.APP ||
-                            item.type == QuickLauncherItemType.SHORTCUT
-                        ) {
-                            ctrl.recordPinnedHiddenByLaunch()
-                        }
-                        ctrl.quickLauncherLaunchEndDeferMs = if (launched) 280L else 0L
-                        ctrl.quickLauncherLongPressImmediateConsumed = true
-                        host.invalidate()
-                        return@Runnable
-                    }
-                }
                 ctrl.quickLauncherLongPressArmed = true
                 host.hapticLongThreshold()
                 host.invalidate()
@@ -417,8 +351,6 @@ internal class QuickLauncherPickResolver(
 
     private fun longPressEligible(): Boolean {
         val item = host.panelGridSession().highlightedQuickItem() ?: return false
-        // 配了长按菜单的格子：长按必须能被识别，不再依赖全局「长按开小窗」是否开启。
-        if (QuickLauncherSlotAction.hasLongPressMenu(item)) return true
         if (item.type != QuickLauncherItemType.APP && item.type != QuickLauncherItemType.SHORTCUT) return false
         return host.settings().freeWindowEnabled && host.settings().resolvedLaunchPolicy().usesLongPress()
     }
@@ -460,14 +392,32 @@ internal class QuickLauncherPickResolver(
     private fun shouldFreezeAnchor(): Boolean =
         host.gestureSession().panelMode() == OverlayPanelMode.QUICK_LAUNCHER
 
-    /** 图标上划/下划触发的覆盖动作；未配置该方向槽位时返回 false。 */
+    /** 上划菜单：上划图标弹出该格配置的动作列表；列表为空时回退旧版单上划动作。 */
     fun performSwipeAction(
         item: com.slideindex.app.launcher.QuickLauncherItem,
         slot: QuickLauncherSlotAction.Slot,
         event: MotionEvent,
         localX: Float,
         localY: Float,
+        anchor: RectF? = null,
     ): Boolean {
+        if (slot == QuickLauncherSlotAction.Slot.SWIPE_UP) {
+            val menu = item.effectiveLongPressMenuItems()
+            if (menu.isNotEmpty() && anchor != null) {
+                host.hapticTick()
+                ctrl.openLongPressMenu(
+                    entries = menu,
+                    anchor = anchor,
+                    fromFolder = false,
+                    placement = if (host.settings().quickLauncherDisplay.longPressMenuAboveIcon) {
+                        QuickLauncherItem.MENU_PLACEMENT_ABOVE
+                    } else {
+                        QuickLauncherItem.MENU_PLACEMENT_BELOW
+                    },
+                )
+                return false
+            }
+        }
         val action = QuickLauncherSlotAction.parseOverride(
             QuickLauncherSlotAction.payloadOf(item, slot),
         )?.let { QuickLauncherSlotAction.applyWindowMode(it, QuickLauncherSlotAction.modeOf(item, slot)) }

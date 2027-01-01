@@ -11,6 +11,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -91,7 +92,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private enum class ConfigSlot {
-    CLICK, SWIPE_UP, SWIPE_DOWN, DOUBLE_CLICK,
+    CLICK, SWIPE_DOWN, DOUBLE_CLICK,
 }
 
 private sealed interface ConfigSubPage {
@@ -129,9 +130,10 @@ private data class SlotDisplay(
 
 /**
  * 快速启动器格子配置页：
- * - 单击 / 上划 / 下划 / 双击：固定单槽（动作 + 窗口模式三档）；
- * - 长按：动态快捷菜单列表（可增减条目、每项自定义名称/动作/窗口模式），长按图标弹出该列表；
- * - 清空某槽后该手势回退到原行为（长按菜单为空时长按沿用全局「长按开小窗」策略）。
+ * - 单击 / 下划 / 双击：固定单槽（动作 + 窗口模式三档）；
+ * - 上划：上划菜单（可增减动作、每项自定义名称/动作/窗口模式），上划图标弹出该列表；
+ * - 长按：保持系统默认行为（全局「长按开小窗」策略），不再承载自定义菜单；
+ * - 清空某槽后该手势回退到原行为（上划菜单为空时上划沿用原手势）。
  */
 @Composable
 fun QuickLauncherItemConfigScreen(
@@ -156,7 +158,7 @@ fun QuickLauncherItemConfigScreen(
 
     var pickingSlot by remember { mutableStateOf<ConfigSlot?>(null) }
     var pickingMenuIndex by remember { mutableIntStateOf(-1) }
-    /** 点「添加菜单项」进入多选模式；编辑已有菜单项或固定槽仍为单选。 */
+    /** 点「添加动作到上划菜单」进入多选模式；编辑已有菜单动作或固定槽仍为单选。 */
     var pickingMenuIsNew by remember { mutableStateOf(false) }
     /** 多选模式统一已选动作（含动作/应用/目录快捷方式与我的直达/预设快捷方式勾选）。 */
     var multiSelectedActions by remember(panelId, globalIndex, childIndex) {
@@ -185,10 +187,6 @@ fun QuickLauncherItemConfigScreen(
     var clickMode by remember(panelId, globalIndex, childIndex) {
         mutableIntStateOf(QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL)
     }
-    var swipeUpPayload by remember(panelId, globalIndex, childIndex) { mutableStateOf("") }
-    var swipeUpMode by remember(panelId, globalIndex, childIndex) {
-        mutableIntStateOf(QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL)
-    }
     var swipeDownPayload by remember(panelId, globalIndex, childIndex) { mutableStateOf("") }
     var swipeDownMode by remember(panelId, globalIndex, childIndex) {
         mutableIntStateOf(QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL)
@@ -203,10 +201,6 @@ fun QuickLauncherItemConfigScreen(
 
     var savedClickPayload by remember(panelId, globalIndex, childIndex) { mutableStateOf("") }
     var savedClickMode by remember(panelId, globalIndex, childIndex) {
-        mutableIntStateOf(QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL)
-    }
-    var savedSwipeUpPayload by remember(panelId, globalIndex, childIndex) { mutableStateOf("") }
-    var savedSwipeUpMode by remember(panelId, globalIndex, childIndex) {
         mutableIntStateOf(QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL)
     }
     var savedSwipeDownPayload by remember(panelId, globalIndex, childIndex) { mutableStateOf("") }
@@ -227,13 +221,6 @@ fun QuickLauncherItemConfigScreen(
         clickMode = current.clickLaunchMode
         savedClickPayload = current.clickActionPayload
         savedClickMode = current.clickLaunchMode
-    }
-    LaunchedEffect(item?.swipeUpActionPayload, item?.swipeUpLaunchMode) {
-        val current = item ?: return@LaunchedEffect
-        swipeUpPayload = current.swipeUpActionPayload
-        swipeUpMode = current.swipeUpLaunchMode
-        savedSwipeUpPayload = current.swipeUpActionPayload
-        savedSwipeUpMode = current.swipeUpLaunchMode
     }
     LaunchedEffect(item?.swipeDownActionPayload, item?.swipeDownLaunchMode) {
         val current = item ?: return@LaunchedEffect
@@ -258,8 +245,6 @@ fun QuickLauncherItemConfigScreen(
 
     val isDirty = clickPayload != savedClickPayload ||
         clickMode != savedClickMode ||
-        swipeUpPayload != savedSwipeUpPayload ||
-        swipeUpMode != savedSwipeUpMode ||
         swipeDownPayload != savedSwipeDownPayload ||
         swipeDownMode != savedSwipeDownMode ||
         doubleClickPayload != savedDoubleClickPayload ||
@@ -278,8 +263,9 @@ fun QuickLauncherItemConfigScreen(
                 menuOffsetYDp = 0,
                 menuPlacement = QuickLauncherItem.MENU_PLACEMENT_ABOVE,
                 menuTriggerImmediate = false,
-                swipeUpActionPayload = swipeUpPayload,
-                swipeUpLaunchMode = swipeUpMode,
+                // 上划手势现在承载「上划菜单」，旧版单上划动作清空（菜单列表为空时上划不拦截）。
+                swipeUpActionPayload = "",
+                swipeUpLaunchMode = QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
                 swipeDownActionPayload = swipeDownPayload,
                 swipeDownLaunchMode = swipeDownMode,
                 doubleClickActionPayload = doubleClickPayload,
@@ -333,7 +319,6 @@ fun QuickLauncherItemConfigScreen(
         } else {
             when (slot) {
                 ConfigSlot.CLICK -> clickPayload = encoded
-                ConfigSlot.SWIPE_UP -> swipeUpPayload = encoded
                 ConfigSlot.SWIPE_DOWN -> swipeDownPayload = encoded
                 ConfigSlot.DOUBLE_CLICK -> doubleClickPayload = encoded
                 null -> Unit
@@ -401,7 +386,6 @@ fun QuickLauncherItemConfigScreen(
         val currentPayload = when {
             activeMenuIndex >= 0 -> menuItems.getOrNull(activeMenuIndex)?.actionPayload.orEmpty()
             activeSlot == ConfigSlot.CLICK -> clickPayload
-            activeSlot == ConfigSlot.SWIPE_UP -> swipeUpPayload
             else -> swipeDownPayload
         }
         val currentAction = if (currentPayload.isNotBlank()) {
@@ -505,6 +489,12 @@ fun QuickLauncherItemConfigScreen(
         return
     }
 
+    /** 每个卡片/条目之间统一留白，避免全部贴在一起。 */
+    fun LazyListScope.spacedItem(key: String, content: @Composable () -> Unit) {
+        item(key = "$key-gap") { Spacer(modifier = Modifier.height(10.dp)) }
+        item(key = key, content = content)
+    }
+
     SettingsLazyScreenScaffold(
         title = stringResource(R.string.quick_launcher_item_title),
         onBack = ::requestExit,
@@ -520,7 +510,7 @@ fun QuickLauncherItemConfigScreen(
         },
     ) {
         if (item == null) {
-            item(key = "missing-item") {
+            spacedItem(key = "missing-item") {
                 CardSegment(isFirst = true, isLast = true) {
                     Text(
                         text = stringResource(R.string.widget_item_not_found),
@@ -533,7 +523,7 @@ fun QuickLauncherItemConfigScreen(
             return@SettingsLazyScreenScaffold
         }
 
-        item(key = "menu-position") {
+        spacedItem(key = "menu-position") {
             CardSegment(isFirst = true, isLast = true) {
                 Column(
                     modifier = Modifier
@@ -557,30 +547,10 @@ fun QuickLauncherItemConfigScreen(
                             )
                         },
                     )
-                    MiuixSwitchRow(
-                        title = stringResource(R.string.quick_launcher_menu_trigger_immediate),
-                        summary = stringResource(R.string.quick_launcher_menu_trigger_immediate_desc),
-                        checked = settings.quickLauncherDisplay.longPressMenuImmediate,
-                        onCheckedChange = { checked ->
-                            viewModel.setQuickLauncherDisplaySettings(
-                                settings.quickLauncherDisplay.copy(longPressMenuImmediate = checked),
-                            )
-                        },
-                    )
-                    MiuixSwitchRow(
-                        title = stringResource(R.string.quick_launcher_default_trigger_immediate),
-                        summary = stringResource(R.string.quick_launcher_default_trigger_immediate_desc),
-                        checked = settings.quickLauncherDisplay.longPressDefaultImmediate,
-                        onCheckedChange = { checked ->
-                            viewModel.setQuickLauncherDisplaySettings(
-                                settings.quickLauncherDisplay.copy(longPressDefaultImmediate = checked),
-                            )
-                        },
-                    )
                 }
             }
         }
-        item(key = "click-slot") {
+        spacedItem(key = "click-slot") {
             SlotCard(
                 sectionTitle = stringResource(R.string.widget_item_click_action),
                 display = resolveSlotDisplay(context, resources, item, clickPayload, isClickSlot = true),
@@ -590,7 +560,7 @@ fun QuickLauncherItemConfigScreen(
                 onWindowModeChange = { clickMode = it },
             )
         }
-        item(key = "long-menu-header") {
+        spacedItem(key = "swipe-menu-header") {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -610,8 +580,35 @@ fun QuickLauncherItemConfigScreen(
                     )
                 }
             }
+            spacedItem(key = "swipe-menu-add") {
+                CardSegment(isFirst = true, isLast = true) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                beginPick(menuIndex = menuItems.size, isNewMenu = true)
+                            }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = stringResource(R.string.quick_launcher_long_menu_add),
+                            tint = MiuixTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.quick_launcher_long_menu_add),
+                            color = MiuixTheme.colorScheme.primary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                }
+            }
             if (menuItems.isEmpty()) {
-                item(key = "long-menu-empty") {
+                spacedItem(key = "swipe-menu-empty") {
                     CardSegment(isFirst = true, isLast = true) {
                         Text(
                             text = stringResource(R.string.quick_launcher_long_menu_empty),
@@ -623,7 +620,7 @@ fun QuickLauncherItemConfigScreen(
                 }
             } else {
                 menuItems.forEachIndexed { index, entry ->
-                    item(key = "long-menu-$index") {
+                    spacedItem(key = "swipe-menu-$index") {
                         MenuItemCard(
                             index = index,
                             entry = entry,
@@ -670,44 +667,7 @@ fun QuickLauncherItemConfigScreen(
                     }
                 }
             }
-            item(key = "long-menu-add") {
-                CardSegment(isFirst = true, isLast = true) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                beginPick(menuIndex = menuItems.size, isNewMenu = true)
-                            }
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Add,
-                            contentDescription = stringResource(R.string.quick_launcher_long_menu_add),
-                            tint = MiuixTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Text(
-                            text = stringResource(R.string.quick_launcher_long_menu_add),
-                            color = MiuixTheme.colorScheme.primary,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
-                }
-            }
-        item(key = "swipe-up-slot") {
-            SlotCard(
-                sectionTitle = stringResource(R.string.quick_launcher_swipe_up_action),
-                display = resolveSlotDisplay(context, resources, item, swipeUpPayload, isClickSlot = false),
-                emptyHint = stringResource(R.string.quick_launcher_swipe_up_empty_hint),
-                windowMode = swipeUpMode,
-                onPickAction = { beginPick(slot = ConfigSlot.SWIPE_UP) },
-                onWindowModeChange = { swipeUpMode = it },
-            )
-        }
-        item(key = "swipe-down-slot") {
+        spacedItem(key = "swipe-down-slot") {
             SlotCard(
                 sectionTitle = stringResource(R.string.quick_launcher_swipe_down_action),
                 display = resolveSlotDisplay(context, resources, item, swipeDownPayload, isClickSlot = false),
@@ -717,7 +677,7 @@ fun QuickLauncherItemConfigScreen(
                 onWindowModeChange = { swipeDownMode = it },
             )
         }
-        item(key = "double-click-slot") {
+        spacedItem(key = "double-click-slot") {
             SlotCard(
                 sectionTitle = stringResource(R.string.quick_launcher_double_click_action),
                 display = resolveSlotDisplay(context, resources, item, doubleClickPayload, isClickSlot = false),
@@ -727,7 +687,7 @@ fun QuickLauncherItemConfigScreen(
                 onWindowModeChange = { doubleClickMode = it },
             )
         }
-        item(key = "bottom-safe-spacer") { Spacer(modifier = Modifier.height(84.dp)) }
+        spacedItem(key = "bottom-safe-spacer") { Spacer(modifier = Modifier.height(84.dp)) }
     }
 
     MiuixAdaptiveDialog(

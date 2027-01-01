@@ -77,13 +77,13 @@ data class QuickLauncherItem(
     /** 旧版单长按动作负载（兼容旧数据；新数据用 [longPressMenuItems]）。 */
     val longPressActionPayload: String = "",
     val longPressLaunchMode: Int = LAUNCH_MODE_FOLLOW_GLOBAL,
-    /** 长按弹出的快捷菜单列表；空列表且旧字段为空时沿用全局长按策略。 */
+    /** 上划弹出的快捷菜单列表（字段名沿用旧长按菜单以兼容备份）；空列表时上划沿用原手势。 */
     val longPressMenuItems: List<QuickLauncherMenuItem> = emptyList(),
-    /** 长按菜单相对图标位置的左右偏移（dp，正数向右）。 */
+    /** 上划菜单相对图标位置的左右偏移（dp，正数向右；旧字段）。 */
     val menuOffsetXDp: Int = 0,
-    /** 长按菜单相对图标位置的上下偏移（dp，正数向下；旧字段，已改用 [menuPlacement]）。 */
+    /** 上划菜单相对图标位置的上下偏移（dp，正数向下；旧字段，已改用 [menuPlacement]）。 */
     val menuOffsetYDp: Int = 0,
-    /** 长按菜单弹出方向：0 = 图标上方，1 = 图标下方。 */
+    /** 上划菜单弹出方向：0 = 图标上方，1 = 图标下方。 */
     val menuPlacement: Int = MENU_PLACEMENT_ABOVE,
     /** 长按菜单触发方式：false = 松手触发（默认），true = 达到长按时长立即触发。 */
     val menuTriggerImmediate: Boolean = false,
@@ -134,20 +134,8 @@ data class QuickLauncherItem(
     fun withFolderLabel(newLabel: String): QuickLauncherItem =
         copy(label = newLabel)
 
-    /** 生效的长按菜单：新列表优先，旧版单长按动作自动折算成一项。 */
-    fun effectiveLongPressMenuItems(): List<QuickLauncherMenuItem> {
-        if (longPressMenuItems.isNotEmpty()) return longPressMenuItems
-        if (longPressActionPayload.isNotBlank()) {
-            return listOf(
-                QuickLauncherMenuItem(
-                    label = "",
-                    actionPayload = longPressActionPayload,
-                    launchMode = longPressLaunchMode,
-                )
-            )
-        }
-        return emptyList()
-    }
+    /** 生效的上划菜单列表（旧版单长按动作不再折算，长按已恢复默认行为）。 */
+    fun effectiveLongPressMenuItems(): List<QuickLauncherMenuItem> = longPressMenuItems
 
     /** 只更新覆盖槽；其余字段（含蜂窝坐标与文件夹 payload）保持不变。 */
     fun withSlotConfig(
