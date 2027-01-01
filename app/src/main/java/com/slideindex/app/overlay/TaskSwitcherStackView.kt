@@ -743,12 +743,8 @@ internal class TaskSwitcherStackView(
                             }
                         }
                         up -> {
-                            if (target != focusIndex) {
-                                // 点后卡：它放大并移到最右焦点位，原焦点卡向右滑出消失。
-                                animateProgressTo(target.toFloat(), animated = true)
-                            } else {
-                                ctrl.touchHandler.performStackLaunch(target)
-                            }
+                            // 点任意一张卡片（包括底层/后卡）都直接切进对应 App。
+                            ctrl.touchHandler.performStackLaunch(target)
                         }
                     }
                     return true
