@@ -193,7 +193,6 @@ internal class TaskSwitcherStackView(
 
                 val distance = (focusRight - base.right) / step
                 val focusFactor = (1f - distance * 0.07f).coerceIn(0.88f, 1f)
-                val depthAlpha = (1f - distance * 0.14f).coerceIn(0.65f, 1f)
                 val yOffset = when {
                     animIndex == index -> animOffsetY
                     touch.activeVerticalIndex == index -> touch.verticalOffsetY
@@ -205,7 +204,8 @@ internal class TaskSwitcherStackView(
                         (1f - abs(touch.verticalOffsetY) / base.height().coerceAtLeast(1f) * 0.6f).coerceIn(0.3f, 1f)
                     else -> 1f
                 }
-                val totalAlpha = (255f * depthAlpha * alphaScale).roundToInt().coerceIn(0, 255)
+                // 卡片完全不透明，避免透出下层内容；只在上划关闭动画中淡出。
+                val totalAlpha = (255f * alphaScale).roundToInt().coerceIn(0, 255)
                 val cx = base.centerX()
                 val cy = base.centerY() + yOffset
                 val w = base.width() * focusFactor
