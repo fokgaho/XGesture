@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.os.SystemClock
 import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.animation.DecelerateInterpolator
 import com.slideindex.app.R
 import com.slideindex.app.overlay.layout.TaskSwitcherPanelLayout
@@ -134,6 +135,35 @@ internal class TaskSwitcherStackView(
         a.start()
     }
 
+    /** 横划惯性：松手后按速度继续滑行并减速停下（不吸附，可停在任意位置）。 */
+    fun flingProgress(velocityX: Float) {
+        val step = cardStep().coerceAtLeast(1f)
+        val maxIndex = (ctrl.recentApps.size - 1).coerceAtLeast(0).toFloat()
+        // progress 速度 = vx / step；取 0.16s 等效减速时长，限幅 4 张卡。
+        val delta = (velocityX / step * 0.16f).coerceIn(-4f, 4f)
+        val target = (progress + delta).coerceIn(0f, maxIndex)
+        if (abs(target - progress) < 0.02f) return
+        progressAnimator?.cancel()
+        progressAnimator = null
+        val from = progress
+        val a = ValueAnimator.ofFloat(from, target)
+        a.duration = (220f + 60f * abs(target - from)).toLong().coerceIn(220L, 460L)
+        a.interpolator = DecelerateInterpolator(2.2f)
+        a.addUpdateListener { anim ->
+            progress = anim.animatedValue as Float
+            host.invalidate()
+        }
+        a.addListener(object : AnimatorListenerAdapter() {
+            override fun onAnimationEnd(animation: Animator) {
+                progress = target
+                progressAnimator = null
+                host.invalidate()
+            }
+        })
+        progressAnimator = a
+        a.start()
+    }
+
     fun draw(canvas: Canvas, panel: RectF, topInset: Float) {
         val layout = layout(panel, topInset)
         ctrl.taskSwitcherLayout = layout
@@ -219,7 +249,7 @@ internal class TaskSwitcherStackView(
             a.start()
         }
 
-        fun isAnimating(): Boolean = animator?.isRunning == true || progressAnimator?.isRunning == true
+        fun isAnimating(): Boolean = animator?.isRunning == true
 
         fun draw(canvas: Canvas, layout: TaskSwitcherPanelLayout) {
             val theme = OverlayPanelTheme.colors(host.context)
@@ -288,48 +318,53 @@ internal class TaskSwitcherStackView(
                 }
 
                 val bitmap = runCatching { host.iconFor(entry.app) }.getOrNull()
+                // 面板过矮（卡片太矮）时隐藏应用名，图标改为垂直居中。
+                val showLabel = cardRect.height() >= host.dp(170f)
                 val iconSize = minOf(host.dp(68f), cardRect.width() * 0.40f).coerceAtLeast(host.dp(26f))
+                val iconCenterFactor = if (showLabel) 0.44f else 0.5f
                 iconRect.set(
                     cardRect.centerX() - iconSize / 2f,
-                    cardRect.top + cardRect.height() * 0.44f - iconSize / 2f,
+                    cardRect.top + cardRect.height() * iconCenterFactor - iconSize / 2f,
                     cardRect.centerX() + iconSize / 2f,
-                    cardRect.top + cardRect.height() * 0.44f + iconSize / 2f,
+                    cardRect.top + cardRect.height() * iconCenterFactor + iconSize / 2f,
                 )
                 if (bitmap != null && !bitmap.isRecycled) {
                     IconMaskDraw.draw(canvas, bitmap, iconRect, host.settings().globalIconShape, iconPaint)
                 }
 
-                // 卡片内应用名（图标下方居中，长名慢速跑马灯）。
-                val label = entry.app.label.orEmpty()
-                val maxLabelW = cardRect.width() - host.dp(18f)
-                val labelCenterY = cardRect.top + cardRect.height() * 0.62f
-                labelRect.set(
-                    cardRect.centerX() - maxLabelW / 2f,
-                    labelCenterY - host.sp(9f),
-                    cardRect.centerX() + maxLabelW / 2f,
-                    labelCenterY + host.sp(9f),
-                )
-                labelPaint.color = theme.textPrimary
-                labelPaint.alpha = totalAlpha
-                labelPaint.textAlign = Paint.Align.LEFT
-                val baseline = labelCenterY - (labelPaint.descent() + labelPaint.ascent()) / 2f
-                val textWidth = labelPaint.measureText(label)
-                if (textWidth <= maxLabelW) {
-                    labelPaint.textAlign = Paint.Align.CENTER
-                    canvas.drawText(label, cardRect.centerX(), baseline, labelPaint)
-                } else {
-                    overflow = true
-                    val travel = (textWidth - maxLabelW).coerceAtLeast(1f)
-                    // 滚动速度放慢：约 40ms/px，且单程不少于 1.6s，两端停顿 1.6s。
-                    val oneWay = maxOf(travel.toLong() * 40L, 1600L)
-                    val cycle = 2L * oneWay
-                    val phase = ((SystemClock.uptimeMillis() - marqueeStartMs - 1600L).coerceAtLeast(0L) % cycle)
-                    val f = phase / oneWay.toFloat()
-                    val prog = if (f <= 1f) f else 2f - f
-                    canvas.save()
-                    canvas.clipRect(labelRect)
-                    canvas.drawText(label, labelRect.left - travel * prog, baseline, labelPaint)
-                    canvas.restore()
+                // 卡片内应用名（图标下方居中，长名慢速跑马灯）；面板过矮时隐藏。
+                if (showLabel) {
+                    val label = entry.app.label.orEmpty()
+                    val maxLabelW = cardRect.width() - host.dp(18f)
+                    val labelCenterY = cardRect.top + cardRect.height() * 0.62f
+                    labelRect.set(
+                        cardRect.centerX() - maxLabelW / 2f,
+                        labelCenterY - host.sp(9f),
+                        cardRect.centerX() + maxLabelW / 2f,
+                        labelCenterY + host.sp(9f),
+                    )
+                    labelPaint.color = theme.textPrimary
+                    labelPaint.alpha = totalAlpha
+                    labelPaint.textAlign = Paint.Align.LEFT
+                    val baseline = labelCenterY - (labelPaint.descent() + labelPaint.ascent()) / 2f
+                    val textWidth = labelPaint.measureText(label)
+                    if (textWidth <= maxLabelW) {
+                        labelPaint.textAlign = Paint.Align.CENTER
+                        canvas.drawText(label, cardRect.centerX(), baseline, labelPaint)
+                    } else {
+                        overflow = true
+                        val travel = (textWidth - maxLabelW).coerceAtLeast(1f)
+                        // 滚动速度放慢：约 40ms/px，且单程不少于 1.6s，两端停顿 1.6s。
+                        val oneWay = maxOf(travel.toLong() * 40L, 1600L)
+                        val cycle = 2L * oneWay
+                        val phase = ((SystemClock.uptimeMillis() - marqueeStartMs - 1600L).coerceAtLeast(0L) % cycle)
+                        val f = phase / oneWay.toFloat()
+                        val prog = if (f <= 1f) f else 2f - f
+                        canvas.save()
+                        canvas.clipRect(labelRect)
+                        canvas.drawText(label, labelRect.left - travel * prog, baseline, labelPaint)
+                        canvas.restore()
+                    }
                 }
 
                 if (entry.isLocked) {
@@ -465,6 +500,7 @@ internal class TaskSwitcherStackView(
         private var verticalDir: Int = 0
         private var longPressFired: Boolean = false
         private var longPressRunnable: Runnable? = null
+        private var velocityTracker: VelocityTracker? = null
 
         fun handle(event: MotionEvent, localX: Float, localY: Float, panel: RectF, topInset: Float): Boolean {
             val layout = layout(panel, topInset)
@@ -483,6 +519,9 @@ internal class TaskSwitcherStackView(
 
             when (action) {
                 MotionEvent.ACTION_DOWN -> {
+                    // 惯性滑行中按下：立即停住，交由手指接管。
+                    progressAnimator?.cancel()
+                    progressAnimator = null
                     if (layout.closeAllRect.contains(adjustX, localY)) {
                         closeAllHighlight = true
                         targetIndex = -1
@@ -502,11 +541,14 @@ internal class TaskSwitcherStackView(
                     verticalOffsetY = 0f
                     ctrl.lastTaskSwitcherTouchX = localX
                     ctrl.lastTaskSwitcherTouchY = localY
+                    velocityTracker?.recycle()
+                    velocityTracker = VelocityTracker.obtain().also { it.addMovement(event) }
                     if (targetIndex >= 0) scheduleLongPress()
                     host.invalidate()
                     return targetIndex >= 0
                 }
                 MotionEvent.ACTION_MOVE -> {
+                    velocityTracker?.addMovement(event)
                     val dx = adjustX - downX
                     val dy = localY - downY
                     if (axis == 0) {
@@ -523,28 +565,32 @@ internal class TaskSwitcherStackView(
                         progress = (downProgress + dx / step).coerceIn(0f, maxIndex)
                         host.invalidate()
                     } else if (axis == 2 && targetIndex >= 0) {
-                        if (targetIndex != focusIndex) {
-                            // 只允许对焦点卡做上下划，避免误触后卡。
-                            verticalDir = 0
-                            activeVerticalIndex = -1
-                            verticalOffsetY = 0f
+                        // 露出的卡片都能上下划（上划关闭、下划锁定）。
+                        verticalDir = if (dy < 0) -1 else 1
+                        activeVerticalIndex = targetIndex
+                        highlightIndex = -1
+                        verticalOffsetY = if (dy < 0) {
+                            dy.coerceAtLeast(-layout.rows[targetIndex].rowRect.height())
                         } else {
-                            verticalDir = if (dy < 0) -1 else 1
-                            activeVerticalIndex = targetIndex
-                            highlightIndex = -1
-                            verticalOffsetY = if (dy < 0) {
-                                dy.coerceAtLeast(-layout.rows[targetIndex].rowRect.height())
-                            } else {
-                                (dy * 0.55f).coerceAtMost(host.dp(76f))
-                            }
-                            host.invalidate()
+                            (dy * 0.55f).coerceAtMost(host.dp(76f))
                         }
+                        host.invalidate()
                     }
                     return true
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     cancelLongPress()
                     val up = action == MotionEvent.ACTION_UP
+                    var flingVx = 0f
+                    velocityTracker?.let { vt ->
+                        if (up) {
+                            vt.addMovement(event)
+                            vt.computeCurrentVelocity(1000)
+                            flingVx = vt.xVelocity
+                        }
+                        vt.recycle()
+                    }
+                    velocityTracker = null
                     if (closeAllHighlight) {
                         val hit = up && layout.closeAllRect.contains(adjustX, localY)
                         reset()
@@ -561,15 +607,24 @@ internal class TaskSwitcherStackView(
                     if (wasLongPress) return true
                     when {
                         wasAxis == 1 -> {
-                            // 松手不吸附：停在手指松开的位置（纯线性滑动，可停在任意两张卡之间）。
-                            host.invalidate()
+                            // 松手不吸附：带惯性继续滑行并减速停下，可停在任意两张卡之间。
+                            if (up && abs(flingVx) > host.dp(120f)) {
+                                flingProgress(flingVx)
+                            } else {
+                                host.invalidate()
+                            }
                         }
                         wasAxis == 2 && up -> {
                             val cardH = layout.rows.getOrNull(target)?.rowRect?.height() ?: host.dp(260f)
                             if (dir < 0) {
+                                // 关掉的是焦点右侧（更新）的卡片时，焦点下标要左移一位保持同一张卡。
+                                val closingRightOfFocus = target < progress - 0.001f
                                 renderer.startVerticalAnimation(
                                     target, draggedY, -cardH - host.dp(24f), dismiss = true,
                                 ) {
+                                    if (closingRightOfFocus) {
+                                        progress = (progress - 1f).coerceAtLeast(0f)
+                                    }
                                     ctrl.touchHandler.performStackClose(target)
                                 }
                             } else if (dir > 0) {
@@ -629,6 +684,8 @@ internal class TaskSwitcherStackView(
 
         fun reset() {
             cancelLongPress()
+            velocityTracker?.recycle()
+            velocityTracker = null
             highlightIndex = -1
             closeAllHighlight = false
             targetIndex = -1
