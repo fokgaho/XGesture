@@ -30,16 +30,21 @@ internal class TaskSwitcherStackView(
 ) {
     private val host get() = ctrl.host
 
-    /** 横向滚动量（dp）：0 = 最旧卡贴左，max = 最新卡贴右。 */
-    var scrollOffset: Float = 0f
+    /** 当前最前（置顶、最右）的卡片下标。 */
+    var focusIndex: Int = 0
+    /** 横向拖动时的临时位移（跟手反馈，松手归零并切换焦点）。 */
+    private var dragDx: Float = 0f
 
     private val renderer = StackRenderer()
     private val touch = StackTouch()
 
-    private fun cardWidthFor(listWidth: Float): Float =
-        (listWidth * 0.52f).coerceAtMost(listWidth - host.dp(24f)).coerceAtLeast(host.dp(64f))
+    private val margin: Float get() = host.dp(8f)
 
-    private fun cardStepFor(listWidth: Float): Float = cardWidthFor(listWidth) * 0.62f
+    // 卡宽 = 面板一半 - 边距；步进 = 半张卡宽：右侧前卡完整展示，左侧后卡依次露出半张。
+    private fun cardWidthFor(listWidth: Float): Float =
+        (listWidth * 0.5f - margin).coerceAtLeast(host.dp(64f))
+
+    private fun cardStepFor(listWidth: Float): Float = cardWidthFor(listWidth) * 0.5f
 
     fun layout(panel: RectF, topInset: Float): TaskSwitcherPanelLayout {
         val listTop = panel.top + topInset
@@ -48,16 +53,15 @@ internal class TaskSwitcherStackView(
         val entries = ctrl.recentApps
         val listWidth = listRect.width()
         val cardWidth = cardWidthFor(listWidth)
-        val step = cardWidth * 0.62f
-        val cardHeight = minOf(cardWidth * 1.68f, listRect.height() - host.dp(26f)).coerceAtLeast(host.dp(80f))
+        val step = cardWidth * 0.5f
+        val cardHeight = minOf(cardWidth * 1.72f, listRect.height() - host.dp(24f)).coerceAtLeast(host.dp(80f))
         val cardTop = listRect.top + (listRect.height() - cardHeight) / 2f
         val n = entries.size
-        val contentW = if (n > 0) (n - 1) * step + cardWidth else 0f
-        val maxScroll = (contentW - listWidth).coerceAtLeast(0f)
-        scrollOffset = scrollOffset.coerceIn(0f, maxScroll)
-        // 最新（index 0）在最右，旧任务依次向左；横向重叠 step < cardWidth。
+        focusIndex = focusIndex.coerceIn(0, (n - 1).coerceAtLeast(0))
+        // 前卡（焦点）贴右，后面的卡片依次向左叠放，右侧卡片永远盖住左侧卡片。
+        val rightBase = listRect.right - margin - cardWidth
         val rows = entries.mapIndexed { index, entry ->
-            val left = listRect.left + (n - 1 - index) * step - scrollOffset
+            val left = rightBase - rankOf(index, n) * step + dragDx
             val rect = RectF(left, cardTop, left + cardWidth, cardTop + cardHeight)
             TaskSwitcherRowLayout(
                 entry = TaskSwitcherRowEntry(entry.app.packageName, entry.taskId),
@@ -71,40 +75,22 @@ internal class TaskSwitcherStackView(
             listRect = listRect,
             rows = rows,
             closeAllRect = RectF(panel.left, panel.bottom - footerHeight, panel.right, panel.bottom),
-            scrollOffset = scrollOffset,
-            maxScrollOffset = maxScroll,
+            scrollOffset = 0f,
+            maxScrollOffset = 0f,
             listScrollPeekHeight = 0f,
         )
     }
 
+    /** 叠放层级：焦点卡 0（最右最前），其余卡片依次往左叠在后面（旧卡在前，更新的卡更深）。 */
+    private fun rankOf(index: Int, n: Int): Int {
+        if (index == focusIndex) return 0
+        return if (index > focusIndex) index - focusIndex
+        else (n - 1 - focusIndex) + (focusIndex - index) + 1
+    }
+
     fun cardStep(): Float {
-        val panel = ctrl.embeddedPanelRect ?: return host.dp(90f)
+        val panel = ctrl.embeddedPanelRect ?: return host.dp(66f)
         return cardStepFor(panel.width())
-    }
-
-    /** 第 [index] 张卡居中（或到边时贴边）时的滚动量。 */
-    private fun snapScrollFor(layout: TaskSwitcherPanelLayout, index: Int): Float {
-        val n = layout.rows.size
-        if (n <= 0) return 0f
-        val cardW = layout.rows[0].rowRect.width()
-        val step = cardStep()
-        val target = (n - 1 - index) * step + cardW / 2f - layout.listRect.width() / 2f
-        return target.coerceIn(0f, layout.maxScrollOffset)
-    }
-
-    private fun nearestFocusIndex(layout: TaskSwitcherPanelLayout): Int {
-        val n = layout.rows.size
-        if (n <= 0) return 0
-        var best = 0
-        var bestDist = Float.MAX_VALUE
-        for (i in 0 until n) {
-            val d = abs(scrollOffset - snapScrollFor(layout, i))
-            if (d < bestDist) {
-                bestDist = d
-                best = i
-            }
-        }
-        return best
     }
 
     fun draw(canvas: Canvas, panel: RectF, topInset: Float) {
@@ -120,7 +106,8 @@ internal class TaskSwitcherStackView(
         touch.reset()
         renderer.cancelAnimations()
         renderer.cancelMarquee()
-        scrollOffset = 0f
+        focusIndex = 0
+        dragDx = 0f
     }
 
     private inner class StackRenderer {
@@ -215,9 +202,10 @@ internal class TaskSwitcherStackView(
                 )
             }
 
-            val focusIndex = nearestFocusIndex(layout)
-            // 离焦点越远的卡片越先画，焦点卡最后画置顶；重叠部分由前卡盖住后卡。
-            val drawOrder = layout.rows.indices.sortedByDescending { abs(it - focusIndex) }
+            val n = layout.rows.size
+            val focus = focusIndex.coerceIn(0, (n - 1).coerceAtLeast(0))
+            // 层级：焦点卡（最右）最后画置顶，右侧卡片永远盖住左侧卡片。
+            val drawOrder = layout.rows.indices.sortedByDescending { rankOf(it, n) }
             var overflow = false
             val corner = (layout.rows.firstOrNull()?.rowRect?.width() ?: host.dp(120f)) * 0.10f
 
@@ -428,7 +416,6 @@ internal class TaskSwitcherStackView(
         private var targetIndex: Int = -1
         private var downX: Float = 0f
         private var downY: Float = 0f
-        private var downScroll: Float = 0f
         private var axis: Int = 0
         private var verticalDir: Int = 0
         private var longPressFired: Boolean = false
@@ -462,7 +449,6 @@ internal class TaskSwitcherStackView(
                     highlightIndex = targetIndex
                     downX = adjustX
                     downY = localY
-                    downScroll = scrollOffset
                     axis = 0
                     verticalDir = 0
                     longPressFired = false
@@ -485,11 +471,11 @@ internal class TaskSwitcherStackView(
                         else if (abs(dy) >= lock && abs(dy) >= abs(dx) * 1.25f) axis = 2
                     }
                     if (axis == 1) {
-                        // 卡片 1:1 跟手横向滚动；松手吸附到最近的卡片。
-                        scrollOffset = (downScroll + dx).coerceIn(0f, layout.maxScrollOffset)
+                        // 横向拖动跟手反馈：向左拖把前卡推走（切下一张旧卡），向右拖切回更新的卡。
+                        dragDx = (dx * 0.55f).coerceIn(-host.dp(48f), host.dp(48f))
                         host.invalidate()
                     } else if (axis == 2 && targetIndex >= 0) {
-                        if (targetIndex != nearestFocusIndex(layout)) {
+                        if (targetIndex != focusIndex) {
                             // 只允许对当前前卡做上下划，避免误触邻卡。
                             verticalDir = 0
                             activeVerticalIndex = -1
@@ -522,13 +508,21 @@ internal class TaskSwitcherStackView(
                     val wasAxis = axis
                     val wasLongPress = longPressFired
                     val draggedY = verticalOffsetY
+                    val draggedX = dragDx
+                    dragDx = 0f
                     reset()
                     if (target < 0) return false
                     if (wasLongPress) return true
                     when {
                         wasAxis == 1 -> {
-                            val focus = nearestFocusIndex(layout)
-                            scrollOffset = snapScrollFor(layout, focus)
+                            // 松手：拖过阈值就切换焦点卡（左拖 → 更旧的下一张，右拖 → 更新的上一张）。
+                            val n = layout.rows.size
+                            val threshold = host.dp(20f)
+                            if (draggedX <= -threshold && focusIndex < n - 1) {
+                                focusIndex += 1
+                            } else if (draggedX >= threshold && focusIndex > 0) {
+                                focusIndex -= 1
+                            }
                             host.invalidate()
                         }
                         wasAxis == 2 && up -> {
@@ -547,10 +541,9 @@ internal class TaskSwitcherStackView(
                             }
                         }
                         up -> {
-                            val focus = nearestFocusIndex(layout)
-                            if (target != focus) {
-                                // 点露出的邻卡：把它滚到最前。
-                                scrollOffset = snapScrollFor(layout, target)
+                            if (target != focusIndex) {
+                                // 点露出的后卡：把它提到最前（最右置顶）。
+                                focusIndex = target
                                 host.invalidate()
                             } else {
                                 ctrl.touchHandler.performStackLaunch(target)
@@ -564,10 +557,10 @@ internal class TaskSwitcherStackView(
         }
 
         private fun pickCard(layout: TaskSwitcherPanelLayout, x: Float, y: Float): Int {
-            // 前卡（焦点）优先命中，其次离焦点最近的邻卡。
-            val focus = nearestFocusIndex(layout)
+            // 右侧卡片在更上层，优先命中层级最靠前（rank 最小）的卡片。
+            val n = layout.rows.size
             return layout.rows.indices
-                .sortedBy { abs(it - focus) }
+                .sortedBy { rankOf(it, n) }
                 .firstOrNull { index ->
                     val r = layout.rows[index].rowRect
                     x >= r.left && x <= r.right && y >= r.top && y <= r.bottom &&
