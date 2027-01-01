@@ -437,7 +437,9 @@ internal class TaskSwitcherStackView(
                         else if (abs(dy) >= lock && abs(dy) >= abs(dx) * 1.25f) axis = 2
                     }
                     if (axis == 1) {
-                        scrollOffset = (downScroll - dx).coerceIn(0f, layout.maxScrollOffset)
+                        // 卡片跟手：手指向左划 dx<0 → scrollOffset 减小 → 卡片一起左移；
+                        // 向右划则露出左侧的旧任务。
+                        scrollOffset = (downScroll + dx).coerceIn(0f, layout.maxScrollOffset)
                         host.invalidate()
                     } else if (axis == 2 && targetIndex >= 0) {
                         verticalDir = if (dy < 0) -1 else 1
