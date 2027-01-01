@@ -561,8 +561,8 @@ internal class TaskSwitcherStackView(
                     if (wasLongPress) return true
                     when {
                         wasAxis == 1 -> {
-                            // 松手：吸附到最近的整数焦点（带动画）。
-                            animateProgressTo(progress.roundToInt().toFloat(), animated = true)
+                            // 松手不吸附：停在手指松开的位置（纯线性滑动，可停在任意两张卡之间）。
+                            host.invalidate()
                         }
                         wasAxis == 2 && up -> {
                             val cardH = layout.rows.getOrNull(target)?.rowRect?.height() ?: host.dp(260f)
