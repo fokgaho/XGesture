@@ -1,13 +1,15 @@
 package com.slideindex.app.overlay
 
-import android.animation.DecelerateInterpolator
-import android.animation.OvershootInterpolator
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.os.SystemClock
 import android.view.MotionEvent
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.OvershootInterpolator
 import com.slideindex.app.R
 import com.slideindex.app.overlay.layout.TaskSwitcherPanelLayout
 import com.slideindex.app.overlay.layout.TaskSwitcherRowEntry
@@ -141,13 +143,15 @@ internal class TaskSwitcherStackView(
                 }
                 host.invalidate()
             }
-            a.addListener(onEnd = {
-                animator = null
-                animIndex = -1
-                animOffsetY = 0f
-                animAlpha = 1f
-                onEnd()
-                host.invalidate()
+            a.addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    animator = null
+                    animIndex = -1
+                    animOffsetY = 0f
+                    animAlpha = 1f
+                    onEnd()
+                    host.invalidate()
+                }
             })
             animator = a
             a.start()
