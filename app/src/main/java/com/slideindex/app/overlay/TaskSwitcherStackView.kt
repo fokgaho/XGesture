@@ -275,6 +275,10 @@ internal class TaskSwitcherStackView(
         private val labelRect = RectF()
         private val iconRect = RectF()
         private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        // 只有完整落在内容区内的卡片才用系统磨砂玻璃（不能被 clipRect 框住，所以绝不传越界 bounds）；
+        // 贴边/滑出中的卡片用可裁切的半透明玻璃底，保证直边遮挡划出、不在边缘生成圆角。
+        private val cardGlass = Array(4) { LocalFrostedGlassDrawable { host.overlayView() } }
+        private var glassSlot = 0
 
         private var marqueeRunnable: Runnable? = null
         private var marqueeStartMs = 0L
@@ -354,6 +358,7 @@ internal class TaskSwitcherStackView(
             var overflow = false
             val materialSpec = OverlayMaterialSpec.fromContext(host.context)
             val isDarkTheme = OverlayPanelTheme.isDarkTheme(host.context)
+            glassSlot = 0
 
             canvas.save()
             canvas.clipRect(layout.listRect)
@@ -385,18 +390,32 @@ internal class TaskSwitcherStackView(
                 // 前卡在左下方的后卡上投下阴影，叠放层次更明显。
                 drawCardShadow(canvas, cardRect, corner, theme.panelShadow, totalAlpha)
 
-                // 卡片材质套用快速启动器同款玻璃：半透明 tint + 高光/内描边（canvas 绘制，
-                // 由快速启动器面板统一提供背景模糊）。系统 BackgroundBlurDrawable 不受 clipRect
-                // 裁剪，不能逐卡使用，否则卡片滑出面板时会溢出/压缩。
-                cardBgPaint.color = materialSpec.tintColor(isDarkTheme)
-                cardBgPaint.alpha = totalAlpha
-                canvas.drawRoundRect(cardRect, corner, corner, cardBgPaint)
-                if (totalAlpha >= 250) {
-                    val gloss = OverlayGlassForegroundDrawable(materialSpec, isDarkTheme, corner, host.density())
-                    gloss.bounds = cardRect.run {
-                        android.graphics.Rect(left.toInt(), top.toInt(), right.toInt(), bottom.toInt())
+                // 卡片材质套用快速启动器同款磨砂玻璃：完整在面板内的卡片用真模糊，
+                // 贴边（将被裁切）的卡片退回可裁切半透明玻璃，避免模糊溢出/边缘圆角。
+                val fullyInside = cardRect.left >= layout.listRect.left + 1f &&
+                    cardRect.right <= layout.listRect.right - 1f &&
+                    cardRect.top >= layout.listRect.top + 1f &&
+                    cardRect.bottom <= layout.listRect.bottom - 1f
+                val glassDrawn = fullyInside && glassSlot < cardGlass.size && cardGlass[glassSlot].draw(
+                    canvas = canvas,
+                    bounds = cardRect,
+                    spec = materialSpec,
+                    density = host.density(),
+                    isDark = isDarkTheme,
+                    cornerRadiusPx = corner,
+                    alpha = totalAlpha / 255f,
+                ).also { glassSlot++ }
+                if (!glassDrawn) {
+                    cardBgPaint.color = materialSpec.tintColor(isDarkTheme)
+                    cardBgPaint.alpha = totalAlpha
+                    canvas.drawRoundRect(cardRect, corner, corner, cardBgPaint)
+                    if (totalAlpha >= 250) {
+                        val gloss = OverlayGlassForegroundDrawable(materialSpec, isDarkTheme, corner, host.density())
+                        gloss.bounds = cardRect.run {
+                            android.graphics.Rect(left.toInt(), top.toInt(), right.toInt(), bottom.toInt())
+                        }
+                        gloss.draw(canvas)
                     }
-                    gloss.draw(canvas)
                 }
 
                 if (index == touch.highlightIndex && animIndex < 0) {
@@ -459,6 +478,7 @@ internal class TaskSwitcherStackView(
                 }
             }
             canvas.restore()
+            for (slot in glassSlot until cardGlass.size) cardGlass[slot].clear()
 
             if (touch.closeAllHighlight) {
                 highlightPaint.color = theme.rowHighlight
@@ -571,6 +591,10 @@ internal class TaskSwitcherStackView(
             marqueeRunnable?.let { host.removeCallbacks(it) }
             marqueeRunnable = null
             marqueeActive = false
+        }
+
+        fun clearGlass() {
+            for (slot in cardGlass.indices) cardGlass[slot].clear()
         }
     }
 
@@ -685,7 +709,6 @@ internal class TaskSwitcherStackView(
                         return true
                     }
                     val target = targetIndex
-                    val dir = verticalDir
                     val wasAxis = axis
                     val wasLongPress = longPressFired
                     val draggedY = verticalOffsetY
@@ -703,22 +726,29 @@ internal class TaskSwitcherStackView(
                         }
                         wasAxis == 2 && up -> {
                             val cardH = layout.rows.getOrNull(target)?.rowRect?.height() ?: host.dp(260f)
-                            if (dir < 0) {
-                                // 关掉的是焦点右侧（更新）的卡片时，焦点下标要左移一位保持同一张卡。
-                                val closingRightOfFocus = target < progress - 0.001f
-                                renderer.startVerticalAnimation(
-                                    target, draggedY, -cardH - host.dp(24f), dismiss = true,
-                                ) {
-                                    if (closingRightOfFocus) {
-                                        progress = (progress - 1f).coerceAtLeast(0f)
+                            // 只看松手时的最终位移：先上划再回到原位（或位移不足）只回弹，不关闭也不锁定。
+                            val dismissThreshold = host.dp(48f)
+                            val lockThreshold = host.dp(28f)
+                            when {
+                                draggedY <= -dismissThreshold -> {
+                                    // 关掉的是焦点右侧（更新）的卡片时，焦点下标要左移一位保持同一张卡。
+                                    val closingRightOfFocus = target < progress - 0.001f
+                                    renderer.startVerticalAnimation(
+                                        target, draggedY, -cardH - host.dp(24f), dismiss = true,
+                                    ) {
+                                        if (closingRightOfFocus) {
+                                            progress = (progress - 1f).coerceAtLeast(0f)
+                                        }
+                                        ctrl.touchHandler.performStackClose(target)
                                     }
-                                    ctrl.touchHandler.performStackClose(target)
                                 }
-                            } else if (dir > 0) {
-                                ctrl.touchHandler.performStackToggleLock(target)
-                                renderer.startVerticalAnimation(
-                                    target, draggedY, 0f, dismiss = false,
-                                ) { }
+                                draggedY >= lockThreshold -> {
+                                    ctrl.touchHandler.performStackToggleLock(target)
+                                    renderer.startVerticalAnimation(target, draggedY, 0f, dismiss = false) { }
+                                }
+                                else -> {
+                                    renderer.startVerticalAnimation(target, draggedY, 0f, dismiss = false) { }
+                                }
                             }
                         }
                         up -> {
