@@ -777,6 +777,7 @@ internal class QuickLauncherRenderer(
                 showShortcutBadge = item.showsShortcutBadge(),
                 showShellCommandBadge = item.showsShellCommandBadge(host.settings().shellCommands),
                 showMacroBadge = item.showsMacroBadge(),
+                showSwipeMenuBadge = item.effectiveLongPressMenuItems().isNotEmpty(),
                 toggleState = toggleStateFor(item),
                 isClone = item.isCloneTarget(host.context),
                 longPressArmed = recordCells &&
@@ -969,6 +970,7 @@ internal class QuickLauncherRenderer(
             showShortcutBadge = item.showsShortcutBadge(),
             showShellCommandBadge = item.showsShellCommandBadge(host.settings().shellCommands),
             showMacroBadge = item.showsMacroBadge(),
+            showSwipeMenuBadge = item.effectiveLongPressMenuItems().isNotEmpty(),
             toggleState = toggleStateFor(item),
             isClone = item.isCloneTarget(host.context),
             iconSize = quickLauncherGridIconSize * scale,
@@ -1049,6 +1051,7 @@ internal class QuickLauncherRenderer(
         showShortcutBadge: Boolean = false,
         showShellCommandBadge: Boolean = false,
         showMacroBadge: Boolean = false,
+        showSwipeMenuBadge: Boolean = false,
         toggleState: Boolean? = null,
         isClone: Boolean = false,
         longPressArmed: Boolean = false,
@@ -1145,7 +1148,17 @@ internal class QuickLauncherRenderer(
                 host.dp(1f)
             )
         }
-        if (toggleState != null && com.slideindex.app.overlay.ToggleActionState.isDotEnabled(host.context)) {
+        // 上划菜单角标在左上角（避开右上角分身黄点），与上划菜单角标同位的切换状态点让位。
+        if (showSwipeMenuBadge) {
+            com.slideindex.app.overlay.SwipeMenuBadgeRenderer.draw(
+                canvas,
+                iconCenterX,
+                iconCenterY,
+                iconSize,
+                1f,
+                host.dp(1f),
+            )
+        } else if (toggleState != null && com.slideindex.app.overlay.ToggleActionState.isDotEnabled(host.context)) {
             com.slideindex.app.overlay.drawToggleStateDotTopLeft(
                 canvas, iconCenterX, iconCenterY, iconSize, toggleState, host.dp(1f),
             )
@@ -1389,6 +1402,7 @@ internal class QuickLauncherRenderer(
                 showShortcutBadge = child.showsShortcutBadge(),
                 showShellCommandBadge = child.showsShellCommandBadge(host.settings().shellCommands),
                 showMacroBadge = child.showsMacroBadge(),
+                showSwipeMenuBadge = child.effectiveLongPressMenuItems().isNotEmpty(),
                 toggleState = toggleStateFor(child),
                 isClone = child.isCloneTarget(host.context),
                 longPressArmed = childGlobalIndex == ctrl.folderHighlightLocalIndex && ctrl.folderLongPressArmed,
@@ -1485,6 +1499,7 @@ internal class QuickLauncherRenderer(
             showShortcutBadge = item.showsShortcutBadge(),
             showShellCommandBadge = item.showsShellCommandBadge(host.settings().shellCommands),
             showMacroBadge = item.showsMacroBadge(),
+            showSwipeMenuBadge = item.effectiveLongPressMenuItems().isNotEmpty(),
             toggleState = toggleStateFor(item),
             isClone = item.isCloneTarget(host.context),
             iconSize = quickLauncherGridIconSize * scale,
