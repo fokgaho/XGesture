@@ -22,11 +22,11 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * 嵌入快速启动器的「后台应用」循环扇形卡片：
- * - 焦点卡偏右（右侧留出一条探出位），左侧依次叠两张逐级缩小的小卡，右侧边缘露出下一张的一条；
+ * 嵌入快速启动器的「后台应用」向下叠放循环卡片：
+ * - 焦点卡在最上（最前）完整显示，后面的卡片依次向下错开 30dp 并略微缩小，露出底边层次；
+ * - 所有卡片左右都在面板内（留 8dp 边距），因此每张卡都能用系统实时磨砂，不会边缘裁切发黑；
  * - 整体无限循环滑动（无首尾尽头），跟手线性停靠、带惯性；松手最近的整数卡为当前焦点；
- * - 右侧卡片永远盖住左侧卡片；上划关闭、下划锁定（回原位不锁定）、长按菜单、点任意卡直接切 App；
- * - 完整在面板内的卡片用系统实时磨砂，贴边被裁的卡片用同色系调透玻璃（可被 clipRect 直边裁切）。
+ * - 上划关闭、下划锁定（回原位不锁定）、长按菜单、点任意卡直接切 App。
  */
 internal class TaskSwitcherStackView(
     private val ctrl: TaskSwitcherOverlayController,
@@ -59,10 +59,8 @@ internal class TaskSwitcherStackView(
     private fun cardWidthFor(listWidth: Float): Float =
         (listWidth * 0.58f - margin).coerceAtLeast(host.dp(64f))
 
-    private fun cardStep(): Float {
-        val panel = ctrl.embeddedPanelRect ?: return host.dp(72f)
-        return cardWidthFor(panel.width()) * 0.46f
-    }
+    /** 横向循环切一张卡所需的拖动距离。 */
+    private fun cardStep(): Float = host.dp(76f)
 
     private val itemCount: Int get() = ctrl.recentApps.size.coerceAtLeast(1)
 
@@ -73,104 +71,65 @@ internal class TaskSwitcherStackView(
             return ((progress.roundToInt() % n) + n) % n
         }
 
-    /** 卡片相对当前焦点的循环偏移，范围 [-1, n-1)：0=焦点，-1=右探出，1=左1，2=左2。 */
+    /** 卡片相对当前焦点的有符号循环偏移，范围 [-n/2, n/2)：0=焦点，正=向下叠的后卡。 */
     private fun cyclicOffset(index: Int): Float {
         val n = itemCount
         val raw = index.toFloat() - progress
-        return ((((raw + 1f) % n) + n) % n) - 1f
-    }
-
-    /** [left, scale] 四个槽位，按 offset 连续插值。 */
-    private fun slotGeometry(panel: RectF, topInset: Float): SlotGeometry {
-        val listTop = panel.top + topInset
-        val listBottom = panel.bottom - host.dp(34f)
-        val listRect = RectF(panel.left, listTop, panel.right, listBottom)
-        val cardWidth = cardWidthFor(listRect.width())
-        val cardHeight = minOf(cardWidth * 1.72f, listRect.height() - host.dp(24f)).coerceAtLeast(host.dp(80f))
-        val rightInset = host.dp(32f)
-        val focusLeft = listRect.right - rightInset - cardWidth
-        val peekVisible = host.dp(32f)
-        val peekLeft = (focusLeft + cardWidth) - host.dp(20f) // 被焦点卡盖住左段，右段露出 peekVisible
-        val left1Left = focusLeft - cardWidth * 0.46f
-        val left2Left = focusLeft - cardWidth * 0.85f
-        return SlotGeometry(
-            listRect = listRect,
-            cardWidth = cardWidth,
-            cardHeight = cardHeight,
-            baseCy = listRect.centerY(),
-            peekLeft = peekLeft,
-            focusLeft = focusLeft,
-            left1Left = left1Left,
-            left2Left = left2Left,
-            corner = cardWidth * 0.10f,
-            closeAllRect = RectF(panel.left, panel.bottom - host.dp(34f), panel.right, panel.bottom),
-        )
+        return ((((raw + n / 2f) % n) + n) % n) - n / 2f
     }
 
     private data class SlotGeometry(
         val listRect: RectF,
         val cardWidth: Float,
         val cardHeight: Float,
-        val baseCy: Float,
-        val peekLeft: Float,
-        val focusLeft: Float,
-        val left1Left: Float,
-        val left2Left: Float,
-        val corner: Float,
+        val baseCx: Float,
+        val baseTop: Float,
+        val stepY: Float,
         val closeAllRect: RectF,
     )
 
-    private data class CardPose(val left: Float, val scale: Float, val alpha: Float)
+    private data class CardPose(val top: Float, val scale: Float, val alpha: Float)
 
-    private fun alphaFor(r: Float): Float =
-        if (r <= 2f) 1f else ((2.55f - r) / 0.55f).coerceIn(0f, 1f)
+    private fun alphaFor(rank: Float): Float =
+        if (rank <= 3.1f) 1f else ((3.7f - rank) / 0.6f).coerceIn(0f, 1f)
 
-    private fun poseFor(r: Float, g: SlotGeometry): CardPose {
-        val peek = CardPose(g.peekLeft, 0.90f, 1f)
-        val focus = CardPose(g.focusLeft, 1f, 1f)
-        val left1 = CardPose(g.left1Left, 0.90f, 1f)
-        val left2 = CardPose(g.left2Left, 0.80f, 1f)
-        return when {
-            r < 0f -> {
-                val t = (r + 1f).coerceIn(0f, 1f)
-                CardPose(
-                    peek.left + (focus.left - peek.left) * t,
-                    peek.scale + (focus.scale - peek.scale) * t,
-                    1f,
-                )
-            }
-            r < 1f -> {
-                val t = r.coerceIn(0f, 1f)
-                CardPose(
-                    focus.left + (left1.left - focus.left) * t,
-                    focus.scale + (left1.scale - focus.scale) * t,
-                    1f,
-                )
-            }
-            r < 2f -> {
-                val t = (r - 1f).coerceIn(0f, 1f)
-                CardPose(
-                    left1.left + (left2.left - left1.left) * t,
-                    left1.scale + (left2.scale - left1.scale) * t,
-                    1f,
-                )
-            }
-            else -> {
-                // 更深的卡片淡出隐藏，等待循环绕回右探出位。
-                val fade = ((2.55f - r) / 0.55f).coerceIn(0f, 1f)
-                CardPose(left2.left, left2.scale, fade)
-            }
-        }
+    private fun slotGeometry(panel: RectF, topInset: Float): SlotGeometry {
+        val listTop = panel.top + topInset
+        val footerHeight = host.dp(34f)
+        val listRect = RectF(panel.left, listTop, panel.right, panel.bottom - footerHeight)
+        val stepY = host.dp(30f)
+        val cardWidth = (listRect.width() - margin * 2f).coerceAtLeast(host.dp(72f))
+        val cardHeight = (listRect.height() - margin * 2f - stepY * 3f).coerceAtLeast(host.dp(80f))
+        return SlotGeometry(
+            listRect = listRect,
+            cardWidth = cardWidth,
+            cardHeight = cardHeight,
+            baseCx = listRect.centerX(),
+            baseTop = listTop + margin,
+            stepY = stepY,
+            closeAllRect = RectF(panel.left, panel.bottom - footerHeight, panel.right, panel.bottom),
+        )
+    }
+
+    /** 按 rank（离焦点的层数）连续插值槽位：下移 stepY/层、每层缩 6%，最小 0.76。 */
+    private fun poseFor(rank: Float, g: SlotGeometry): CardPose {
+        val clamped = rank.coerceAtLeast(0f)
+        val base = clamped.toInt().toFloat()
+        val t = clamped - base
+        fun at(r: Float): Pair<Float, Float> = g.baseTop + r * g.stepY to (1f - r * 0.06f).coerceAtLeast(0.76f)
+        val (top0, scale0) = at(base)
+        val (top1, scale1) = at(base + 1f)
+        return CardPose(top0 + (top1 - top0) * t, scale0 + (scale1 - scale0) * t, alphaFor(clamped))
     }
 
     fun layout(panel: RectF, topInset: Float): TaskSwitcherPanelLayout {
         val entries = ctrl.recentApps
         val g = slotGeometry(panel, topInset)
         val rows = entries.mapIndexed { index, entry ->
-            val pose = poseFor(cyclicOffset(index), g)
+            val pose = poseFor(abs(cyclicOffset(index)), g)
             val w = g.cardWidth * pose.scale
             val h = g.cardHeight * pose.scale
-            val rect = RectF(pose.left, g.baseCy - h / 2f, pose.left + w, g.baseCy + h / 2f)
+            val rect = RectF(g.baseCx - w / 2f, pose.top, g.baseCx + w / 2f, pose.top + h)
             TaskSwitcherRowLayout(
                 entry = TaskSwitcherRowEntry(entry.app.packageName, entry.taskId),
                 rowRect = rect,
@@ -261,7 +220,7 @@ internal class TaskSwitcherStackView(
             return
         }
         val g = slotGeometry(ctrl.embeddedPanelRect ?: return, ctrl.embeddedStackTopInset)
-        val pose = poseFor(cyclicOffset(target), g)
+        val pose = poseFor(abs(cyclicOffset(target)), g)
         val cardH = g.cardHeight * pose.scale
         renderer.startVerticalAnimation(target, 0f, -cardH - host.dp(24f), dismiss = true) {
             if (cyclicOffset(target) < -0.001f) progress -= 1f
@@ -397,8 +356,11 @@ internal class TaskSwitcherStackView(
             val tint = cardTint(materialSpec, isDarkTheme)
             glassSlot = 0
             var overflow = false
-            // 右侧焦点卡最后画置顶；离焦点越远越先画。
-            val drawOrder = entries.indices.sortedByDescending { abs(cyclicOffset(it)) }
+            // 焦点卡（rank 0）最后画置顶；下层的后卡先画，同层时正在滑走（offset<0）的卡更靠后。
+            val drawOrder = entries.indices.sortedByDescending { index ->
+                val r = cyclicOffset(index)
+                abs(r) + if (r < 0f) 0.01f else 0f
+            }
 
             canvas.save()
             canvas.clipRect(layout.listRect)
@@ -408,7 +370,7 @@ internal class TaskSwitcherStackView(
                 val base = row.rowRect
                 if (base.width() <= 0f || !RectF.intersects(layout.listRect, base)) continue
                 val r = cyclicOffset(index)
-                val poseAlpha = alphaFor(r)
+                val poseAlpha = alphaFor(abs(r))
                 val alphaScale = poseAlpha * when {
                     animIndex == index -> animAlpha
                     touch.activeVerticalIndex == index && touch.verticalOffsetY < 0f ->
@@ -775,7 +737,7 @@ internal class TaskSwitcherStackView(
         private fun pickCard(layout: TaskSwitcherPanelLayout, x: Float, y: Float): Int {
             // 焦点优先命中，其次离焦点最近的可见卡。
             return layout.rows.indices
-                .sortedBy { abs(cyclicOffset(it)) }
+                .sortedBy { abs(cyclicOffset(it)) + if (cyclicOffset(it) < 0f) 0.01f else 0f }
                 .firstOrNull { index ->
                     val r = layout.rows[index].rowRect
                     r.width() > 0f && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom &&
