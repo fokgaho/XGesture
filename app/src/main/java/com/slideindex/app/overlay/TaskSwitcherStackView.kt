@@ -36,21 +36,26 @@ internal class TaskSwitcherStackView(
     private val renderer = StackRenderer()
     private val touch = StackTouch()
 
+    private fun cardWidthFor(listWidth: Float): Float =
+        (listWidth * 0.66f).coerceAtMost(listWidth - host.dp(24f)).coerceAtLeast(host.dp(72f))
+
     fun layout(panel: RectF, topInset: Float): TaskSwitcherPanelLayout {
         val listTop = panel.top + topInset
-        val footerHeight = host.dp(36f)
+        val footerHeight = host.dp(34f)
         val listRect = RectF(panel.left, listTop, panel.right, panel.bottom - footerHeight)
         val entries = ctrl.recentApps
-        val cardWidth = minOf(host.dp(104f), (listRect.width() - host.dp(20f)).coerceAtLeast(host.dp(72f)))
-        val step = cardWidth + host.dp(10f)
-        val cardHeight = (listRect.height() - host.dp(24f)).coerceAtLeast(host.dp(80f))
+        val cardWidth = cardWidthFor(listRect.width())
+        val step = cardWidth + host.dp(8f)
+        val maxCardHeight = (listRect.height() - host.dp(26f)).coerceAtLeast(host.dp(80f))
+        val cardHeight = minOf(cardWidth * 1.42f, maxCardHeight).coerceAtLeast(host.dp(80f))
         val cardTop = listRect.centerY() - cardHeight / 2f
         val maxScroll = if (entries.size > 1) (entries.size - 1) * step else 0f
         scrollOffset = scrollOffset.coerceIn(0f, maxScroll)
-        val rightBase = listRect.right - host.dp(8f)
+        // iPhone 后台式：焦点卡水平居中，左右相邻旧卡各露出一截。
+        val centerX = listRect.centerX()
         val rows = entries.mapIndexed { index, entry ->
-            val right = rightBase - (index * step - scrollOffset)
-            val rect = RectF(right - cardWidth, cardTop, right, cardTop + cardHeight)
+            val cx = centerX + scrollOffset - index * step
+            val rect = RectF(cx - cardWidth / 2f, cardTop, cx + cardWidth / 2f, cardTop + cardHeight)
             TaskSwitcherRowLayout(
                 entry = TaskSwitcherRowEntry(entry.app.packageName, entry.taskId),
                 rowRect = rect,
@@ -70,9 +75,8 @@ internal class TaskSwitcherStackView(
     }
 
     fun cardStep(): Float {
-        val panel = ctrl.embeddedPanelRect ?: return host.dp(114f)
-        val listWidth = (panel.width() - host.dp(20f)).coerceAtLeast(host.dp(72f))
-        return minOf(host.dp(104f), listWidth) + host.dp(10f)
+        val panel = ctrl.embeddedPanelRect ?: return host.dp(140f)
+        return cardWidthFor(panel.width()) + host.dp(8f)
     }
 
     fun draw(canvas: Canvas, panel: RectF, topInset: Float) {
@@ -97,7 +101,7 @@ internal class TaskSwitcherStackView(
         private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = host.sp(13.5f) }
         private val closeAllPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = host.sp(13f)
+            textSize = host.sp(12.5f)
             textAlign = Paint.Align.CENTER
         }
         private val lockPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -182,12 +186,13 @@ internal class TaskSwitcherStackView(
                 )
             }
 
-            // 从最左（最旧）画到最右（焦点）：滑到前面的卡片放大置顶。
-            val drawOrder = layout.rows.indices.sortedBy { layout.rows[it].rowRect.right }
-            val focusRight = layout.rows.maxOfOrNull { it.rowRect.right } ?: 0f
-            var overflow = false
-            val corner = host.dp(12f)
+            // 离焦点越远的卡片越先画，焦点卡最后画置顶（左右邻卡的阴影都落在焦点卡之下）。
             val step = cardStep().coerceAtLeast(1f)
+            val centerX = layout.listRect.centerX()
+            val focusIndex = scrollOffset / step
+            val drawOrder = layout.rows.indices.sortedByDescending { abs(it - focusIndex) }
+            var overflow = false
+            val corner = (layout.rows.firstOrNull()?.rowRect?.width() ?: host.dp(120f)) * 0.13f
 
             canvas.save()
             canvas.clipRect(layout.listRect)
@@ -197,12 +202,12 @@ internal class TaskSwitcherStackView(
                 val base = row.rowRect
                 if (!RectF.intersects(layout.listRect, base)) continue
 
-                val distance = (focusRight - base.right) / step
-                val focusFactor = (1f - distance * 0.07f).coerceIn(0.88f, 1f)
+                val distance = abs(index - focusIndex)
+                val focusFactor = (1f - distance * 0.06f).coerceIn(0.86f, 1f)
                 val yOffset = when {
                     animIndex == index -> animOffsetY
                     touch.activeVerticalIndex == index -> touch.verticalOffsetY
-                    else -> (1f - focusFactor) * base.height() * 2f
+                    else -> (1f - focusFactor) * base.height() * 1.6f
                 }
                 val alphaScale = when {
                     animIndex == index -> animAlpha
@@ -231,12 +236,12 @@ internal class TaskSwitcherStackView(
                     canvas.drawRoundRect(cardRect, corner, corner, highlightPaint)
                 }
 
-                val iconSize = minOf(host.dp(54f), cardRect.width() - host.dp(24f)).coerceAtLeast(host.dp(32f))
+                val iconSize = minOf(host.dp(64f), cardRect.width() * 0.42f).coerceAtLeast(host.dp(32f))
                 iconRect.set(
                     cardRect.centerX() - iconSize / 2f,
-                    cardRect.top + cardRect.height() * 0.36f - iconSize / 2f,
+                    cardRect.top + cardRect.height() * 0.43f - iconSize / 2f,
                     cardRect.centerX() + iconSize / 2f,
-                    cardRect.top + cardRect.height() * 0.36f + iconSize / 2f,
+                    cardRect.top + cardRect.height() * 0.43f + iconSize / 2f,
                 )
                 if (bitmap != null && !bitmap.isRecycled) {
                     IconMaskDraw.draw(canvas, bitmap, iconRect, host.settings().globalIconShape, iconPaint)
@@ -246,9 +251,9 @@ internal class TaskSwitcherStackView(
                 val label = entry.app.label.orEmpty()
                 labelRect.set(
                     cardRect.centerX() - maxLabelW / 2f,
-                    cardRect.top + cardRect.height() * 0.68f - host.sp(7f),
+                    cardRect.top + cardRect.height() * 0.76f - host.sp(7f),
                     cardRect.centerX() + maxLabelW / 2f,
-                    cardRect.top + cardRect.height() * 0.68f + host.sp(7f),
+                    cardRect.top + cardRect.height() * 0.76f + host.sp(7f),
                 )
                 labelPaint.color = theme.textPrimary
                 labelPaint.alpha = totalAlpha
@@ -261,9 +266,11 @@ internal class TaskSwitcherStackView(
                 } else {
                     overflow = true
                     val travel = (textWidth - maxLabelW).coerceAtLeast(1f)
-                    val cycle = (2L * travel.toLong() * 24L).coerceAtLeast(1L)
-                    val phase = ((SystemClock.uptimeMillis() - marqueeStartMs - 1200L).coerceAtLeast(0L) % cycle)
-                    val f = phase / (travel * 24f)
+                    // 滚动速度放慢：约 40ms/px，且单程不少于 1.6s，两端停顿 1.6s。
+                    val oneWay = maxOf(travel.toLong() * 40L, 1600L)
+                    val cycle = 2L * oneWay
+                    val phase = ((SystemClock.uptimeMillis() - marqueeStartMs - 1600L).coerceAtLeast(0L) % cycle)
+                    val f = phase / oneWay.toFloat()
                     val progress = if (f <= 1f) f else 2f - f
                     canvas.save()
                     canvas.clipRect(labelRect)
@@ -281,7 +288,7 @@ internal class TaskSwitcherStackView(
                 highlightPaint.color = theme.rowHighlight
                 canvas.drawRoundRect(layout.closeAllRect, host.dp(6f), host.dp(6f), highlightPaint)
             }
-            closeAllPaint.color = theme.accent
+            closeAllPaint.color = theme.textMuted
             canvas.drawText(
                 ctx.getString(R.string.task_switcher_close_all),
                 layout.closeAllRect.centerX(),
@@ -320,7 +327,7 @@ internal class TaskSwitcherStackView(
             val baseAlpha = (((shadowColor ushr 24) and 0xFF) / 255f).coerceAtLeast(0.24f)
             if (alpha <= 0) return
             val layers = 6
-            val maxSpread = host.dp(14f)
+            val maxSpread = host.dp(22f)
             val maxDy = host.dp(3f)
             shadowPaint.color = shadowColor
             for (i in layers downTo 1) {
@@ -522,8 +529,9 @@ internal class TaskSwitcherStackView(
         }
 
         private fun pickCard(layout: TaskSwitcherPanelLayout, x: Float, y: Float): Int {
+            val centerX = layout.listRect.centerX()
             return layout.rows.indices
-                .sortedByDescending { layout.rows[it].rowRect.right }
+                .sortedBy { abs(layout.rows[it].rowRect.centerX() - centerX) }
                 .firstOrNull { index ->
                     val r = layout.rows[index].rowRect
                     x >= r.left && x <= r.right && y >= r.top && y <= r.bottom &&
