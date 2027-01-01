@@ -24,6 +24,7 @@ import com.slideindex.app.overlay.OverlayScreenMetrics
 import com.slideindex.app.overlay.PanelSide
 import com.slideindex.app.service.FreeWindowShareProxyActivity
 import com.slideindex.app.settings.FreeWindowMode
+import org.lsposed.hiddenapibypass.HiddenApiBypass
 import kotlin.math.roundToInt
 
 object FreeWindowLauncher {
@@ -41,6 +42,10 @@ object FreeWindowLauncher {
     private const val HUAWEI_FREEFORM_STACK_ID = 2
     private const val MIUI_PORTRAIT_SCALE = 0.7f
     private const val MIUI_LANDSCAPE_SCALE = 0.555f
+
+    /** vivo freeform StartInfo：系统侧按「可见矩形 + 缩放比例」从第一帧摆放小窗。 */
+    private const val VIVO_FREEFORM_DISPLAY_BOUNDS = "vivofreeform_display_bounds"
+    private const val VIVO_FREEFORM_MIN_SCALE = 0.3f
 
     /** 米窗（Sunshine）包名与它约定的两条广播。 */
     private const val SUNSHINE_PACKAGE = "com.sunshine.freeform"
@@ -76,6 +81,9 @@ object FreeWindowLauncher {
         }
 
         if (mode == FreeWindowMode.ORIGINOS) {
+            if (launchOriginOsDirect(context, intent, settings)) {
+                return
+            }
             if (launchOriginOsShareProxy(context, intent)) {
                 return
             }
@@ -116,8 +124,13 @@ object FreeWindowLauncher {
             launchNubiaFreeform(context, intent)
             return
         }
-        if (mode == FreeWindowMode.ORIGINOS && launchOriginOsShareProxy(context, intent)) {
-            return
+        if (mode == FreeWindowMode.ORIGINOS) {
+            if (launchOriginOsDirect(context, intent, settings)) {
+                return
+            }
+            if (launchOriginOsShareProxy(context, intent)) {
+                return
+            }
         }
 
         val bundle = launchOptionsBundle(context, settings) ?: Bundle()
@@ -158,8 +171,13 @@ object FreeWindowLauncher {
             launchNubiaFreeform(context, intent)
             return true
         }
-        if (mode == FreeWindowMode.ORIGINOS && launchOriginOsShareProxy(context, intent)) {
-            return true
+        if (mode == FreeWindowMode.ORIGINOS) {
+            if (launchOriginOsDirect(context, intent, settings)) {
+                return true
+            }
+            if (launchOriginOsShareProxy(context, intent)) {
+                return true
+            }
         }
 
         val bundle = launchOptionsBundle(context, settings) ?: return false
@@ -186,6 +204,25 @@ object FreeWindowLauncher {
         return className
             ?.takeIf { it.isNotBlank() }
             ?.let { ComponentName.createRelative(packageName, it) }
+    }
+
+    /**
+     * OriginOS 直启小窗：走 vivo 私有 `ActivityOptions.setVivoFreeformStartInfo(Bundle)`，
+     * 把可见矩形 + pending_scale 交给系统，由系统按 StartInfo 从第一帧就摆好大小与位置。
+     * 只有 startActivity 抛异常才返回 false，回落到假分享壳。
+     */
+    private fun launchOriginOsDirect(context: Context, intent: Intent, settings: AppSettings): Boolean {
+        val bundle = launchOptionsBundle(context, settings) ?: return false
+        // vivo 小窗入口标识（系统 smartmultiwindow 同样带这两项）。
+        intent.putExtra("vivo_small_window", true)
+        intent.putExtra("is_vivo_freeform", true)
+        return runCatching {
+            context.startActivity(intent, bundle)
+            true
+        }.getOrElse { error ->
+            android.util.Log.e(TAG, "OriginOS direct freeform launch failed, fallback to share proxy", error)
+            false
+        }
     }
 
     private fun launchOriginOsShareProxy(context: Context, targetIntent: Intent): Boolean {
@@ -320,7 +357,11 @@ object FreeWindowLauncher {
             applyStackId(options, HUAWEI_FREEFORM_STACK_ID)
         }
         val bounds = launchBounds(context, settings)
-        options.setLaunchBounds(bounds)
+        if (mode == FreeWindowMode.ORIGINOS) {
+            applyVivoFreeformStartInfo(context, options, bounds)
+        } else {
+            options.setLaunchBounds(bounds)
+        }
         EdgeDiag.log(
             TAG,
             "options mode=$mode follow=${settings.freeWindowFollowTriggerSide} " +
@@ -611,6 +652,54 @@ object FreeWindowLauncher {
     } else {
         1f
     }
+
+    /**
+     * OriginOS 小窗几何：可见矩形（display bounds）+ 缩放比例（pending_scale）写进
+     * `ActivityOptions.setVivoFreeformStartInfo`；launchBounds 传「逻辑矩形」= 可见尺寸 ÷ scale。
+     * 与 vivo 系统 `VivoActivityStarterImpl.setStartingParamsForVivoFreeform` 和系统 smartmultiwindow
+     * 的起法一致；不传 StartInfo 时 mode 106 会忽略 launchBounds、按默认尺寸居中。
+     */
+    private fun applyVivoFreeformStartInfo(context: Context, options: ActivityOptions, visibleBounds: Rect) {
+        val display = resolveDisplaySize(context)
+        val screenW = display.widthPx.coerceAtLeast(1)
+        val scale = (visibleBounds.width().toFloat() / screenW).coerceIn(VIVO_FREEFORM_MIN_SCALE, 1f)
+        val logicalW = (visibleBounds.width() / scale).roundToInt().coerceAtLeast(1)
+        val logicalH = (visibleBounds.height() / scale).roundToInt().coerceAtLeast(1)
+        val logical = Rect(0, 0, logicalW, logicalH)
+        val info = Bundle().apply {
+            putParcelable(VIVO_FREEFORM_DISPLAY_BOUNDS, Rect(visibleBounds))
+            putString("entrance_way", "thirdCalling")
+            putInt("screen_orientation", displayRotation(context))
+            putFloat("pending_scale", scale)
+            putInt("pending_type", 0)
+            putInt("pending_task_id", -1)
+            putInt("special_freeform_mode", 0)
+            putInt("pending_window_level", 0)
+            putInt("pending_adjust_range", -1)
+            putBoolean("pending_mini_state", false)
+            putBoolean("pendingLandscapeFreeForm", false)
+        }
+        options.setLaunchBounds(logical)
+        runCatching {
+            HiddenApiBypass.invoke(
+                ActivityOptions::class.java,
+                options,
+                "setVivoFreeformStartInfo",
+                info,
+            )
+        }.onFailure { error ->
+            android.util.Log.w(TAG, "setVivoFreeformStartInfo unavailable", error)
+        }
+        EdgeDiag.log(
+            TAG,
+            "vivo freeform display=$visibleBounds logical=$logical scale=$scale",
+        )
+    }
+
+    @Suppress("DEPRECATION")
+    private fun displayRotation(context: Context): Int = runCatching {
+        context.getSystemService(WindowManager::class.java)?.defaultDisplay?.rotation ?: 0
+    }.getOrDefault(0)
 
     private fun applyWindowingMode(options: ActivityOptions, mode: Int) {
         try {
