@@ -89,10 +89,10 @@ internal class TaskSwitcherStackView(
         val cardHeight = minOf(cardWidth * 1.72f, listRect.height() - host.dp(24f)).coerceAtLeast(host.dp(80f))
         val rightInset = host.dp(32f)
         val focusLeft = listRect.right - rightInset - cardWidth
-        val peekVisible = host.dp(32f)
-        val peekLeft = (focusLeft + cardWidth) - host.dp(20f) // 被焦点卡盖住左段，右段露出 peekVisible
-        val left1Left = focusLeft - cardWidth * 0.46f
-        val left2Left = focusLeft - cardWidth * 0.85f
+        // 所有槽位都收在面板内（左右各留 margin）：卡片滑到边缘位置就定住，改为缩放/下沉/渐隐，不再越出面板被裁切。
+        val peekLeft = listRect.right - margin - cardWidth * 0.90f
+        val left1Left = (focusLeft - cardWidth * 0.46f).coerceAtLeast(listRect.left + margin)
+        val left2Left = listRect.left + margin
         return SlotGeometry(
             listRect = listRect,
             cardWidth = cardWidth,
