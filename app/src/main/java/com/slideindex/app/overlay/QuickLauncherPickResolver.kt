@@ -340,6 +340,33 @@ internal class QuickLauncherPickResolver(
             if (host.panelGridSession().highlightedIndex == ctrl.quickLauncherLongPressIndex &&
                 ctrl.quickLauncherLongPressIndex >= 0
             ) {
+                val item = host.panelGridSession().highlightedQuickItem()
+                // 长按直接触发：到时长后立即执行默认长按行为（小窗启动），不用抬手。
+                if (item != null && longPressEligible() &&
+                    host.settings().quickLauncherDisplay.longPressDefaultImmediate
+                ) {
+                    ctrl.quickLauncherLongPressArmed = false
+                    ctrl.quickLauncherLongPressIndex = -1
+                    ctrl.quickLauncherLongPressRunnable = null
+                    host.hapticConfirmLaunch()
+                    val launched = host.actionExecutor().launchQuickItem(
+                        item,
+                        host.settings(),
+                        longPressArmed = true,
+                        anchorRawX = ctrl.lastRawTouchX,
+                        anchorRawY = ctrl.lastRawTouchY,
+                        panelSide = host.side(),
+                    )
+                    if (item.type == QuickLauncherItemType.APP ||
+                        item.type == QuickLauncherItemType.SHORTCUT
+                    ) {
+                        ctrl.recordPinnedHiddenByLaunch()
+                    }
+                    ctrl.quickLauncherLaunchEndDeferMs = if (launched) 280L else 0L
+                    ctrl.quickLauncherLongPressImmediateConsumed = true
+                    host.invalidate()
+                    return@Runnable
+                }
                 ctrl.quickLauncherLongPressArmed = true
                 host.hapticLongThreshold()
                 host.invalidate()
