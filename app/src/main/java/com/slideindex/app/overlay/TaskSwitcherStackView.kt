@@ -272,6 +272,7 @@ internal class TaskSwitcherStackView(
         }
         private val cardRect = RectF()
         private val shadowRect = RectF()
+        private val glassRect = RectF()
         private val labelRect = RectF()
         private val iconRect = RectF()
         private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -390,10 +391,14 @@ internal class TaskSwitcherStackView(
                 drawCardShadow(canvas, cardRect, corner, theme.panelShadow, totalAlpha)
 
                 // 卡片材质 = 快速启动器同款磨砂玻璃（模糊 + 高光 + 内描边）；不支持模糊时回落实色底。
-                val glassDrawn = if (glassSlot < cardGlass.size) {
+                // 磨砂模糊由系统按 drawable 矩形合成、不受 canvas.clipRect 裁剪，
+                // 所以 bounds 必须先与列表区域求交，避免横滑/上划时卡片模糊溢到面板外。
+                glassRect.set(cardRect)
+                val glassVisible = glassRect.intersect(layout.listRect)
+                val glassDrawn = if (glassVisible && glassSlot < cardGlass.size) {
                     cardGlass[glassSlot].draw(
                         canvas = canvas,
-                        bounds = cardRect,
+                        bounds = glassRect,
                         spec = materialSpec,
                         density = host.density(),
                         isDark = isDarkTheme,
