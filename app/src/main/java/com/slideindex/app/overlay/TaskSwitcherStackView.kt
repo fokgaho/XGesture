@@ -1,5 +1,8 @@
 package com.slideindex.app.overlay
 
+import android.animation.DecelerateInterpolator
+import android.animation.OvershootInterpolator
+import android.animation.ValueAnimator
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
@@ -7,27 +10,26 @@ import android.os.SystemClock
 import android.view.MotionEvent
 import com.slideindex.app.R
 import com.slideindex.app.overlay.carousel.AppCarouselPaletteResolver
-import com.slideindex.app.privilege.PrivilegeUiStrings
-import com.slideindex.app.util.AppLocaleApplier
 import com.slideindex.app.overlay.layout.TaskSwitcherPanelLayout
 import com.slideindex.app.overlay.layout.TaskSwitcherRowEntry
 import com.slideindex.app.overlay.layout.TaskSwitcherRowLayout
-import com.slideindex.app.util.RecentAppEntry
+import com.slideindex.app.privilege.PrivilegeUiStrings
+import com.slideindex.app.util.AppLocaleApplier
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * 嵌入快速启动器的「后台应用」横向堆叠卡片排版：
- * - 最新任务（index 0）固定在右侧最前层，旧任务依次向左层叠露出约半张卡片；
- * - 左右划翻动，上划关闭，下划锁定/解锁，点露出的半张旧卡也能直接切 App，长按弹任务切换器菜单。
- * 独立任务切换器仍走原来的纵向列表，互不影响。
+ * 嵌入快速启动器的「后台应用」横向卡片轮播（iPhone 后台风格）：
+ * - 卡片横向并排、彼此留间距；最新任务在右侧，旧任务依次向左；
+ * - 左右划浏览，松手吸附到卡片步进，当前最右（焦点）卡片放大置顶；
+ * - 上划卡片跟手上移→飞出淡出并关闭，下划卡片跟手下移→回弹并锁定/解锁；
+ * - 点半露出的旧卡直接切 App，长按卡片弹任务切换器菜单；无红叉。
  */
 internal class TaskSwitcherStackView(
     private val ctrl: TaskSwitcherOverlayController,
 ) {
     private val host get() = ctrl.host
 
-    /** 当前横向滚动偏移（px）。 */
     var scrollOffset: Float = 0f
 
     private val renderer = StackRenderer()
@@ -38,8 +40,8 @@ internal class TaskSwitcherStackView(
         val footerHeight = host.dp(36f)
         val listRect = RectF(panel.left, listTop, panel.right, panel.bottom - footerHeight)
         val entries = ctrl.recentApps
-        val cardWidth = minOf(host.dp(104f), (listRect.width() - host.dp(16f)).coerceAtLeast(host.dp(72f)))
-        val step = cardWidth * 0.5f
+        val cardWidth = minOf(host.dp(104f), (listRect.width() - host.dp(20f)).coerceAtLeast(host.dp(72f)))
+        val step = cardWidth + host.dp(10f)
         val cardHeight = (listRect.height() - host.dp(24f)).coerceAtLeast(host.dp(80f))
         val cardTop = listRect.centerY() - cardHeight / 2f
         val maxScroll = if (entries.size > 1) (entries.size - 1) * step else 0f
@@ -66,14 +68,10 @@ internal class TaskSwitcherStackView(
         )
     }
 
-    /** 卡片步进（用于松手吸附）。 */
     fun cardStep(): Float {
-        val panel = ctrl.embeddedPanelRect ?: return host.dp(52f)
-        val topInset = ctrl.embeddedStackTopInset
-        val listTop = panel.top + topInset
-        val listHeight = (panel.bottom - host.dp(36f) - listTop).coerceAtLeast(1f)
-        val cardWidth = minOf(host.dp(104f), (panel.width() - host.dp(16f)).coerceAtLeast(host.dp(72f)))
-        return cardWidth * 0.5f
+        val panel = ctrl.embeddedPanelRect ?: return host.dp(114f)
+        val listWidth = (panel.width() - host.dp(20f)).coerceAtLeast(host.dp(72f))
+        return minOf(host.dp(104f), listWidth) + host.dp(10f)
     }
 
     fun draw(canvas: Canvas, panel: RectF, topInset: Float) {
@@ -87,6 +85,7 @@ internal class TaskSwitcherStackView(
 
     fun cancel() {
         touch.reset()
+        renderer.cancelAnimations()
         renderer.cancelMarquee()
         scrollOffset = 0f
     }
@@ -108,15 +107,61 @@ internal class TaskSwitcherStackView(
             style = Paint.Style.STROKE
             strokeWidth = host.dp(1.5f)
         }
+        private val cardRect = RectF()
         private val labelRect = RectF()
         private val iconRect = RectF()
+
         private var marqueeRunnable: Runnable? = null
         private var marqueeStartMs = 0L
         private var marqueeActive = false
 
+        var animIndex: Int = -1
+        var animOffsetY: Float = 0f
+        var animAlpha: Float = 1f
+        private var animator: ValueAnimator? = null
+
+        fun cancelAnimations() {
+            animator?.cancel()
+            animator = null
+            animIndex = -1
+            animOffsetY = 0f
+            animAlpha = 1f
+        }
+
+        fun startVerticalAnimation(index: Int, fromY: Float, toY: Float, dismiss: Boolean, onEnd: () -> Unit) {
+            animator?.cancel()
+            animIndex = index
+            animOffsetY = fromY
+            animAlpha = 1f
+            val a = ValueAnimator.ofFloat(fromY, toY)
+            a.duration = if (dismiss) 220L else 280L
+            a.interpolator = if (dismiss) DecelerateInterpolator() else OvershootInterpolator(1.1f)
+            a.addUpdateListener { anim ->
+                animOffsetY = anim.animatedValue as Float
+                if (dismiss) {
+                    val progress = ((animOffsetY - fromY) / (toY - fromY).coerceAtLeast(1f)).coerceIn(0f, 1f)
+                    animAlpha = 1f - progress * 0.75f
+                }
+                host.invalidate()
+            }
+            a.addListener(onEnd = {
+                animator = null
+                animIndex = -1
+                animOffsetY = 0f
+                animAlpha = 1f
+                onEnd()
+                host.invalidate()
+            })
+            animator = a
+            a.start()
+        }
+
+        fun isAnimating(): Boolean = animator?.isRunning == true
+
         fun draw(canvas: Canvas, layout: TaskSwitcherPanelLayout) {
             val theme = OverlayPanelTheme.colors(host.context)
             val entries = ctrl.recentApps
+            val ctx = AppLocaleApplier.wrapOverlayContext(host.context)
             if (entries.isEmpty()) {
                 val hintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     color = theme.textMuted
@@ -124,9 +169,9 @@ internal class TaskSwitcherStackView(
                     textAlign = Paint.Align.CENTER
                 }
                 val hint = if (!ctrl.taskSwitcherPrivilegedAccess) {
-                    AppLocaleApplier.wrapOverlayContext(host.context).getString(PrivilegeUiStrings.taskSwitcherAccessRequiredRes())
+                    ctx.getString(PrivilegeUiStrings.taskSwitcherAccessRequiredRes())
                 } else {
-                    AppLocaleApplier.wrapOverlayContext(host.context).getString(R.string.task_switcher_empty)
+                    ctx.getString(R.string.task_switcher_empty)
                 }
                 canvas.drawText(
                     hint,
@@ -136,18 +181,45 @@ internal class TaskSwitcherStackView(
                 )
             }
 
+            // 从最左（最旧）画到最右（焦点）：滑到前面的卡片放大置顶。
+            val drawOrder = layout.rows.indices.sortedBy { layout.rows[it].rowRect.right }
+            val focusRight = layout.rows.maxOfOrNull { it.rowRect.right } ?: 0f
             var overflow = false
             val corner = host.dp(12f)
-            // 旧卡先画、新卡后画：新卡（index 0）在最右最前层，旧卡从左侧露出半张。
-            for (index in layout.rows.lastIndex downTo 0) {
+            val step = cardStep().coerceAtLeast(1f)
+
+            canvas.save()
+            canvas.clipRect(layout.listRect)
+            for (index in drawOrder) {
                 val row = layout.rows[index]
                 val entry = entries.getOrNull(index) ?: continue
-                val rect = row.rowRect
-                if (!RectF.intersects(layout.listRect, rect)) continue
-                val depth = (index * 0.5f).coerceAtMost(1f)
+                val base = row.rowRect
+                if (!RectF.intersects(layout.listRect, base)) continue
+
+                val distance = (focusRight - base.right) / step
+                val focusFactor = (1f - distance * 0.07f).coerceIn(0.88f, 1f)
+                val depthAlpha = (1f - distance * 0.14f).coerceIn(0.65f, 1f)
+                val yOffset = when {
+                    animIndex == index -> animOffsetY
+                    touch.activeVerticalIndex == index -> touch.verticalOffsetY
+                    else -> (1f - focusFactor) * base.height() * 2f
+                }
+                val alphaScale = when {
+                    animIndex == index -> animAlpha
+                    touch.activeVerticalIndex == index && touch.verticalOffsetY < 0f ->
+                        (1f - abs(touch.verticalOffsetY) / base.height().coerceAtLeast(1f) * 0.6f).coerceIn(0.3f, 1f)
+                    else -> 1f
+                }
+                val totalAlpha = (255f * depthAlpha * alphaScale).roundToInt().coerceIn(0, 255)
+                val cx = base.centerX()
+                val cy = base.centerY() + yOffset
+                val w = base.width() * focusFactor
+                val h = base.height() * focusFactor
+                cardRect.set(cx - w / 2f, cy - h / 2f, cx + w / 2f, cy + h / 2f)
+
                 cardBgPaint.color = theme.cardBackground
-                cardBgPaint.alpha = (255 - 45 * depth).roundToInt()
-                canvas.drawRoundRect(rect, corner, corner, cardBgPaint)
+                cardBgPaint.alpha = totalAlpha
+                canvas.drawRoundRect(cardRect, corner, corner, cardBgPaint)
 
                 val bitmap = runCatching { host.iconFor(entry.app) }.getOrNull()
                 val border = if (bitmap != null && !bitmap.isRecycled) {
@@ -156,49 +228,49 @@ internal class TaskSwitcherStackView(
                     theme.divider
                 }
                 borderPaint.color = border
-                borderPaint.alpha = (255 - 55 * depth).roundToInt()
+                borderPaint.alpha = totalAlpha
                 canvas.drawRoundRect(
-                    rect.left + host.dp(0.75f), rect.top + host.dp(0.75f),
-                    rect.right - host.dp(0.75f), rect.bottom - host.dp(0.75f),
+                    cardRect.left + host.dp(0.75f), cardRect.top + host.dp(0.75f),
+                    cardRect.right - host.dp(0.75f), cardRect.bottom - host.dp(0.75f),
                     corner, corner, borderPaint,
                 )
-                if (index == touch.highlightIndex) {
+                if (index == touch.highlightIndex && animIndex < 0) {
                     highlightPaint.color = theme.rowHighlight
-                    canvas.drawRoundRect(rect, corner, corner, highlightPaint)
+                    canvas.drawRoundRect(cardRect, corner, corner, highlightPaint)
                 }
 
-                val iconSize = minOf(host.dp(54f), rect.width() - host.dp(32f)).coerceAtLeast(host.dp(32f))
+                val iconSize = minOf(host.dp(54f), cardRect.width() - host.dp(24f)).coerceAtLeast(host.dp(32f))
                 iconRect.set(
-                    rect.centerX() - iconSize / 2f,
-                    rect.top + rect.height() * 0.36f - iconSize / 2f,
-                    rect.centerX() + iconSize / 2f,
-                    rect.top + rect.height() * 0.36f + iconSize / 2f,
+                    cardRect.centerX() - iconSize / 2f,
+                    cardRect.top + cardRect.height() * 0.36f - iconSize / 2f,
+                    cardRect.centerX() + iconSize / 2f,
+                    cardRect.top + cardRect.height() * 0.36f + iconSize / 2f,
                 )
                 if (bitmap != null && !bitmap.isRecycled) {
-                    IconMaskDraw.draw(
-                        canvas, bitmap, iconRect, host.settings().globalIconShape, iconPaint,
-                    )
+                    IconMaskDraw.draw(canvas, bitmap, iconRect, host.settings().globalIconShape, iconPaint)
                 }
 
-                val maxLabelW = rect.width() - host.dp(16f)
+                val maxLabelW = cardRect.width() - host.dp(12f)
                 val label = entry.app.label.orEmpty()
                 labelRect.set(
-                    rect.centerX() - maxLabelW / 2f,
-                    rect.top + rect.height() * 0.68f - host.sp(7f),
-                    rect.centerX() + maxLabelW / 2f,
-                    rect.top + rect.height() * 0.68f + host.sp(7f),
+                    cardRect.centerX() - maxLabelW / 2f,
+                    cardRect.top + cardRect.height() * 0.68f - host.sp(7f),
+                    cardRect.centerX() + maxLabelW / 2f,
+                    cardRect.top + cardRect.height() * 0.68f + host.sp(7f),
                 )
                 labelPaint.color = theme.textPrimary
+                labelPaint.alpha = totalAlpha
                 labelPaint.textAlign = Paint.Align.LEFT
                 val baseline = labelRect.centerY() - (labelPaint.descent() + labelPaint.ascent()) / 2f
                 val textWidth = labelPaint.measureText(label)
                 if (textWidth <= maxLabelW) {
                     labelPaint.textAlign = Paint.Align.CENTER
-                    canvas.drawText(label, rect.centerX(), baseline, labelPaint)
+                    canvas.drawText(label, cardRect.centerX(), baseline, labelPaint)
                 } else {
                     overflow = true
                     val travel = (textWidth - maxLabelW).coerceAtLeast(1f)
-                    val phase = ((SystemClock.uptimeMillis() - marqueeStartMs - 1200L).coerceAtLeast(0L) % (2L * travel.toLong() * 24L))
+                    val cycle = (2L * travel.toLong() * 24L).coerceAtLeast(1L)
+                    val phase = ((SystemClock.uptimeMillis() - marqueeStartMs - 1200L).coerceAtLeast(0L) % cycle)
                     val f = phase / (travel * 24f)
                     val progress = if (f <= 1f) f else 2f - f
                     canvas.save()
@@ -208,9 +280,10 @@ internal class TaskSwitcherStackView(
                 }
 
                 if (entry.isLocked) {
-                    drawLockBadge(canvas, rect, theme)
+                    drawLockBadge(canvas, cardRect, theme, totalAlpha)
                 }
             }
+            canvas.restore()
 
             if (touch.closeAllHighlight) {
                 highlightPaint.color = theme.rowHighlight
@@ -218,7 +291,7 @@ internal class TaskSwitcherStackView(
             }
             closeAllPaint.color = theme.accent
             canvas.drawText(
-                AppLocaleApplier.wrapOverlayContext(host.context).getString(R.string.task_switcher_close_all),
+                ctx.getString(R.string.task_switcher_close_all),
                 layout.closeAllRect.centerX(),
                 layout.closeAllRect.centerY() - (closeAllPaint.descent() + closeAllPaint.ascent()) / 2f,
                 closeAllPaint,
@@ -247,14 +320,15 @@ internal class TaskSwitcherStackView(
             syncMarquee(overflow)
         }
 
-        private fun drawLockBadge(canvas: Canvas, rect: RectF, theme: OverlayPanelTheme.Colors) {
+        private fun drawLockBadge(canvas: Canvas, rect: RectF, theme: OverlayPanelTheme.Colors, alpha: Int) {
             val d = host.dp(22f)
             val cx = rect.left + host.dp(8f) + d / 2f
             val cy = rect.top + host.dp(8f) + d / 2f
             cardBgPaint.color = theme.cardBackground
-            cardBgPaint.alpha = 255
+            cardBgPaint.alpha = alpha
             canvas.drawCircle(cx, cy, d / 2f, cardBgPaint)
             lockPaint.color = theme.accent
+            lockPaint.alpha = alpha
             val bw = host.dp(7f)
             val bh = host.dp(5.5f)
             val bodyTop = cy - host.dp(0.5f)
@@ -301,6 +375,8 @@ internal class TaskSwitcherStackView(
     private inner class StackTouch {
         var highlightIndex: Int = -1
         var closeAllHighlight: Boolean = false
+        var activeVerticalIndex: Int = -1
+        var verticalOffsetY: Float = 0f
         private var targetIndex: Int = -1
         private var downX: Float = 0f
         private var downY: Float = 0f
@@ -323,6 +399,7 @@ internal class TaskSwitcherStackView(
                 }
                 return consumed
             }
+            if (renderer.isAnimating()) return true
 
             when (action) {
                 MotionEvent.ACTION_DOWN -> {
@@ -341,6 +418,8 @@ internal class TaskSwitcherStackView(
                     axis = 0
                     verticalDir = 0
                     longPressFired = false
+                    activeVerticalIndex = -1
+                    verticalOffsetY = 0f
                     ctrl.lastTaskSwitcherTouchX = localX
                     ctrl.lastTaskSwitcherTouchY = localY
                     if (targetIndex >= 0) scheduleLongPress()
@@ -360,8 +439,16 @@ internal class TaskSwitcherStackView(
                     if (axis == 1) {
                         scrollOffset = (downScroll - dx).coerceIn(0f, layout.maxScrollOffset)
                         host.invalidate()
-                    } else if (axis == 2) {
+                    } else if (axis == 2 && targetIndex >= 0) {
                         verticalDir = if (dy < 0) -1 else 1
+                        activeVerticalIndex = targetIndex
+                        highlightIndex = -1
+                        verticalOffsetY = if (dy < 0) {
+                            dy.coerceAtLeast(-layout.rows[targetIndex].rowRect.height())
+                        } else {
+                            (dy * 0.55f).coerceAtMost(host.dp(76f))
+                        }
+                        host.invalidate()
                     }
                     return true
                 }
@@ -378,6 +465,7 @@ internal class TaskSwitcherStackView(
                     val dir = verticalDir
                     val wasAxis = axis
                     val wasLongPress = longPressFired
+                    val draggedY = verticalOffsetY
                     reset()
                     if (target < 0) return false
                     if (wasLongPress) return true
@@ -390,8 +478,19 @@ internal class TaskSwitcherStackView(
                             host.invalidate()
                         }
                         wasAxis == 2 && up -> {
-                            if (dir < 0) ctrl.touchHandler.performStackClose(target)
-                            else ctrl.touchHandler.performStackToggleLock(target)
+                            val cardH = layout.rows.getOrNull(target)?.rowRect?.height() ?: host.dp(260f)
+                            if (dir < 0) {
+                                renderer.startVerticalAnimation(
+                                    target, draggedY, -cardH - host.dp(24f), dismiss = true,
+                                ) {
+                                    ctrl.touchHandler.performStackClose(target)
+                                }
+                            } else {
+                                ctrl.touchHandler.performStackToggleLock(target)
+                                renderer.startVerticalAnimation(
+                                    target, draggedY, 0f, dismiss = false,
+                                ) { }
+                            }
                         }
                         up -> ctrl.touchHandler.performStackLaunch(target)
                     }
@@ -402,16 +501,13 @@ internal class TaskSwitcherStackView(
         }
 
         private fun pickCard(layout: TaskSwitcherPanelLayout, x: Float, y: Float): Int {
-            // 新卡在后绘制（index 0），从新到旧命中：露出的旧卡左半张可独立点中。
-            layout.rows.forEachIndexed { index, row ->
-                val r = row.rowRect
-                if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom &&
-                    RectF.intersects(layout.listRect, r)
-                ) {
-                    return index
-                }
-            }
-            return -1
+            return layout.rows.indices
+                .sortedByDescending { layout.rows[it].rowRect.right }
+                .firstOrNull { index ->
+                    val r = layout.rows[index].rowRect
+                    x >= r.left && x <= r.right && y >= r.top && y <= r.bottom &&
+                        RectF.intersects(layout.listRect, r)
+                } ?: -1
         }
 
         private fun scheduleLongPress() {
@@ -443,7 +539,8 @@ internal class TaskSwitcherStackView(
             axis = 0
             verticalDir = 0
             longPressFired = false
+            activeVerticalIndex = -1
+            verticalOffsetY = 0f
         }
     }
 }
-
