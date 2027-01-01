@@ -9,7 +9,6 @@ import android.graphics.RectF
 import android.os.SystemClock
 import android.view.MotionEvent
 import com.slideindex.app.R
-import com.slideindex.app.overlay.carousel.AppCarouselPaletteResolver
 import com.slideindex.app.overlay.layout.TaskSwitcherPanelLayout
 import com.slideindex.app.overlay.layout.TaskSwitcherRowEntry
 import com.slideindex.app.overlay.layout.TaskSwitcherRowLayout
@@ -92,10 +91,6 @@ internal class TaskSwitcherStackView(
 
     private inner class StackRenderer {
         private val cardBgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = host.dp(1.5f)
-        }
         private val highlightPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = host.sp(13.5f) }
@@ -222,18 +217,6 @@ internal class TaskSwitcherStackView(
                 canvas.drawRoundRect(cardRect, corner, corner, cardBgPaint)
 
                 val bitmap = runCatching { host.iconFor(entry.app) }.getOrNull()
-                val border = if (bitmap != null && !bitmap.isRecycled) {
-                    AppCarouselPaletteResolver.resolveCardColors(entry.app.packageName, bitmap).strokeColor
-                } else {
-                    theme.divider
-                }
-                borderPaint.color = border
-                borderPaint.alpha = totalAlpha
-                canvas.drawRoundRect(
-                    cardRect.left + host.dp(0.75f), cardRect.top + host.dp(0.75f),
-                    cardRect.right - host.dp(0.75f), cardRect.bottom - host.dp(0.75f),
-                    corner, corner, borderPaint,
-                )
                 if (index == touch.highlightIndex && animIndex < 0) {
                     highlightPaint.color = theme.rowHighlight
                     canvas.drawRoundRect(cardRect, corner, corner, highlightPaint)
