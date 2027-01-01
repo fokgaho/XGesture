@@ -77,23 +77,23 @@ data class QuickLauncherItem(
     /** 旧版单长按动作负载（兼容旧数据；新数据用 [longPressMenuItems]）。 */
     val longPressActionPayload: String = "",
     val longPressLaunchMode: Int = LAUNCH_MODE_FOLLOW_GLOBAL,
-    /** 上划弹出的快捷菜单列表（字段名沿用旧长按菜单以兼容备份）；空列表时上划沿用原手势。 */
+    /** 双击弹出的快捷菜单列表（字段名沿用旧长按菜单以兼容备份）；空列表时双击沿用原动作。 */
     val longPressMenuItems: List<QuickLauncherMenuItem> = emptyList(),
-    /** 上划菜单相对图标位置的左右偏移（dp，正数向右；旧字段）。 */
+    /** 双击菜单相对图标位置的左右偏移（dp，正数向右；旧字段）。 */
     val menuOffsetXDp: Int = 0,
-    /** 上划菜单相对图标位置的上下偏移（dp，正数向下；旧字段，已改用 [menuPlacement]）。 */
+    /** 双击菜单相对图标位置的上下偏移（dp，正数向下；旧字段，已改用 [menuPlacement]）。 */
     val menuOffsetYDp: Int = 0,
-    /** 上划菜单弹出方向：0 = 图标上方，1 = 图标下方。 */
+    /** 双击菜单弹出方向：0 = 图标上方，1 = 图标下方。 */
     val menuPlacement: Int = MENU_PLACEMENT_ABOVE,
     /** 长按菜单触发方式：false = 松手触发（默认），true = 达到长按时长立即触发。 */
     val menuTriggerImmediate: Boolean = false,
-    /** 图标上划覆盖动作负载（空串表示不拦截上划）。 */
+    /** 图标上划覆盖动作负载（空串表示不拦截上划；上划已恢复为单槽动作，菜单改由双击承载）。 */
     val swipeUpActionPayload: String = "",
     val swipeUpLaunchMode: Int = LAUNCH_MODE_FOLLOW_GLOBAL,
     /** 图标下划覆盖动作负载（空串表示不拦截下划）。 */
     val swipeDownActionPayload: String = "",
     val swipeDownLaunchMode: Int = LAUNCH_MODE_FOLLOW_GLOBAL,
-    /** 图标双击覆盖动作负载（空串表示不启用双击槽，单击保持零延迟）。 */
+    /** 旧版单双击动作负载（兼容旧数据；新数据用 [longPressMenuItems] 双击菜单；空串表示不启用双击）。 */
     val doubleClickActionPayload: String = "",
     val doubleClickLaunchMode: Int = LAUNCH_MODE_FOLLOW_GLOBAL,
 ) {
@@ -134,7 +134,7 @@ data class QuickLauncherItem(
     fun withFolderLabel(newLabel: String): QuickLauncherItem =
         copy(label = newLabel)
 
-    /** 生效的上划菜单列表（旧版单长按动作不再折算，长按已恢复默认行为）。 */
+    /** 生效的双击菜单列表（旧版单长按/单双击动作不再折算，长按已恢复默认行为）。 */
     fun effectiveLongPressMenuItems(): List<QuickLauncherMenuItem> = longPressMenuItems
 
     /** 只更新覆盖槽；其余字段（含蜂窝坐标与文件夹 payload）保持不变。 */

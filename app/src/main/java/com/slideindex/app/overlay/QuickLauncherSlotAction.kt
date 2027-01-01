@@ -36,7 +36,7 @@ internal object QuickLauncherSlotAction {
     fun hasPayload(item: QuickLauncherItem, slot: Slot): Boolean =
         payloadOf(item, slot).isNotBlank()
 
-    /** 格子是否配置了上划菜单（字段名沿用 old longPressMenuItems）。 */
+    /** 格子是否配置了双击菜单（字段名沿用 old longPressMenuItems）。 */
     fun hasLongPressMenu(item: QuickLauncherItem): Boolean =
         item.effectiveLongPressMenuItems().isNotEmpty()
 

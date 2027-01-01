@@ -392,31 +392,6 @@ internal class QuickLauncherFolderHandler(
                         } else {
                             QuickLauncherSlotAction.Slot.SWIPE_DOWN
                         }
-                        val menu = if (slot == QuickLauncherSlotAction.Slot.SWIPE_UP) {
-                            child?.effectiveLongPressMenuItems().orEmpty()
-                        } else emptyList()
-                        if (menu.isNotEmpty()) {
-                            val anchor = ctrl.folderCellBounds
-                                .firstOrNull { it.first == swipeStartChildIndex }?.second
-                            if (anchor != null) {
-                                swipeConsumed = true
-                                ctrl.cancelFolderLongPress()
-                                ctrl.folderHighlightLocalIndex = -1
-                                host.hapticTick()
-                                ctrl.openLongPressMenu(
-                                    entries = menu,
-                                    anchor = anchor,
-                                    fromFolder = true,
-                                    placement = if (host.settings().quickLauncherDisplay.longPressMenuAboveIcon) {
-                                        QuickLauncherItem.MENU_PLACEMENT_ABOVE
-                                    } else {
-                                        QuickLauncherItem.MENU_PLACEMENT_BELOW
-                                    },
-                                )
-                                host.invalidate()
-                                return true
-                            }
-                        }
                         val action = child?.let {
                             QuickLauncherSlotAction.parseOverride(
                                 QuickLauncherSlotAction.payloadOf(it, slot),
@@ -719,7 +694,12 @@ internal class QuickLauncherFolderHandler(
         val childItem = ctrl.folderSubPanelItems[hit]
         val longPress = !forceSingleTap && ctrl.isFolderLongPressTriggered(event)
         ctrl.cancelFolderLongPress()
-        val doubleClickAction = if (!longPress && !forceSingleTap) {
+        val doubleClickMenu = if (!longPress && !forceSingleTap) {
+            childItem.effectiveLongPressMenuItems()
+        } else {
+            emptyList()
+        }
+        val doubleClickAction = if (!longPress && !forceSingleTap && doubleClickMenu.isEmpty()) {
             QuickLauncherSlotAction.parseOverride(
                 QuickLauncherSlotAction.payloadOf(childItem, QuickLauncherSlotAction.Slot.DOUBLE_CLICK),
             )?.let {
@@ -731,21 +711,42 @@ internal class QuickLauncherFolderHandler(
         } else {
             null
         }
-        if (doubleClickAction != null) {
+        if (doubleClickMenu.isNotEmpty() || doubleClickAction != null) {
             val previous = pendingDoubleTap
             cancelPendingDoubleTap()
             if (previous != null && previous.index == hit &&
                 event.eventTime - previous.eventTime <= doubleTapWindowMs
             ) {
-                host.gestureSession().performQuickLauncherAction(
-                    doubleClickAction,
-                    localX,
-                    localY,
-                    event.rawX,
-                    event.rawY,
-                    confirmHaptic = false,
-                )
-                finishFolderAfterAction()
+                if (doubleClickMenu.isNotEmpty()) {
+                    // 双击菜单：在子项图标位置弹出该格配置的动作列表（文件夹内弹出）。
+                    val anchor = ctrl.folderCellBounds.firstOrNull { it.first == hit }?.second
+                    if (anchor != null) {
+                        host.hapticTick()
+                        ctrl.openLongPressMenu(
+                            entries = doubleClickMenu,
+                            anchor = anchor,
+                            fromFolder = true,
+                            placement = if (host.settings().quickLauncherDisplay.longPressMenuAboveIcon) {
+                                QuickLauncherItem.MENU_PLACEMENT_ABOVE
+                            } else {
+                                QuickLauncherItem.MENU_PLACEMENT_BELOW
+                            },
+                        )
+                        host.invalidate()
+                        return
+                    }
+                }
+                if (doubleClickAction != null) {
+                    host.gestureSession().performQuickLauncherAction(
+                        doubleClickAction,
+                        localX,
+                        localY,
+                        event.rawX,
+                        event.rawY,
+                        confirmHaptic = false,
+                    )
+                    finishFolderAfterAction()
+                }
                 return
             }
             val runnable = Runnable {

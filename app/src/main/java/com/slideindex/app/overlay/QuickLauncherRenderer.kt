@@ -1148,7 +1148,7 @@ internal class QuickLauncherRenderer(
                 host.dp(1f)
             )
         }
-        // 上划菜单角标在左上角（避开右上角分身黄点），与上划菜单角标同位的切换状态点让位。
+        // 双击菜单角标（空心圆圈）在左上角（避开右上角分身黄点），同位的切换状态点让位。
         if (showSwipeMenuBadge) {
             com.slideindex.app.overlay.SwipeMenuBadgeRenderer.draw(
                 canvas,

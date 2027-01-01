@@ -250,19 +250,12 @@ internal class QuickLauncherTouchHandler(
                         } else {
                             QuickLauncherSlotAction.Slot.SWIPE_DOWN
                         }
-                        val swipeMenu = slot == QuickLauncherSlotAction.Slot.SWIPE_UP &&
-                            item?.effectiveLongPressMenuItems()?.isNotEmpty() == true
-                        if (item != null && (QuickLauncherSlotAction.hasPayload(item, slot) || swipeMenu)) {
+                        if (item != null && QuickLauncherSlotAction.hasPayload(item, slot)) {
                             swipeConsumed = true
                             pickResolver.cancelLongPress()
                             ctrl.cancelBlankLongPress()
-                            // 菜单锚点取起划格子的矩形，必须在清高亮之前读取。
-                            val localIndex = swipeStartGlobalIndex - ctrl.quickLauncherPanelController.itemPageOffset
-                            val anchor = if (swipeMenu) {
-                                host.panelGridSession().cellBounds.getOrNull(localIndex)?.second
-                            } else null
                             pickResolver.clearHighlight()
-                            val launched = pickResolver.performSwipeAction(item, slot, event, localX, localY, anchor)
+                            val launched = pickResolver.performSwipeAction(item, slot, event, localX, localY)
                             if (launched) endQuickLauncherAfterLaunch(ctrl.quickLauncherLaunchEndDeferMs)
                             ctrl.quickLauncherLaunchEndDeferMs = 0L
                             host.invalidate()

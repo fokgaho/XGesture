@@ -40,7 +40,7 @@ import com.slideindex.app.ui.settings.components.SettingsLazyScreenScaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** 批量添加上划菜单动作入口：内置动作 / 我的直达 / 预设快捷方式库，三项均支持多选，每项独立成一条上划菜单动作。 */
+/** 批量添加双击菜单动作入口：内置动作 / 我的直达 / 预设快捷方式库，三项均支持多选，每项独立成一条双击菜单动作。 */
 @Composable
 fun QuickLauncherMenuBatchHubScreen(
     onBack: () -> Unit,

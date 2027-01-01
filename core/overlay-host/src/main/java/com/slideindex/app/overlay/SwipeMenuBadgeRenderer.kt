@@ -7,19 +7,19 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * 「上划菜单」角标：左上角小圆 + 向上箭头。
+ * 「双击菜单」角标：左上角空心圆圈。
  *
- * 尺寸与 [MacroBadgeRenderer] 等角标一致（直径 max(9dp, 0.27×图标)，白描边），
- * 只把位置移到左上角以避开右上角的「分身黄点」，配色改用 #5423E7 紫底 + 白色上箭头。
+ * 位置与尺寸沿用原上划菜单角标（直径 max(9dp, 0.27×图标)，左上角避开右上角分身黄点），
+ * 配色 #5423E7 圆环 + 外侧白色描边，圆心镂空不遮挡图标。
  */
 object SwipeMenuBadgeRenderer {
-    private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }
-    private val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF5423E7.toInt() }
-    private val arrowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xFFFFFFFF.toInt()
         style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
-        strokeJoin = Paint.Join.ROUND
+    }
+    private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFF5423E7.toInt()
+        style = Paint.Style.STROKE
     }
 
     @JvmStatic
@@ -37,20 +37,12 @@ object SwipeMenuBadgeRenderer {
         val centerX = iconCenterX - iconDiameter * 0.34f
         val centerY = iconCenterY - iconDiameter * 0.34f
         val resolvedAlpha = (255f * alpha).coerceIn(0f, 255f).roundToInt()
+        val ringWidth = max(1.5f * density, radius * 0.42f)
         borderPaint.alpha = resolvedAlpha
-        backgroundPaint.alpha = resolvedAlpha
-        arrowPaint.alpha = resolvedAlpha
-        arrowPaint.strokeWidth = max(1.1f * density, radius * 0.24f)
-
-        canvas.drawCircle(centerX, centerY, radius + 1.5f * density, borderPaint)
-        canvas.drawCircle(centerX, centerY, radius, backgroundPaint)
-
-        val tipY = centerY - radius * 0.44f
-        val baseY = centerY + radius * 0.42f
-        val headY = centerY - radius * 0.06f
-        val headX = radius * 0.34f
-        canvas.drawLine(centerX, baseY, centerX, tipY, arrowPaint)
-        canvas.drawLine(centerX - headX, headY, centerX, tipY, arrowPaint)
-        canvas.drawLine(centerX + headX, headY, centerX, tipY, arrowPaint)
+        ringPaint.alpha = resolvedAlpha
+        borderPaint.strokeWidth = ringWidth + 2f * density
+        ringPaint.strokeWidth = ringWidth
+        canvas.drawCircle(centerX, centerY, radius, borderPaint)
+        canvas.drawCircle(centerX, centerY, radius, ringPaint)
     }
 }

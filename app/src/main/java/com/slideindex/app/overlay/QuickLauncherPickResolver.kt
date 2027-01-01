@@ -177,8 +177,13 @@ internal class QuickLauncherPickResolver(
         val longPress = !forceSingleTap && longPressTriggered(event)
         cancelLongPress()
 
-        // 双击槽：仅当该格子配置了双击动作时启用，避免给所有格子引入单击延迟。
-        val doubleClickAction = if (!longPress && !forceSingleTap) {
+        // 双击槽：配置了「双击菜单」或旧版单双击动作时启用双击判定，避免给所有格子引入单击延迟。
+        val doubleClickMenu = if (!longPress && !forceSingleTap) {
+            item.effectiveLongPressMenuItems()
+        } else {
+            emptyList()
+        }
+        val doubleClickAction = if (!longPress && !forceSingleTap && doubleClickMenu.isEmpty()) {
             QuickLauncherSlotAction.parseOverride(
                 QuickLauncherSlotAction.payloadOf(item, QuickLauncherSlotAction.Slot.DOUBLE_CLICK),
             )?.let {
@@ -190,7 +195,7 @@ internal class QuickLauncherPickResolver(
         } else {
             null
         }
-        if (doubleClickAction != null) {
+        if (doubleClickMenu.isNotEmpty() || doubleClickAction != null) {
             val globalIndex = ctrl.quickLauncherPanelController.itemPageOffset +
                 host.panelGridSession().highlightedIndex
             val previous = pendingSingleTap
@@ -198,13 +203,35 @@ internal class QuickLauncherPickResolver(
             if (previous != null && previous.globalIndex == globalIndex &&
                 event.eventTime - previous.eventTime <= doubleTapWindowMs
             ) {
-                return executeActionAndFinishSession(
-                    doubleClickAction,
-                    event,
-                    localX,
-                    localY,
-                    confirmHaptic = false,
-                )
+                if (doubleClickMenu.isNotEmpty()) {
+                    // 双击菜单：在图标位置弹出该格配置的动作列表。
+                    val localIndex = globalIndex - ctrl.quickLauncherPanelController.itemPageOffset
+                    val anchor = host.panelGridSession().cellBounds.getOrNull(localIndex)?.second
+                    if (anchor != null) {
+                        host.hapticTick()
+                        ctrl.openLongPressMenu(
+                            entries = doubleClickMenu,
+                            anchor = anchor,
+                            fromFolder = false,
+                            placement = if (host.settings().quickLauncherDisplay.longPressMenuAboveIcon) {
+                                QuickLauncherItem.MENU_PLACEMENT_ABOVE
+                            } else {
+                                QuickLauncherItem.MENU_PLACEMENT_BELOW
+                            },
+                        )
+                        return false
+                    }
+                }
+                if (doubleClickAction != null) {
+                    return executeActionAndFinishSession(
+                        doubleClickAction,
+                        event,
+                        localX,
+                        localY,
+                        confirmHaptic = false,
+                    )
+                }
+                return false
             }
             val runnable = Runnable {
                 val pending = pendingSingleTap ?: return@Runnable
@@ -419,32 +446,14 @@ internal class QuickLauncherPickResolver(
     private fun shouldFreezeAnchor(): Boolean =
         host.gestureSession().panelMode() == OverlayPanelMode.QUICK_LAUNCHER
 
-    /** 上划菜单：上划图标弹出该格配置的动作列表；列表为空时回退旧版单上划动作。 */
+    /** 上划/下划动作：执行该方向槽位配置的单槽动作（上划菜单已迁到双击）。 */
     fun performSwipeAction(
         item: com.slideindex.app.launcher.QuickLauncherItem,
         slot: QuickLauncherSlotAction.Slot,
         event: MotionEvent,
         localX: Float,
         localY: Float,
-        anchor: RectF? = null,
     ): Boolean {
-        if (slot == QuickLauncherSlotAction.Slot.SWIPE_UP) {
-            val menu = item.effectiveLongPressMenuItems()
-            if (menu.isNotEmpty() && anchor != null) {
-                host.hapticTick()
-                ctrl.openLongPressMenu(
-                    entries = menu,
-                    anchor = anchor,
-                    fromFolder = false,
-                    placement = if (host.settings().quickLauncherDisplay.longPressMenuAboveIcon) {
-                        QuickLauncherItem.MENU_PLACEMENT_ABOVE
-                    } else {
-                        QuickLauncherItem.MENU_PLACEMENT_BELOW
-                    },
-                )
-                return false
-            }
-        }
         val action = QuickLauncherSlotAction.parseOverride(
             QuickLauncherSlotAction.payloadOf(item, slot),
         )?.let { QuickLauncherSlotAction.applyWindowMode(it, QuickLauncherSlotAction.modeOf(item, slot)) }

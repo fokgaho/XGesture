@@ -93,7 +93,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private enum class ConfigSlot {
-    CLICK, SWIPE_DOWN, DOUBLE_CLICK,
+    CLICK, SWIPE_UP, SWIPE_DOWN,
 }
 
 private sealed interface ConfigSubPage {
@@ -131,10 +131,10 @@ private data class SlotDisplay(
 
 /**
  * 快速启动器格子配置页：
- * - 单击 / 下划 / 双击：固定单槽（动作 + 窗口模式三档）；
- * - 上划：上划菜单（可增减动作、每项自定义名称/动作/窗口模式），上划图标弹出该列表；
+ * - 单击 / 上划 / 下划：固定单槽（动作 + 窗口模式三档）；
+ * - 双击：双击菜单（可增减动作、每项自定义名称/动作/窗口模式），双击图标弹出该列表；
  * - 长按：保持系统默认行为（全局「长按开小窗」策略），不再承载自定义菜单；
- * - 清空某槽后该手势回退到原行为（上划菜单为空时上划沿用原手势）。
+ * - 清空某槽后该手势回退到原行为（双击菜单为空时双击沿用原动作/不启用）。
  */
 @Composable
 fun QuickLauncherItemConfigScreen(
@@ -159,7 +159,7 @@ fun QuickLauncherItemConfigScreen(
 
     var pickingSlot by remember { mutableStateOf<ConfigSlot?>(null) }
     var pickingMenuIndex by remember { mutableIntStateOf(-1) }
-    /** 点「添加动作到上划菜单」进入多选模式；编辑已有菜单动作或固定槽仍为单选。 */
+    /** 点「添加动作到双击菜单」进入多选模式；编辑已有菜单动作或固定槽仍为单选。 */
     var pickingMenuIsNew by remember { mutableStateOf(false) }
     /** 多选模式统一已选动作（含动作/应用/目录快捷方式与我的直达/预设快捷方式勾选）。 */
     var multiSelectedActions by remember(panelId, globalIndex, childIndex) {
@@ -188,12 +188,12 @@ fun QuickLauncherItemConfigScreen(
     var clickMode by remember(panelId, globalIndex, childIndex) {
         mutableIntStateOf(QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL)
     }
-    var swipeDownPayload by remember(panelId, globalIndex, childIndex) { mutableStateOf("") }
-    var swipeDownMode by remember(panelId, globalIndex, childIndex) {
+    var swipeUpPayload by remember(panelId, globalIndex, childIndex) { mutableStateOf("") }
+    var swipeUpMode by remember(panelId, globalIndex, childIndex) {
         mutableIntStateOf(QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL)
     }
-    var doubleClickPayload by remember(panelId, globalIndex, childIndex) { mutableStateOf("") }
-    var doubleClickMode by remember(panelId, globalIndex, childIndex) {
+    var swipeDownPayload by remember(panelId, globalIndex, childIndex) { mutableStateOf("") }
+    var swipeDownMode by remember(panelId, globalIndex, childIndex) {
         mutableIntStateOf(QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL)
     }
     var menuItems by remember(panelId, globalIndex, childIndex) {
@@ -204,12 +204,12 @@ fun QuickLauncherItemConfigScreen(
     var savedClickMode by remember(panelId, globalIndex, childIndex) {
         mutableIntStateOf(QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL)
     }
-    var savedSwipeDownPayload by remember(panelId, globalIndex, childIndex) { mutableStateOf("") }
-    var savedSwipeDownMode by remember(panelId, globalIndex, childIndex) {
+    var savedSwipeUpPayload by remember(panelId, globalIndex, childIndex) { mutableStateOf("") }
+    var savedSwipeUpMode by remember(panelId, globalIndex, childIndex) {
         mutableIntStateOf(QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL)
     }
-    var savedDoubleClickPayload by remember(panelId, globalIndex, childIndex) { mutableStateOf("") }
-    var savedDoubleClickMode by remember(panelId, globalIndex, childIndex) {
+    var savedSwipeDownPayload by remember(panelId, globalIndex, childIndex) { mutableStateOf("") }
+    var savedSwipeDownMode by remember(panelId, globalIndex, childIndex) {
         mutableIntStateOf(QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL)
     }
     var savedMenuItems by remember(panelId, globalIndex, childIndex) {
@@ -223,19 +223,19 @@ fun QuickLauncherItemConfigScreen(
         savedClickPayload = current.clickActionPayload
         savedClickMode = current.clickLaunchMode
     }
+    LaunchedEffect(item?.swipeUpActionPayload, item?.swipeUpLaunchMode) {
+        val current = item ?: return@LaunchedEffect
+        swipeUpPayload = current.swipeUpActionPayload
+        swipeUpMode = current.swipeUpLaunchMode
+        savedSwipeUpPayload = current.swipeUpActionPayload
+        savedSwipeUpMode = current.swipeUpLaunchMode
+    }
     LaunchedEffect(item?.swipeDownActionPayload, item?.swipeDownLaunchMode) {
         val current = item ?: return@LaunchedEffect
         swipeDownPayload = current.swipeDownActionPayload
         swipeDownMode = current.swipeDownLaunchMode
         savedSwipeDownPayload = current.swipeDownActionPayload
         savedSwipeDownMode = current.swipeDownLaunchMode
-    }
-    LaunchedEffect(item?.doubleClickActionPayload, item?.doubleClickLaunchMode) {
-        val current = item ?: return@LaunchedEffect
-        doubleClickPayload = current.doubleClickActionPayload
-        doubleClickMode = current.doubleClickLaunchMode
-        savedDoubleClickPayload = current.doubleClickActionPayload
-        savedDoubleClickMode = current.doubleClickLaunchMode
     }
     LaunchedEffect(item?.longPressMenuItems, item?.longPressActionPayload, item?.longPressLaunchMode) {
         val current = item ?: return@LaunchedEffect
@@ -246,10 +246,10 @@ fun QuickLauncherItemConfigScreen(
 
     val isDirty = clickPayload != savedClickPayload ||
         clickMode != savedClickMode ||
+        swipeUpPayload != savedSwipeUpPayload ||
+        swipeUpMode != savedSwipeUpMode ||
         swipeDownPayload != savedSwipeDownPayload ||
         swipeDownMode != savedSwipeDownMode ||
-        doubleClickPayload != savedDoubleClickPayload ||
-        doubleClickMode != savedDoubleClickMode ||
         menuItems != savedMenuItems
 
     fun saveAndExit() {
@@ -264,13 +264,13 @@ fun QuickLauncherItemConfigScreen(
                 menuOffsetYDp = 0,
                 menuPlacement = QuickLauncherItem.MENU_PLACEMENT_ABOVE,
                 menuTriggerImmediate = false,
-                // 上划手势现在承载「上划菜单」，旧版单上划动作清空（菜单列表为空时上划不拦截）。
-                swipeUpActionPayload = "",
-                swipeUpLaunchMode = QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
+                swipeUpActionPayload = swipeUpPayload,
+                swipeUpLaunchMode = swipeUpMode,
                 swipeDownActionPayload = swipeDownPayload,
                 swipeDownLaunchMode = swipeDownMode,
-                doubleClickActionPayload = doubleClickPayload,
-                doubleClickLaunchMode = doubleClickMode,
+                // 双击手势现在承载「双击菜单」，旧版单双击动作清空（菜单列表为空时双击沿用原行为）。
+                doubleClickActionPayload = "",
+                doubleClickLaunchMode = QuickLauncherItem.LAUNCH_MODE_FOLLOW_GLOBAL,
             )
         }
         Toast.makeText(
@@ -320,8 +320,8 @@ fun QuickLauncherItemConfigScreen(
         } else {
             when (slot) {
                 ConfigSlot.CLICK -> clickPayload = encoded
+                ConfigSlot.SWIPE_UP -> swipeUpPayload = encoded
                 ConfigSlot.SWIPE_DOWN -> swipeDownPayload = encoded
-                ConfigSlot.DOUBLE_CLICK -> doubleClickPayload = encoded
                 null -> Unit
             }
         }
@@ -387,7 +387,7 @@ fun QuickLauncherItemConfigScreen(
         val currentPayload = when {
             activeMenuIndex >= 0 -> menuItems.getOrNull(activeMenuIndex)?.actionPayload.orEmpty()
             activeSlot == ConfigSlot.CLICK -> clickPayload
-            activeSlot == ConfigSlot.DOUBLE_CLICK -> doubleClickPayload
+            activeSlot == ConfigSlot.SWIPE_UP -> swipeUpPayload
             else -> swipeDownPayload
         }
         val currentAction = if (currentPayload.isNotBlank()) {
@@ -572,7 +572,7 @@ fun QuickLauncherItemConfigScreen(
                 onWindowModeChange = { clickMode = it },
             )
         }
-        spacedItem(key = "swipe-menu-header") {
+        spacedItem(key = "double-menu-header") {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -592,7 +592,7 @@ fun QuickLauncherItemConfigScreen(
                     )
                 }
             }
-            spacedItem(key = "swipe-menu-add") {
+            spacedItem(key = "double-menu-add") {
                 CardSegment(isFirst = true, isLast = true) {
                     Row(
                         modifier = Modifier
@@ -620,7 +620,7 @@ fun QuickLauncherItemConfigScreen(
                 }
             }
             if (menuItems.isEmpty()) {
-                spacedItem(key = "swipe-menu-empty") {
+                spacedItem(key = "double-menu-empty") {
                     CardSegment(isFirst = true, isLast = true) {
                         Text(
                             text = stringResource(R.string.quick_launcher_long_menu_empty),
@@ -632,7 +632,7 @@ fun QuickLauncherItemConfigScreen(
                 }
             } else {
                 menuItems.forEachIndexed { index, entry ->
-                    spacedItem(key = "swipe-menu-$index") {
+                    spacedItem(key = "double-menu-$index") {
                         MenuItemCard(
                             index = index,
                             entry = entry,
@@ -689,14 +689,14 @@ fun QuickLauncherItemConfigScreen(
                 onWindowModeChange = { swipeDownMode = it },
             )
         }
-        spacedItem(key = "double-click-slot") {
+        spacedItem(key = "swipe-up-slot") {
             SlotCard(
-                sectionTitle = stringResource(R.string.quick_launcher_double_click_action),
-                display = resolveSlotDisplay(context, resources, item, doubleClickPayload, isClickSlot = false),
-                emptyHint = stringResource(R.string.quick_launcher_double_click_empty_hint),
-                windowMode = doubleClickMode,
-                onPickAction = { beginPick(slot = ConfigSlot.DOUBLE_CLICK) },
-                onWindowModeChange = { doubleClickMode = it },
+                sectionTitle = stringResource(R.string.quick_launcher_swipe_up_action),
+                display = resolveSlotDisplay(context, resources, item, swipeUpPayload, isClickSlot = false),
+                emptyHint = stringResource(R.string.quick_launcher_swipe_up_empty_hint),
+                windowMode = swipeUpMode,
+                onPickAction = { beginPick(slot = ConfigSlot.SWIPE_UP) },
+                onWindowModeChange = { swipeUpMode = it },
             )
         }
         spacedItem(key = "bottom-safe-spacer") { Spacer(modifier = Modifier.height(84.dp)) }
