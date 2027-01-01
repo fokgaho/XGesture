@@ -44,7 +44,7 @@ internal class TaskSwitcherStackView(
     private val exitShift: Float get() = host.dp(120f)
 
     private fun cardWidthFor(listWidth: Float): Float =
-        (listWidth * 0.5f - margin).coerceAtLeast(host.dp(64f))
+        (listWidth * 0.58f - margin).coerceAtLeast(host.dp(64f))
 
     private fun cardStepFor(listWidth: Float): Float = cardWidthFor(listWidth) * 0.5f
 
@@ -156,7 +156,7 @@ internal class TaskSwitcherStackView(
         private val cardBgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val highlightPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = host.sp(13f) }
+        private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = host.sp(14f) }
         private val closeAllPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = host.sp(13f)
             textAlign = Paint.Align.CENTER
@@ -288,7 +288,7 @@ internal class TaskSwitcherStackView(
                 }
 
                 val bitmap = runCatching { host.iconFor(entry.app) }.getOrNull()
-                val iconSize = minOf(host.dp(60f), cardRect.width() * 0.40f).coerceAtLeast(host.dp(26f))
+                val iconSize = minOf(host.dp(68f), cardRect.width() * 0.40f).coerceAtLeast(host.dp(26f))
                 iconRect.set(
                     cardRect.centerX() - iconSize / 2f,
                     cardRect.top + cardRect.height() * 0.44f - iconSize / 2f,
