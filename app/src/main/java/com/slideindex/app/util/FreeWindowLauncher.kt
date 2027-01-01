@@ -423,10 +423,15 @@ object FreeWindowLauncher {
 
         val statusBarHeight = statusBarHeightPx(context)
         val density = context.resources.displayMetrics.density.takeIf { it > 0f } ?: 1f
+        // OriginOS 小窗由系统按 StartInfo 的可见矩形摆放，系统自己处理状态栏/手势条避让；
+        // 这里与预览编辑器保持同一坐标系（0..屏高），不再加状态栏偏移、也不留 126dp 底部安全边距，
+        // 否则预览能拖到屏幕底部、真机却被夹到屏幕中上部（vivo 反馈：位置不能靠底）。
+        val originOs = settings.resolvedFreeWindowMode() == FreeWindowMode.ORIGINOS
+        val topInset = if (originOs) 0 else statusBarHeight
 
         // 20mm 安全边距换算成 px (20mm / 25.4mm/in * 160dp/in ≈ 126dp)
         val minBottomMarginPx = (126 * density).toInt()
-        val targetBottomMargin = maxOf(statusBarHeight, minBottomMarginPx)
+        val targetBottomMargin = if (originOs) 0 else maxOf(statusBarHeight, minBottomMarginPx)
 
         val layout = settings.resolvedFreeWindowLayoutDp(isLandscape)
         val followTrigger = settings.freeWindowFollowTriggerSide
@@ -439,19 +444,22 @@ object FreeWindowLauncher {
         //    屏幕较矮（典型是横屏）时优先保住用户配置的原高度，按 GestureEVO 的做法
         //    把底边距缩到剩余空间。这里之前无条件硬扣 126dp 后截高度，导致横屏小窗
         //    比预览偏矮、被再次夹到顶部（反馈 #15：GEVO 同一设备正常，就是差在这里）。
-        val availableVerticalSpace = (screenHeight - statusBarHeight).coerceAtLeast(100)
+        val availableVerticalSpace = (screenHeight - topInset).coerceAtLeast(100)
         val rawH = (layout.heightDp * density).toInt()
         val bottomMargin = if (availableVerticalSpace >= rawH + targetBottomMargin) {
             targetBottomMargin
         } else {
             (availableVerticalSpace - rawH).coerceAtLeast(0)
         }
-        val maxAllowedH = (screenHeight - statusBarHeight - bottomMargin).coerceAtLeast(100)
+        val maxAllowedH = (screenHeight - topInset - bottomMargin).coerceAtLeast(100)
         val h = rawH.coerceIn(100, maxAllowedH)
 
         val anchor = if (followTrigger) FreeWindowTriggerAnchor.peek() else null
         val left = resolveLeft(isPortrait, layout, density, w, screenWidth, followTrigger, anchor)
-        val top = resolveTop(layout, density, h, screenHeight, statusBarHeight, bottomMargin, followTrigger, anchor)
+        val top = resolveTop(
+            layout, density, h, screenHeight, statusBarHeight, bottomMargin, followTrigger, anchor,
+            topInset = topInset,
+        )
 
         android.util.Log.d(
             TAG,
@@ -473,7 +481,7 @@ object FreeWindowLauncher {
 
         // 4. 其他系统：保证窗口在屏幕可见区域内
         val bounds = Rect(left, top, left + w, top + h)
-        val finalBounds = fitRectOnScreen(bounds, screenWidth, screenHeight, statusBarHeight, bottomMargin)
+        val finalBounds = fitRectOnScreen(bounds, screenWidth, screenHeight, topInset, bottomMargin)
         android.util.Log.d(TAG, "Standard launchBounds → $finalBounds")
         return finalBounds
     }
@@ -559,15 +567,16 @@ object FreeWindowLauncher {
         bottomMargin: Int,
         followTrigger: Boolean,
         anchor: FreeWindowTriggerAnchor.Anchor?,
+        topInset: Int = statusBarHeight,
     ): Int {
-        val maxTop = (screenHeight - heightPx - bottomMargin).coerceAtLeast(statusBarHeight)
-        val defaultTop = ((layout.topDp * density).toInt() + statusBarHeight)
-            .coerceIn(statusBarHeight, maxTop)
+        val maxTop = (screenHeight - heightPx - bottomMargin).coerceAtLeast(topInset)
+        val defaultTop = ((layout.topDp * density).toInt() + topInset)
+            .coerceIn(topInset, maxTop)
         if (!followTrigger || anchor == null || anchor.rawY <= 0f) return defaultTop
 
         // 垂直居中对齐触发手势 Y
         val targetTop = (anchor.rawY - heightPx / 2f).toInt()
-        return targetTop.coerceIn(statusBarHeight, maxTop)
+        return targetTop.coerceIn(topInset, maxTop)
     }
 
     private fun fitRectOnScreen(
