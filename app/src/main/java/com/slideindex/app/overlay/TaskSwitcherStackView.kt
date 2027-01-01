@@ -5,6 +5,7 @@ import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
@@ -312,6 +313,8 @@ internal class TaskSwitcherStackView(
             style = Paint.Style.STROKE
             strokeWidth = host.dp(1.5f)
         }
+        private val lockBgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val lockBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
         private val cardRect = RectF()
         private val shadowRect = RectF()
         private val labelRect = RectF()
@@ -521,7 +524,7 @@ internal class TaskSwitcherStackView(
                 }
 
                 if (entry.isLocked) {
-                    drawLockBadge(canvas, cardRect, theme, totalAlpha)
+                    drawLockBadge(canvas, cardRect, theme, totalAlpha, isDarkTheme)
                 }
             }
             canvas.restore()
@@ -585,14 +588,25 @@ internal class TaskSwitcherStackView(
             }
         }
 
-        private fun drawLockBadge(canvas: Canvas, rect: RectF, theme: OverlayPanelTheme.Colors, alpha: Int) {
+        private fun drawLockBadge(
+            canvas: Canvas,
+            rect: RectF,
+            theme: OverlayPanelTheme.Colors,
+            alpha: Int,
+            isDark: Boolean,
+        ) {
             val d = host.dp(22f) * (rect.width() / host.dp(132f)).coerceIn(0.75f, 1f)
             val cx = rect.left + host.dp(8f) + d / 2f
             val cy = rect.top + host.dp(8f) + d / 2f
-            cardBgPaint.color = theme.cardBackground
-            cardBgPaint.alpha = alpha
-            canvas.drawCircle(cx, cy, d / 2f, cardBgPaint)
-            lockPaint.color = theme.accent
+            // 与快速启动器工具栏按钮同款半透明玻璃圆底 + 白色锁图标（不再是灰底蓝锁）。
+            lockBgPaint.color = if (isDark) Color.argb(40, 255, 255, 255) else Color.argb(22, 0, 0, 0)
+            lockBgPaint.alpha = alpha
+            canvas.drawCircle(cx, cy, d / 2f, lockBgPaint)
+            lockBorderPaint.color = if (isDark) Color.argb(35, 255, 255, 255) else Color.argb(16, 0, 0, 0)
+            lockBorderPaint.strokeWidth = host.dp(0.75f)
+            lockBorderPaint.alpha = alpha
+            canvas.drawCircle(cx, cy, d / 2f, lockBorderPaint)
+            lockPaint.color = Color.WHITE
             lockPaint.alpha = alpha
             val k = d / host.dp(22f)
             val bw = host.dp(7f) * k
