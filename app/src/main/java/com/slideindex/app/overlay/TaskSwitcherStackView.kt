@@ -60,11 +60,11 @@ internal class TaskSwitcherStackView(
         return closeAllTextWidth to closeAllTextHeight
     }
 
-    // 卡宽略收窄 + 步进 0.42 卡宽：静止时前卡 + 两张后卡都完整落在面板内（左右各留 8dp 边距），不再被面板边缘切掉。
+    // 卡宽 = 面板 58% - 8dp、步进半张卡：恢复宽松比例；后卡位置在 layout 里做左边界收拢，不会溢到面板外。
     private fun cardWidthFor(listWidth: Float): Float =
-        (listWidth * 0.56f - margin).coerceAtLeast(host.dp(64f))
+        (listWidth * 0.58f - margin).coerceAtLeast(host.dp(64f))
 
-    private fun cardStepFor(listWidth: Float): Float = cardWidthFor(listWidth) * 0.42f
+    private fun cardStepFor(listWidth: Float): Float = cardWidthFor(listWidth) * 0.5f
 
     private fun scaleFor(r: Float): Float =
         if (r < 0f) (1f + r * 0.08f).coerceAtLeast(0.80f)
@@ -81,7 +81,7 @@ internal class TaskSwitcherStackView(
         val n = entries.size
         val listWidth = listRect.width()
         val cardWidth = cardWidthFor(listWidth)
-        val step = cardWidth * 0.42f
+        val step = cardWidth * 0.5f
         val cardHeight = minOf(cardWidth * 1.72f, listRect.height() - host.dp(24f)).coerceAtLeast(host.dp(80f))
         progress = progress.coerceIn(0f, (n - 1).coerceAtLeast(0).toFloat())
         val rightBase = listRect.right - margin - cardWidth
@@ -94,10 +94,16 @@ internal class TaskSwitcherStackView(
                 RectF(0f, 0f, 0f, 0f)
             } else {
                 val scale = scaleFor(r)
-                val cx = if (r < 0f) baseCx + (-r) * exitShift else baseCx - r * step
                 val w = cardWidth * scale
                 val h = cardHeight * scale
-                RectF(cx - w / 2f, baseCy - h / 2f, cx + w / 2f, baseCy + h / 2f)
+                val rawLeft = if (r < 0f) {
+                    // 旧焦点卡向右滑出面板，不收回。
+                    baseCx + (-r) * exitShift - w / 2f
+                } else {
+                    // 后卡/焦点卡向左不越过面板左边距：放不下的后卡收拢贴在左边距处叠放，避免溢出被切。
+                    maxOf(baseCx - r * step - w / 2f, listRect.left + margin)
+                }
+                RectF(rawLeft, baseCy - h / 2f, rawLeft + w, baseCy + h / 2f)
             }
             TaskSwitcherRowLayout(
                 entry = TaskSwitcherRowEntry(entry.app.packageName, entry.taskId),

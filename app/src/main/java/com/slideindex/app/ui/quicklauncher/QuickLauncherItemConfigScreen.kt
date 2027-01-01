@@ -679,16 +679,6 @@ fun QuickLauncherItemConfigScreen(
                     }
                 }
             }
-        spacedItem(key = "swipe-down-slot") {
-            SlotCard(
-                sectionTitle = stringResource(R.string.quick_launcher_swipe_down_action),
-                display = resolveSlotDisplay(context, resources, item, swipeDownPayload, isClickSlot = false),
-                emptyHint = stringResource(R.string.quick_launcher_swipe_down_empty_hint),
-                windowMode = swipeDownMode,
-                onPickAction = { beginPick(slot = ConfigSlot.SWIPE_DOWN) },
-                onWindowModeChange = { swipeDownMode = it },
-            )
-        }
         spacedItem(key = "swipe-up-slot") {
             SlotCard(
                 sectionTitle = stringResource(R.string.quick_launcher_swipe_up_action),
@@ -697,6 +687,16 @@ fun QuickLauncherItemConfigScreen(
                 windowMode = swipeUpMode,
                 onPickAction = { beginPick(slot = ConfigSlot.SWIPE_UP) },
                 onWindowModeChange = { swipeUpMode = it },
+            )
+        }
+        spacedItem(key = "swipe-down-slot") {
+            SlotCard(
+                sectionTitle = stringResource(R.string.quick_launcher_swipe_down_action),
+                display = resolveSlotDisplay(context, resources, item, swipeDownPayload, isClickSlot = false),
+                emptyHint = stringResource(R.string.quick_launcher_swipe_down_empty_hint),
+                windowMode = swipeDownMode,
+                onPickAction = { beginPick(slot = ConfigSlot.SWIPE_DOWN) },
+                onWindowModeChange = { swipeDownMode = it },
             )
         }
         spacedItem(key = "bottom-safe-spacer") { Spacer(modifier = Modifier.height(84.dp)) }
