@@ -122,16 +122,16 @@ internal class TaskSwitcherStackView(
 
     private data class CardPose(val left: Float, val scale: Float, val alpha: Float, val dy: Float)
 
-    /** 层级透明度：焦点 1.0，往两侧下层渐隐（左1/探出 0.55，左2 0.35），更深淡出。 */
+    /** 层级透明度：焦点 1.0；滑向右边缘（r 0→-1）时随第二张前进线性递减到 0；往左侧下层渐隐（左1 0.55、左2 0.35）。 */
     private fun alphaFor(r: Float): Float = when {
-        r < 0f -> 0.55f + (1f - 0.55f) * (r + 1f).coerceIn(0f, 1f)
+        r < 0f -> (r + 1f).coerceIn(0f, 1f)
         r < 1f -> 1f + (0.55f - 1f) * r.coerceIn(0f, 1f)
         r < 2f -> 0.55f + (0.35f - 0.55f) * (r - 1f).coerceIn(0f, 1f)
         else -> 0.35f * ((2.55f - r) / 0.55f).coerceIn(0f, 1f)
     }
 
     private fun poseFor(r: Float, g: SlotGeometry): CardPose {
-        val peek = CardPose(g.peekLeft, 0.90f, 0.55f, host.dp(5f))
+        val peek = CardPose(g.peekLeft, 0.90f, 0f, host.dp(5f))
         val focus = CardPose(g.focusLeft, 1f, 1f, 0f)
         val left1 = CardPose(g.left1Left, 0.90f, 0.55f, host.dp(7f))
         val left2 = CardPose(g.left2Left, 0.80f, 0.35f, host.dp(14f))
