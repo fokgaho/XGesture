@@ -44,6 +44,21 @@ internal class TaskSwitcherStackView(
     private val margin: Float get() = host.dp(8f)
     private val exitShift: Float get() = host.dp(120f)
 
+    private val closeAllMeasurePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = host.sp(13f) }
+    private var closeAllTextCached: String? = null
+    private var closeAllTextWidth: Float = 0f
+    private var closeAllTextHeight: Float = 0f
+
+    /** 「全部关闭」文字尺寸（缓存，避免每帧重新测量）。 */
+    private fun closeAllTextSize(text: String): Pair<Float, Float> {
+        if (closeAllTextCached != text) {
+            closeAllTextCached = text
+            closeAllTextWidth = closeAllMeasurePaint.measureText(text)
+            closeAllTextHeight = closeAllMeasurePaint.descent() - closeAllMeasurePaint.ascent()
+        }
+        return closeAllTextWidth to closeAllTextHeight
+    }
+
     private fun cardWidthFor(listWidth: Float): Float =
         (listWidth * 0.58f - margin).coerceAtLeast(host.dp(64f))
 
@@ -89,11 +104,24 @@ internal class TaskSwitcherStackView(
                 freeWindowRect = RectF(),
             )
         }
+        // 「全部关闭」点击范围只覆盖文字本身（外扩 4dp 便于点按），不再整条底栏都响应。
+        val closeText = AppLocaleApplier.wrapOverlayContext(host.context)
+            .getString(R.string.task_switcher_close_all)
+        val (tw, th) = closeAllTextSize(closeText)
+        val closeCx = listRect.centerX()
+        val closeCy = panel.bottom - footerHeight / 2f
+        val closePad = host.dp(4f)
+        val closeRect = RectF(
+            closeCx - tw / 2f - closePad,
+            closeCy - th / 2f - closePad,
+            closeCx + tw / 2f + closePad,
+            closeCy + th / 2f + closePad,
+        )
         return TaskSwitcherPanelLayout(
             panelRect = panel,
             listRect = listRect,
             rows = rows,
-            closeAllRect = RectF(panel.left, panel.bottom - footerHeight, panel.right, panel.bottom),
+            closeAllRect = closeRect,
             scrollOffset = 0f,
             maxScrollOffset = 0f,
             listScrollPeekHeight = 0f,
@@ -179,6 +207,7 @@ internal class TaskSwitcherStackView(
         touch.reset()
         renderer.cancelAnimations()
         renderer.cancelMarquee()
+        renderer.clearGlass()
         progress = 0f
     }
 
@@ -200,6 +229,9 @@ internal class TaskSwitcherStackView(
         private val labelRect = RectF()
         private val iconRect = RectF()
         private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        // 卡片材质套用快速启动器同款磨砂玻璃：一张 blur drawable 只能画一个矩形，按可见层级各备一张。
+        private val cardGlass = Array(6) { LocalFrostedGlassDrawable { host.overlayView() } }
+        private var glassSlot = 0
 
         private var marqueeRunnable: Runnable? = null
         private var marqueeStartMs = 0L
@@ -277,6 +309,9 @@ internal class TaskSwitcherStackView(
             // 层级：按 x 从左到右绘制，右侧卡片永远盖住左侧卡片。
             val drawOrder = layout.rows.indices.sortedBy { layout.rows[it].rowRect.centerX() }
             var overflow = false
+            val materialSpec = OverlayMaterialSpec.fromContext(host.context)
+            val isDarkTheme = OverlayPanelTheme.isDarkTheme(host.context)
+            glassSlot = 0
 
             canvas.save()
             canvas.clipRect(layout.listRect)
@@ -308,9 +343,25 @@ internal class TaskSwitcherStackView(
                 // 前卡在左下方的后卡上投下阴影，叠放层次更明显。
                 drawCardShadow(canvas, cardRect, corner, theme.panelShadow, totalAlpha)
 
-                cardBgPaint.color = theme.cardBackground
-                cardBgPaint.alpha = totalAlpha
-                canvas.drawRoundRect(cardRect, corner, corner, cardBgPaint)
+                // 卡片材质 = 快速启动器同款磨砂玻璃（模糊 + 高光 + 内描边）；不支持模糊时回落实色底。
+                val glassDrawn = if (glassSlot < cardGlass.size) {
+                    cardGlass[glassSlot].draw(
+                        canvas = canvas,
+                        bounds = cardRect,
+                        spec = materialSpec,
+                        density = host.density(),
+                        isDark = isDarkTheme,
+                        cornerRadiusPx = corner,
+                        alpha = totalAlpha / 255f,
+                    ).also { glassSlot++ }
+                } else {
+                    false
+                }
+                if (!glassDrawn) {
+                    cardBgPaint.color = materialSpec.solidFallbackColor(isDarkTheme)
+                    cardBgPaint.alpha = totalAlpha
+                    canvas.drawRoundRect(cardRect, corner, corner, cardBgPaint)
+                }
 
                 if (index == touch.highlightIndex && animIndex < 0) {
                     highlightPaint.color = theme.rowHighlight
@@ -372,6 +423,8 @@ internal class TaskSwitcherStackView(
                 }
             }
             canvas.restore()
+            // 本帧没用到的磨砂层立刻退出合成，避免残留模糊区域。
+            for (slot in glassSlot until cardGlass.size) cardGlass[slot].clear()
 
             if (touch.closeAllHighlight) {
                 highlightPaint.color = theme.rowHighlight
@@ -484,6 +537,10 @@ internal class TaskSwitcherStackView(
             marqueeRunnable?.let { host.removeCallbacks(it) }
             marqueeRunnable = null
             marqueeActive = false
+        }
+
+        fun clearGlass() {
+            for (slot in cardGlass.indices) cardGlass[slot].clear()
         }
     }
 
