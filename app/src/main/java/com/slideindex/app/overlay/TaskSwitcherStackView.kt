@@ -367,11 +367,10 @@ internal class TaskSwitcherStackView(
 
         fun isAnimating(): Boolean = animator?.isRunning == true
 
-        /** 卡片玻璃 tint：比面板默认 tint 调透，避免深色主题下叠加发黑。 */
+        /** 卡片纯色 tint：不透明纯色底，不做玻璃调透，避免边缘卡片丢失材质。 */
         private fun cardTint(spec: OverlayMaterialSpec, isDark: Boolean): Int {
             val base = spec.tintColor(isDark)
-            val a = (((base ushr 24) and 0xFF) * 0.42f).roundToInt().coerceIn(0, 255)
-            return (base and 0x00FFFFFF) or (a shl 24)
+            return (base and 0x00FFFFFF) or (0xFF shl 24)
         }
 
         fun draw(canvas: Canvas, layout: TaskSwitcherPanelLayout) {
