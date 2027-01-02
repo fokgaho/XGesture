@@ -300,7 +300,6 @@ internal class TaskSwitcherStackView(
     private inner class StackRenderer {
         private val cardBgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val highlightPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
         private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = host.sp(14f) }
         private val closeAllPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -432,14 +431,10 @@ internal class TaskSwitcherStackView(
                 // 前卡在左下方的后卡上投下阴影。
                 drawCardShadow(canvas, cardRect, cardCorner, theme.panelShadow, totalAlpha)
 
-                // 去除玻璃材质：所有卡片统一半透明纯色底 + 内描边，边缘被裁切的卡片也不会丢失材质。
+                // 纯色卡片：底色强制全不透明，不画描边，无玻璃无透明。
                 cardBgPaint.color = tint
-                cardBgPaint.alpha = totalAlpha
+                cardBgPaint.alpha = 255
                 canvas.drawRoundRect(cardRect, cardCorner, cardCorner, cardBgPaint)
-                borderPaint.color = materialSpec.innerBorderColor(isDarkTheme)
-                borderPaint.strokeWidth = materialSpec.innerBorderWidthPx(host.density())
-                borderPaint.alpha = totalAlpha
-                canvas.drawRoundRect(cardRect, cardCorner, cardCorner, borderPaint)
 
                 if (index == touch.highlightIndex && animIndex < 0) {
                     highlightPaint.color = theme.rowHighlight
