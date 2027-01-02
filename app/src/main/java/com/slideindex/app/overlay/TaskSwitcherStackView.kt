@@ -238,7 +238,8 @@ internal class TaskSwitcherStackView(
         val step = cardStep().coerceAtLeast(1f)
         val delta = (velocityX / step * 0.16f).coerceIn(-4f, 4f)
         if (abs(delta) < 0.02f) return
-        animateProgressTo(progress + delta, animated = true)
+        // 吸附到最近整数卡位：停稳时进度为整数，右探出卡始终在位不消失。
+        animateProgressTo((progress + delta).roundToInt().toFloat(), animated = true)
     }
 
     /** 「全部关闭」动画：从最前的可关闭卡片开始，一张张上划飞出消失，剩余卡片聚拢。 */
@@ -401,10 +402,8 @@ internal class TaskSwitcherStackView(
             val isDarkTheme = OverlayPanelTheme.isDarkTheme(host.context)
             val tint = cardTint(materialSpec, isDarkTheme)
             var overflow = false
-            // 探出卡(r<0)最后画置顶（在焦点卡之上可见）；其余离焦点越远越先画。
-            val drawOrder = entries.indices.sortedWith(
-                compareBy({ if (cyclicOffset(it) < 0f) 1 else 0 }, { -abs(cyclicOffset(it)) })
-            )
+            // 右侧焦点卡最后画置顶；离焦点越远越先画。
+            val drawOrder = entries.indices.sortedByDescending { abs(cyclicOffset(it)) }
 
             canvas.save()
             canvas.clipRect(layout.listRect)
@@ -435,13 +434,13 @@ internal class TaskSwitcherStackView(
                 // 前卡在左下方的后卡上投下阴影。
                 drawCardShadow(canvas, cardRect, cardCorner, theme.panelShadow, totalAlpha)
 
-                // 纯色卡片：底色强制全不透明，浅灰描边，无玻璃无透明。
+                // 纯色卡片：底色强制全不透明，无玻璃无透明；浅灰细描边。
                 cardBgPaint.color = tint
                 cardBgPaint.alpha = 255
                 canvas.drawRoundRect(cardRect, cardCorner, cardCorner, cardBgPaint)
-                borderPaint.color = Color.argb(50, 220, 220, 220)
-                borderPaint.strokeWidth = host.dp(0.75f)
-                borderPaint.alpha = totalAlpha
+                borderPaint.color = if (isDarkTheme) Color.argb(72, 255, 255, 255) else Color.argb(40, 0, 0, 0)
+                borderPaint.strokeWidth = host.dp(1f)
+                borderPaint.alpha = 255
                 canvas.drawRoundRect(cardRect, cardCorner, cardCorner, borderPaint)
 
                 if (index == touch.highlightIndex && animIndex < 0) {
@@ -726,6 +725,7 @@ internal class TaskSwitcherStackView(
                     when {
                         wasAxis == 1 -> {
                             if (up && abs(flingVx) > host.dp(120f)) flingProgress(flingVx)
+                            else if (up) animateProgressTo(progress.roundToInt().toFloat(), animated = true)
                             else host.invalidate()
                         }
                         wasAxis == 2 && up -> {
