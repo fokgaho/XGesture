@@ -5,10 +5,8 @@ import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
-import android.graphics.Shader
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.VelocityTracker
@@ -303,7 +301,7 @@ internal class TaskSwitcherStackView(
     private inner class StackRenderer {
         private val cardBgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val highlightPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val glossPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
         private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = host.sp(14f) }
         private val closeAllPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -403,8 +401,10 @@ internal class TaskSwitcherStackView(
             val isDarkTheme = OverlayPanelTheme.isDarkTheme(host.context)
             val tint = cardTint(materialSpec, isDarkTheme)
             var overflow = false
-            // 右侧焦点卡最后画置顶；离焦点越远越先画。
-            val drawOrder = entries.indices.sortedByDescending { abs(cyclicOffset(it)) }
+            // 探出卡(r<0)最后画置顶（在焦点卡之上可见）；其余离焦点越远越先画。
+            val drawOrder = entries.indices.sortedWith(
+                compareBy({ if (cyclicOffset(it) < 0f) 1 else 0 }, { -abs(cyclicOffset(it)) })
+            )
 
             canvas.save()
             canvas.clipRect(layout.listRect)
@@ -435,20 +435,14 @@ internal class TaskSwitcherStackView(
                 // 前卡在左下方的后卡上投下阴影。
                 drawCardShadow(canvas, cardRect, cardCorner, theme.panelShadow, totalAlpha)
 
-                // 纯色卡片：底色强制全不透明，不画描边，无玻璃无透明。
+                // 纯色卡片：底色强制全不透明，浅灰描边，无玻璃无透明。
                 cardBgPaint.color = tint
                 cardBgPaint.alpha = 255
                 canvas.drawRoundRect(cardRect, cardCorner, cardCorner, cardBgPaint)
-                // 顶部高光渐变：普通 canvas 绘制不依赖模糊，边缘被面板裁切的卡片也不丢质感。
-                glossPaint.alpha = totalAlpha
-                glossPaint.shader = LinearGradient(
-                    cardRect.left, cardRect.top,
-                    cardRect.left, cardRect.top + cardRect.height() * 0.55f,
-                    Color.argb(46, 255, 255, 255),
-                    Color.argb(0, 255, 255, 255),
-                    Shader.TileMode.CLAMP,
-                )
-                canvas.drawRoundRect(cardRect, cardCorner, cardCorner, glossPaint)
+                borderPaint.color = Color.argb(50, 220, 220, 220)
+                borderPaint.strokeWidth = host.dp(0.75f)
+                borderPaint.alpha = totalAlpha
+                canvas.drawRoundRect(cardRect, cardCorner, cardCorner, borderPaint)
 
                 if (index == touch.highlightIndex && animIndex < 0) {
                     highlightPaint.color = theme.rowHighlight
