@@ -127,6 +127,8 @@ internal class TaskSwitcherStackView(
         r < 0f -> 1f
         r < 1f -> 1f + (0.55f - 1f) * r.coerceIn(0f, 1f)
         r < 2f -> 0.55f + (0.35f - 0.55f) * (r - 1f).coerceIn(0f, 1f)
+        // 循环绕回到探出位等待的卡（r∈(n-2, n-1)）保持不透明，避免划动时右侧卡片消失。
+        r > itemCount - 2f -> 1f
         else -> 0.35f * ((2.55f - r) / 0.55f).coerceIn(0f, 1f)
     }
 
@@ -164,9 +166,14 @@ internal class TaskSwitcherStackView(
                 )
             }
             else -> {
-                // 更深的卡片淡出隐藏，等待循环绕回右探出位。
-                val fade = ((2.55f - r) / 0.55f).coerceIn(0f, 1f)
-                CardPose(left2.left, left2.scale, left2.alpha * fade, left2.dy)
+                if (r > itemCount - 2f) {
+                    // 循环绕回、在探出位等待的卡：停在右探出位保持可见，由焦点卡盖住。
+                    peek
+                } else {
+                    // 更深的卡片淡出隐藏，等待循环绕回右探出位。
+                    val fade = ((2.55f - r) / 0.55f).coerceIn(0f, 1f)
+                    CardPose(left2.left, left2.scale, left2.alpha * fade, left2.dy)
+                }
             }
         }
     }
@@ -238,8 +245,7 @@ internal class TaskSwitcherStackView(
         val step = cardStep().coerceAtLeast(1f)
         val delta = (velocityX / step * 0.16f).coerceIn(-4f, 4f)
         if (abs(delta) < 0.02f) return
-        // 吸附到最近整数卡位：停稳时进度为整数，右探出卡始终在位不消失。
-        animateProgressTo((progress + delta).roundToInt().toFloat(), animated = true)
+        animateProgressTo(progress + delta, animated = true)
     }
 
     /** 「全部关闭」动画：从最前的可关闭卡片开始，一张张上划飞出消失，剩余卡片聚拢。 */
@@ -438,9 +444,11 @@ internal class TaskSwitcherStackView(
                 cardBgPaint.color = tint
                 cardBgPaint.alpha = 255
                 canvas.drawRoundRect(cardRect, cardCorner, cardCorner, cardBgPaint)
-                borderPaint.color = if (isDarkTheme) Color.argb(72, 255, 255, 255) else Color.argb(40, 0, 0, 0)
-                borderPaint.strokeWidth = host.dp(1f)
-                borderPaint.alpha = 255
+                // 描边沿用内置悬浮窗材质的高级光影微调（borderHighlightPercent / innerBorderWidthPx）。
+                val borderColor = materialSpec.innerBorderColor(isDarkTheme)
+                borderPaint.color = borderColor
+                borderPaint.strokeWidth = materialSpec.innerBorderWidthPx(host.density())
+                borderPaint.alpha = (Color.alpha(borderColor) * totalAlpha / 255)
                 canvas.drawRoundRect(cardRect, cardCorner, cardCorner, borderPaint)
 
                 if (index == touch.highlightIndex && animIndex < 0) {
@@ -725,7 +733,6 @@ internal class TaskSwitcherStackView(
                     when {
                         wasAxis == 1 -> {
                             if (up && abs(flingVx) > host.dp(120f)) flingProgress(flingVx)
-                            else if (up) animateProgressTo(progress.roundToInt().toFloat(), animated = true)
                             else host.invalidate()
                         }
                         wasAxis == 2 && up -> {
