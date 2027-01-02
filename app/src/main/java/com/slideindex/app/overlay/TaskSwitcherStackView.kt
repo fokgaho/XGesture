@@ -57,7 +57,7 @@ internal class TaskSwitcherStackView(
     }
 
     private fun cardWidthFor(listWidth: Float): Float =
-        (listWidth * 0.58f - margin).coerceAtLeast(host.dp(64f))
+        (listWidth * 0.42f - margin).coerceAtLeast(host.dp(64f))
 
     private fun cardStep(): Float {
         val panel = ctrl.embeddedPanelRect ?: return host.dp(72f)
@@ -107,6 +107,7 @@ internal class TaskSwitcherStackView(
             left1Left = left1Left,
             left2Left = left2Left,
             left3Left = left3Left,
+            leftGap = leftGap,
             corner = cardWidth * 0.10f,
             closeAllRect = RectF(panel.left, panel.bottom - host.dp(34f), panel.right, panel.bottom),
         )
@@ -122,6 +123,7 @@ internal class TaskSwitcherStackView(
         val left1Left: Float,
         val left2Left: Float,
         val left3Left: Float,
+        val leftGap: Float,
         val corner: Float,
         val closeAllRect: RectF,
     )
@@ -138,11 +140,11 @@ internal class TaskSwitcherStackView(
     }
 
     private fun poseFor(r: Float, g: SlotGeometry): CardPose {
-        val peek = CardPose(g.peekLeft, 0.90f, 1f, host.dp(5f))
+        val peek = CardPose(g.peekLeft, 0.90f, 1f, 0f)
         val focus = CardPose(g.focusLeft, 1f, 1f, 0f)
-        val left1 = CardPose(g.left1Left, 0.92f, 0.75f, host.dp(6f))
-        val left2 = CardPose(g.left2Left, 0.84f, 0.75f, host.dp(11f))
-        val left3 = CardPose(g.left3Left, 0.76f, 0.75f, host.dp(16f))
+        val left1 = CardPose(g.left1Left, 0.92f, 0.75f, 0f)
+        val left2 = CardPose(g.left2Left, 0.84f, 0.75f, 0f)
+        val left3 = CardPose(g.left3Left, 0.76f, 0.75f, 0f)
         return when {
             r < 0f -> {
                 val t = (r + 1f).coerceIn(0f, 1f)
@@ -219,6 +221,7 @@ internal class TaskSwitcherStackView(
             scrollOffset = progress,
             maxScrollOffset = 0f,
             listScrollPeekHeight = 0f,
+            leftGap = g.leftGap,
         )
     }
 
@@ -494,13 +497,20 @@ internal class TaskSwitcherStackView(
                 }
 
                 val bitmap = runCatching { host.iconFor(entry.app) }.getOrNull()
-                val showLabel = cardRect.height() >= host.dp(170f)
-                val iconSize = minOf(host.dp(68f), cardRect.width() * 0.40f).coerceAtLeast(host.dp(26f))
+                // 背景卡（r>=1）图标放到每张卡的左侧露出区，避免被前卡遮挡；焦点卡图标居中。
+                val isBackground = r >= 1f
+                val showLabel = cardRect.height() >= host.dp(170f) && !isBackground
+                val iconSize = if (isBackground) {
+                    minOf(host.dp(44f), layout.leftGap - host.dp(12f)).coerceAtLeast(host.dp(22f))
+                } else {
+                    minOf(host.dp(68f), cardRect.width() * 0.40f).coerceAtLeast(host.dp(26f))
+                }
                 val iconCenterFactor = if (showLabel) 0.44f else 0.5f
+                val iconCenterX = if (isBackground) cardRect.left + layout.leftGap / 2f else cardRect.centerX()
                 iconRect.set(
-                    cardRect.centerX() - iconSize / 2f,
+                    iconCenterX - iconSize / 2f,
                     cardRect.top + cardRect.height() * iconCenterFactor - iconSize / 2f,
-                    cardRect.centerX() + iconSize / 2f,
+                    iconCenterX + iconSize / 2f,
                     cardRect.top + cardRect.height() * iconCenterFactor + iconSize / 2f,
                 )
                 if (bitmap != null && !bitmap.isRecycled) {
