@@ -5,8 +5,10 @@ import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.Shader
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.VelocityTracker
@@ -123,17 +125,18 @@ internal class TaskSwitcherStackView(
 
     /** 层级透明度：焦点 1.0；滑向右边缘（r 0→-1）时随第二张前进线性递减到 0；往左侧下层渐隐（左1 0.55、左2 0.35）。 */
     private fun alphaFor(r: Float): Float = when {
-        r < 0f -> (r + 1f).coerceIn(0f, 1f)
+        // 右探出卡保持不透明，由焦点卡直接盖住，不再消失。
+        r < 0f -> 1f
         r < 1f -> 1f + (0.55f - 1f) * r.coerceIn(0f, 1f)
         r < 2f -> 0.55f + (0.35f - 0.55f) * (r - 1f).coerceIn(0f, 1f)
         else -> 0.35f * ((2.55f - r) / 0.55f).coerceIn(0f, 1f)
     }
 
     private fun poseFor(r: Float, g: SlotGeometry): CardPose {
-        val peek = CardPose(g.peekLeft, 0.90f, 0f, host.dp(5f))
+        val peek = CardPose(g.peekLeft, 0.90f, 1f, 0f)
         val focus = CardPose(g.focusLeft, 1f, 1f, 0f)
-        val left1 = CardPose(g.left1Left, 0.90f, 0.55f, host.dp(7f))
-        val left2 = CardPose(g.left2Left, 0.80f, 0.35f, host.dp(14f))
+        val left1 = CardPose(g.left1Left, 0.90f, 0.55f, 0f)
+        val left2 = CardPose(g.left2Left, 0.80f, 0.35f, 0f)
         return when {
             r < 0f -> {
                 val t = (r + 1f).coerceIn(0f, 1f)
@@ -300,6 +303,7 @@ internal class TaskSwitcherStackView(
     private inner class StackRenderer {
         private val cardBgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val highlightPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val glossPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = host.sp(14f) }
         private val closeAllPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -435,6 +439,16 @@ internal class TaskSwitcherStackView(
                 cardBgPaint.color = tint
                 cardBgPaint.alpha = 255
                 canvas.drawRoundRect(cardRect, cardCorner, cardCorner, cardBgPaint)
+                // 顶部高光渐变：普通 canvas 绘制不依赖模糊，边缘被面板裁切的卡片也不丢质感。
+                glossPaint.alpha = totalAlpha
+                glossPaint.shader = LinearGradient(
+                    cardRect.left, cardRect.top,
+                    cardRect.left, cardRect.top + cardRect.height() * 0.55f,
+                    Color.argb(46, 255, 255, 255),
+                    Color.argb(0, 255, 255, 255),
+                    Shader.TileMode.CLAMP,
+                )
+                canvas.drawRoundRect(cardRect, cardCorner, cardCorner, glossPaint)
 
                 if (index == touch.highlightIndex && animIndex < 0) {
                     highlightPaint.color = theme.rowHighlight
