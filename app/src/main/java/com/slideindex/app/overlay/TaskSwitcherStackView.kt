@@ -5,8 +5,11 @@ import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
+import android.graphics.Shader
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.VelocityTracker
@@ -309,6 +312,8 @@ internal class TaskSwitcherStackView(
         private val cardBgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val highlightPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+        private val cardGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val cardClipPath = Path()
         private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = host.sp(14f) }
         private val closeAllPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -447,15 +452,51 @@ internal class TaskSwitcherStackView(
                 // 前卡在左下方的后卡上投下阴影。
                 drawCardShadow(canvas, cardRect, cardCorner, theme.panelShadow, totalAlpha)
 
-                // 纯色卡片：底色强制全不透明，无玻璃无透明；浅灰细描边。
+                // 纯色卡片：底色强制全不透明，无玻璃无透明。
                 cardBgPaint.color = tint
                 cardBgPaint.alpha = 255
                 canvas.drawRoundRect(cardRect, cardCorner, cardCorner, cardBgPaint)
-                // 细描边：白色 18% 透明度、1dp 细线，取代内置悬浮窗材质的高级光影效果。
-                borderPaint.color = if (isDarkTheme) Color.argb(46, 255, 255, 255) else Color.argb(46, 0, 0, 0)
+
+                // 光感：模拟日历组件的光反射——上下边缘有亮线、左右边缘几乎不发光。
+                // 1) 竖向渐变描边：顶部最亮、底部次亮、中段（左右直边）淡到近乎透明。
                 borderPaint.strokeWidth = host.dp(1f)
-                borderPaint.alpha = (46 * totalAlpha / 255)
+                borderPaint.shader = LinearGradient(
+                    0f, cardRect.top, 0f, cardRect.bottom,
+                    intArrayOf(
+                        Color.argb(74, 255, 255, 255),
+                        Color.argb(12, 255, 255, 255),
+                        Color.argb(12, 255, 255, 255),
+                        Color.argb(54, 255, 255, 255),
+                    ),
+                    floatArrayOf(0f, 0.14f, 0.86f, 1f),
+                    Shader.TileMode.CLAMP,
+                )
+                borderPaint.alpha = totalAlpha
                 canvas.drawRoundRect(cardRect, cardCorner, cardCorner, borderPaint)
+                borderPaint.shader = null
+
+                // 2) 顶部 / 底部微弱内发光（竖向渐变，只作用于上下边缘，裁在圆角内）。
+                val glowSave = canvas.save()
+                cardClipPath.reset()
+                cardClipPath.addRoundRect(cardRect, cardCorner, cardCorner, Path.Direction.CW)
+                canvas.clipPath(cardClipPath)
+                cardGlowPaint.alpha = totalAlpha
+                val topGlowH = cardRect.height() * 0.16f
+                cardGlowPaint.shader = LinearGradient(
+                    0f, cardRect.top, 0f, cardRect.top + topGlowH,
+                    Color.argb(26, 255, 255, 255), Color.TRANSPARENT,
+                    Shader.TileMode.CLAMP,
+                )
+                canvas.drawRect(cardRect.left, cardRect.top, cardRect.right, cardRect.top + topGlowH, cardGlowPaint)
+                val bottomGlowH = cardRect.height() * 0.10f
+                cardGlowPaint.shader = LinearGradient(
+                    0f, cardRect.bottom - bottomGlowH, 0f, cardRect.bottom,
+                    Color.TRANSPARENT, Color.argb(18, 255, 255, 255),
+                    Shader.TileMode.CLAMP,
+                )
+                canvas.drawRect(cardRect.left, cardRect.bottom - bottomGlowH, cardRect.right, cardRect.bottom, cardGlowPaint)
+                cardGlowPaint.shader = null
+                canvas.restoreToCount(glowSave)
 
                 if (index == touch.highlightIndex && animIndex < 0) {
                     highlightPaint.color = theme.rowHighlight
