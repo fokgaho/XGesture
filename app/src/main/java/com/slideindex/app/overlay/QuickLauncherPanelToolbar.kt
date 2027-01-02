@@ -68,9 +68,6 @@ internal class QuickLauncherPanelToolbar(
         style = Paint.Style.STROKE
     }
     private val toolbarButtonPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val badgeFillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val badgeRingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-    private val badgeSquarePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val toolbarIconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
         textAlign = Paint.Align.CENTER
@@ -651,7 +648,7 @@ internal class QuickLauncherPanelToolbar(
         isDark: Boolean,
     ) {
         if (rect.isEmpty) return
-        val drawCapsule = !(action == ToolbarAction.SWITCH && !cachedHasMultiplePanels) && action != ToolbarAction.RECENTS
+        val drawCapsule = !(action == ToolbarAction.SWITCH && !cachedHasMultiplePanels)
         if (drawCapsule) {
             val buttonCorner = rect.height() / 2f
             toolbarButtonPaint.color = when {
@@ -723,50 +720,28 @@ internal class QuickLauncherPanelToolbar(
                 drawPinIcon(canvas, rect.centerX(), rect.centerY(), host.dp(13f), controller.pinned, textColor)
             }
             ToolbarAction.RECENTS -> {
-                drawRecentsBadge(canvas, rect)
+                drawRecentsIcon(canvas, rect.centerX(), rect.centerY(), host.dp(13f), textColor)
             }
         }
     }
 
-    /**
-     * 快速启动器右上角「后台应用」角标：靛蓝圆底 + 浅色细环 + 四个白色圆角方块（右上角一个旋转 45°）。
-     * 矢量重绘，不依赖位图，任意尺寸清晰。
-     */
-    private fun drawRecentsBadge(canvas: Canvas, rect: RectF) {
-        val cx = rect.centerX()
-        val cy = rect.centerY()
-        val d = minOf(rect.width(), rect.height())
-        val r = d / 2f
-
-        // 靛蓝圆底
-        badgeFillPaint.color = "#4F518C".toColorInt()
-        canvas.drawCircle(cx, cy, r, badgeFillPaint)
-
-        // 浅色细环
-        badgeRingPaint.color = Color.argb(235, 231, 231, 237)
-        badgeRingPaint.strokeWidth = (d * 0.045f).coerceAtLeast(host.dp(0.9f))
-        canvas.drawCircle(cx, cy, r - badgeRingPaint.strokeWidth / 2f, badgeRingPaint)
-
-        // 2x2 白色圆角方块：右上角一个旋转 45°（菱形）
-        val cell = d * 0.205f
-        val gap = d * 0.095f
-        val offset = cell / 2f + gap / 2f
-        val corner = cell * 0.18f
-        val positions = listOf(
-            Triple(cx - offset, cy - offset, false),
-            Triple(cx + offset, cy - offset, true),
-            Triple(cx - offset, cy + offset, false),
-            Triple(cx + offset, cy + offset, false),
-        )
-        badgeSquarePaint.color = Color.WHITE
-        for ((sx, sy, rotated) in positions) {
-            canvas.save()
-            canvas.rotate(if (rotated) 45f else 0f, sx, sy)
-            val side = if (rotated) cell * 1.04f else cell
-            val h = side / 2f
-            canvas.drawRoundRect(sx - h, sy - h, sx + h, sy + h, corner, corner, badgeSquarePaint)
-            canvas.restore()
+    /** 「后台应用」图标：圆角卡片 + 两条列表横线。 */
+    private fun drawRecentsIcon(canvas: Canvas, cx: Float, cy: Float, size: Float, color: Int) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color
+            style = Paint.Style.STROKE
+            strokeWidth = host.dp(1.35f)
+            strokeCap = Paint.Cap.ROUND
         }
+        val w = size
+        val h = size * 0.82f
+        val rect = RectF(cx - w / 2f, cy - h / 2f, cx + w / 2f, cy + h / 2f)
+        canvas.drawRoundRect(rect, host.dp(2.5f), host.dp(2.5f), paint)
+        val inset = w * 0.24f
+        val y1 = cy - h * 0.18f
+        val y2 = cy + h * 0.18f
+        canvas.drawLine(cx - w / 2f + inset, y1, cx + w / 2f - inset, y1, paint)
+        canvas.drawLine(cx - w / 2f + inset, y2, cx + w / 2f - inset, y2, paint)
     }
 
     private fun toolbarActionAt(localX: Float, localY: Float): ToolbarAction? {
