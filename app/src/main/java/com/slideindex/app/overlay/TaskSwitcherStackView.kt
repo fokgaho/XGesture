@@ -6,7 +6,6 @@ import android.animation.ValueAnimator
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
-import android.graphics.Rect
 import android.graphics.RectF
 import android.os.SystemClock
 import android.view.MotionEvent
@@ -318,8 +317,6 @@ internal class TaskSwitcherStackView(
         private val iconRect = RectF()
         private val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         // 完整在面板内的卡片用真磨砂；一张 blur drawable 只有一个矩形，按槽位各备一张。
-        private val cardGlass = Array(5) { LocalFrostedGlassDrawable { host.overlayView() } }
-        private var glassSlot = 0
 
         private var marqueeRunnable: Runnable? = null
         private var marqueeStartMs = 0L
@@ -403,7 +400,6 @@ internal class TaskSwitcherStackView(
             val materialSpec = OverlayMaterialSpec.fromContext(host.context)
             val isDarkTheme = OverlayPanelTheme.isDarkTheme(host.context)
             val tint = cardTint(materialSpec, isDarkTheme)
-            glassSlot = 0
             var overflow = false
             // 右侧焦点卡最后画置顶；离焦点越远越先画。
             val drawOrder = entries.indices.sortedByDescending { abs(cyclicOffset(it)) }
@@ -437,36 +433,14 @@ internal class TaskSwitcherStackView(
                 // 前卡在左下方的后卡上投下阴影。
                 drawCardShadow(canvas, cardRect, cardCorner, theme.panelShadow, totalAlpha)
 
-                // 完整落在面板内的卡片用真磨砂；贴边/滑出中的卡片用可裁切的半透明玻璃。
-                val fullyInside = cardRect.left >= layout.listRect.left + 1f &&
-                    cardRect.right <= layout.listRect.right - 1f &&
-                    cardRect.top >= layout.listRect.top + 1f &&
-                    cardRect.bottom <= layout.listRect.bottom - 1f
-                val glassDrawn = fullyInside && glassSlot < cardGlass.size && cardGlass[glassSlot].draw(
-                    canvas = canvas,
-                    bounds = cardRect,
-                    spec = materialSpec,
-                    density = host.density(),
-                    isDark = isDarkTheme,
-                    cornerRadiusPx = cardCorner,
-                    tintColor = tint,
-                    alpha = totalAlpha / 255f,
-                ).also { glassSlot++ }
-                if (!glassDrawn) {
-                    cardBgPaint.color = tint
-                    cardBgPaint.alpha = totalAlpha
-                    canvas.drawRoundRect(cardRect, cardCorner, cardCorner, cardBgPaint)
-                    if (totalAlpha >= 250) {
-                        val gloss = OverlayGlassForegroundDrawable(materialSpec, isDarkTheme, cardCorner, host.density())
-                        gloss.bounds = Rect(cardRect.left.toInt(), cardRect.top.toInt(), cardRect.right.toInt(), cardRect.bottom.toInt())
-                        gloss.draw(canvas)
-                    } else {
-                        borderPaint.color = materialSpec.innerBorderColor(isDarkTheme)
-                        borderPaint.strokeWidth = materialSpec.innerBorderWidthPx(host.density())
-                        borderPaint.alpha = totalAlpha
-                        canvas.drawRoundRect(cardRect, cardCorner, cardCorner, borderPaint)
-                    }
-                }
+                // 去除玻璃材质：所有卡片统一半透明纯色底 + 内描边，边缘被裁切的卡片也不会丢失材质。
+                cardBgPaint.color = tint
+                cardBgPaint.alpha = totalAlpha
+                canvas.drawRoundRect(cardRect, cardCorner, cardCorner, cardBgPaint)
+                borderPaint.color = materialSpec.innerBorderColor(isDarkTheme)
+                borderPaint.strokeWidth = materialSpec.innerBorderWidthPx(host.density())
+                borderPaint.alpha = totalAlpha
+                canvas.drawRoundRect(cardRect, cardCorner, cardCorner, borderPaint)
 
                 if (index == touch.highlightIndex && animIndex < 0) {
                     highlightPaint.color = theme.rowHighlight
@@ -525,7 +499,6 @@ internal class TaskSwitcherStackView(
                 }
             }
             canvas.restore()
-            for (slot in glassSlot until cardGlass.size) cardGlass[slot].clear()
 
             if (touch.closeAllHighlight) {
                 highlightPaint.color = theme.rowHighlight
@@ -635,7 +608,6 @@ internal class TaskSwitcherStackView(
         }
 
         fun clearGlass() {
-            for (slot in cardGlass.indices) cardGlass[slot].clear()
         }
     }
 
