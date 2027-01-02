@@ -23,7 +23,7 @@ import kotlin.math.roundToInt
 
 /**
  * 嵌入快速启动器的「后台应用」循环扇形卡片：
- * - 焦点卡偏右（右侧留出一条探出位，被焦点卡盖住不消失），左侧等距排三张逐级缩小的小卡，滚动全程保持 4 张可见；
+ * - 焦点卡偏右（右侧留出一条探出位），左侧依次叠两张逐级缩小的小卡，右侧边缘露出下一张的一条；
  * - 整体无限循环滑动（无首尾尽头），跟手线性停靠、带惯性；松手最近的整数卡为当前焦点；
  * - 右侧卡片永远盖住左侧卡片；上划关闭、下划锁定（回原位不锁定）、长按菜单、点任意卡直接切 App；
  * - 完整在面板内的卡片用系统实时磨砂，贴边被裁的卡片用同色系调透玻璃（可被 clipRect 直边裁切）。
@@ -57,7 +57,7 @@ internal class TaskSwitcherStackView(
     }
 
     private fun cardWidthFor(listWidth: Float): Float =
-        (listWidth * 0.42f - margin).coerceAtLeast(host.dp(64f))
+        (listWidth * 0.58f - margin).coerceAtLeast(host.dp(64f))
 
     private fun cardStep(): Float {
         val panel = ctrl.embeddedPanelRect ?: return host.dp(72f)
@@ -87,16 +87,12 @@ internal class TaskSwitcherStackView(
         val listRect = RectF(panel.left, listTop, panel.right, listBottom)
         val cardWidth = cardWidthFor(listRect.width())
         val cardHeight = minOf(cardWidth * 1.72f, listRect.height() - host.dp(24f)).coerceAtLeast(host.dp(80f))
-        val rightInset = host.dp(14f)
+        val rightInset = host.dp(32f)
         val focusLeft = listRect.right - rightInset - cardWidth
-        // 所有槽位都收在面板内：焦点卡右侧留探出位（被焦点卡盖住），左侧三张卡等距排列，滚动全程保持 4 张可见。
-        val peekLeft = listRect.right - margin - cardWidth * 0.90f
-        // 焦点到左边距的区间三等分，得到左1/左2/左3 的等距槽位。
-        val leftSpan = (focusLeft - (listRect.left + margin)).coerceAtLeast(host.dp(36f))
-        val leftGap = leftSpan / 3f
-        val left1Left = focusLeft - leftGap
-        val left2Left = focusLeft - 2f * leftGap
-        val left3Left = focusLeft - 3f * leftGap
+        val peekVisible = host.dp(32f)
+        val peekLeft = (focusLeft + cardWidth) - host.dp(20f) // 被焦点卡盖住左段，右段露出 peekVisible
+        val left1Left = focusLeft - cardWidth * 0.46f
+        val left2Left = focusLeft - cardWidth * 0.85f
         return SlotGeometry(
             listRect = listRect,
             cardWidth = cardWidth,
@@ -106,8 +102,6 @@ internal class TaskSwitcherStackView(
             focusLeft = focusLeft,
             left1Left = left1Left,
             left2Left = left2Left,
-            left3Left = left3Left,
-            leftGap = leftGap,
             corner = cardWidth * 0.10f,
             closeAllRect = RectF(panel.left, panel.bottom - host.dp(34f), panel.right, panel.bottom),
         )
@@ -122,29 +116,25 @@ internal class TaskSwitcherStackView(
         val focusLeft: Float,
         val left1Left: Float,
         val left2Left: Float,
-        val left3Left: Float,
-        val leftGap: Float,
         val corner: Float,
         val closeAllRect: RectF,
     )
 
     private data class CardPose(val left: Float, val scale: Float, val alpha: Float, val dy: Float)
 
-    /** 层级透明度：右探出/焦点 1.0（探出卡被焦点卡直接盖住，不消失）；左侧三张卡统一 75% 不透明度。 */
+    /** 层级透明度：焦点 1.0；滑向右边缘（r 0→-1）时随第二张前进线性递减到 0；往左侧下层渐隐（左1 0.55、左2 0.35）。 */
     private fun alphaFor(r: Float): Float = when {
-        r < 0f -> 1f
-        r < 1f -> 1f
-        r < 2f -> 1f + (0.75f - 1f) * r.coerceIn(0f, 1f)
-        r < 3f -> 0.75f
-        else -> 0.75f * ((3.55f - r) / 0.55f).coerceIn(0f, 1f)
+        r < 0f -> (r + 1f).coerceIn(0f, 1f)
+        r < 1f -> 1f + (0.55f - 1f) * r.coerceIn(0f, 1f)
+        r < 2f -> 0.55f + (0.35f - 0.55f) * (r - 1f).coerceIn(0f, 1f)
+        else -> 0.35f * ((2.55f - r) / 0.55f).coerceIn(0f, 1f)
     }
 
     private fun poseFor(r: Float, g: SlotGeometry): CardPose {
-        val peek = CardPose(g.peekLeft, 0.90f, 1f, 0f)
+        val peek = CardPose(g.peekLeft, 0.90f, 0f, host.dp(5f))
         val focus = CardPose(g.focusLeft, 1f, 1f, 0f)
-        val left1 = CardPose(g.left1Left, 0.92f, 0.75f, 0f)
-        val left2 = CardPose(g.left2Left, 0.84f, 0.75f, 0f)
-        val left3 = CardPose(g.left3Left, 0.76f, 0.75f, 0f)
+        val left1 = CardPose(g.left1Left, 0.90f, 0.55f, host.dp(7f))
+        val left2 = CardPose(g.left2Left, 0.80f, 0.35f, host.dp(14f))
         return when {
             r < 0f -> {
                 val t = (r + 1f).coerceIn(0f, 1f)
@@ -173,19 +163,10 @@ internal class TaskSwitcherStackView(
                     left1.dy + (left2.dy - left1.dy) * t,
                 )
             }
-            r < 3f -> {
-                val t = (r - 2f).coerceIn(0f, 1f)
-                CardPose(
-                    left2.left + (left3.left - left2.left) * t,
-                    left2.scale + (left3.scale - left2.scale) * t,
-                    left2.alpha + (left3.alpha - left2.alpha) * t,
-                    left2.dy + (left3.dy - left2.dy) * t,
-                )
-            }
             else -> {
                 // 更深的卡片淡出隐藏，等待循环绕回右探出位。
-                val fade = ((3.55f - r) / 0.55f).coerceIn(0f, 1f)
-                CardPose(left3.left, left3.scale, left3.alpha * fade, left3.dy)
+                val fade = ((2.55f - r) / 0.55f).coerceIn(0f, 1f)
+                CardPose(left2.left, left2.scale, left2.alpha * fade, left2.dy)
             }
         }
     }
@@ -221,12 +202,11 @@ internal class TaskSwitcherStackView(
             scrollOffset = progress,
             maxScrollOffset = 0f,
             listScrollPeekHeight = 0f,
-            leftGap = g.leftGap,
         )
     }
 
     /** 焦点切换动画（点卡/松手惯性外使用）。 */
-    fun animateProgressTo(target: Float, animated: Boolean = true, decel: Float = 1.4f) {
+    fun animateProgressTo(target: Float, animated: Boolean = true) {
         progressAnimator?.cancel()
         progressAnimator = null
         if (!animated || abs(target - progress) < 0.01f) {
@@ -237,7 +217,7 @@ internal class TaskSwitcherStackView(
         val from = progress
         val a = ValueAnimator.ofFloat(from, target)
         a.duration = (200f + 70f * abs(target - from)).toLong().coerceIn(200L, 360L)
-        a.interpolator = DecelerateInterpolator(decel)
+        a.interpolator = DecelerateInterpolator(1.4f)
         a.addUpdateListener { anim ->
             progress = anim.animatedValue as Float
             host.invalidate()
@@ -256,10 +236,9 @@ internal class TaskSwitcherStackView(
     /** 横划惯性：无界继续滑行并减速停下（不吸附，可循环）。 */
     fun flingProgress(velocityX: Float) {
         val step = cardStep().coerceAtLeast(1f)
-        val delta = (velocityX / step * 0.10f).coerceIn(-4f, 4f)
+        val delta = (velocityX / step * 0.16f).coerceIn(-4f, 4f)
         if (abs(delta) < 0.02f) return
-        // 更强的减速曲线，让滑行收尾带明显阻尼感。
-        animateProgressTo(progress + delta, animated = true, decel = 2.2f)
+        animateProgressTo(progress + delta, animated = true)
     }
 
     /** 「全部关闭」动画：从最前的可关闭卡片开始，一张张上划飞出消失，剩余卡片聚拢。 */
@@ -333,8 +312,6 @@ internal class TaskSwitcherStackView(
             style = Paint.Style.STROKE
             strokeWidth = host.dp(1.5f)
         }
-        private val lockBgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val lockBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
         private val cardRect = RectF()
         private val shadowRect = RectF()
         private val labelRect = RectF()
@@ -497,20 +474,13 @@ internal class TaskSwitcherStackView(
                 }
 
                 val bitmap = runCatching { host.iconFor(entry.app) }.getOrNull()
-                // 背景卡（r>=1）图标放到每张卡的左侧露出区，避免被前卡遮挡；焦点卡图标居中。
-                val isBackground = r >= 1f
-                val showLabel = cardRect.height() >= host.dp(170f) && !isBackground
-                val iconSize = if (isBackground) {
-                    minOf(host.dp(44f), layout.leftGap - host.dp(12f)).coerceAtLeast(host.dp(22f))
-                } else {
-                    minOf(host.dp(68f), cardRect.width() * 0.40f).coerceAtLeast(host.dp(26f))
-                }
+                val showLabel = cardRect.height() >= host.dp(170f)
+                val iconSize = minOf(host.dp(68f), cardRect.width() * 0.40f).coerceAtLeast(host.dp(26f))
                 val iconCenterFactor = if (showLabel) 0.44f else 0.5f
-                val iconCenterX = if (isBackground) cardRect.left + layout.leftGap / 2f else cardRect.centerX()
                 iconRect.set(
-                    iconCenterX - iconSize / 2f,
+                    cardRect.centerX() - iconSize / 2f,
                     cardRect.top + cardRect.height() * iconCenterFactor - iconSize / 2f,
-                    iconCenterX + iconSize / 2f,
+                    cardRect.centerX() + iconSize / 2f,
                     cardRect.top + cardRect.height() * iconCenterFactor + iconSize / 2f,
                 )
                 if (bitmap != null && !bitmap.isRecycled) {
@@ -551,7 +521,7 @@ internal class TaskSwitcherStackView(
                 }
 
                 if (entry.isLocked) {
-                    drawLockBadge(canvas, cardRect, theme, totalAlpha, isDarkTheme)
+                    drawLockBadge(canvas, cardRect, theme, totalAlpha)
                 }
             }
             canvas.restore()
@@ -615,17 +585,11 @@ internal class TaskSwitcherStackView(
             }
         }
 
-        private fun drawLockBadge(
-            canvas: Canvas,
-            rect: RectF,
-            theme: OverlayPanelTheme.Colors,
-            alpha: Int,
-            isDark: Boolean,
-        ) {
+        private fun drawLockBadge(canvas: Canvas, rect: RectF, theme: OverlayPanelTheme.Colors, alpha: Int) {
             val d = host.dp(22f) * (rect.width() / host.dp(132f)).coerceIn(0.75f, 1f)
             val cx = rect.left + host.dp(8f) + d / 2f
             val cy = rect.top + host.dp(8f) + d / 2f
-            // 透明底：不画任何圆底/描边，仅白色锁形图标，带轻微投影保证浅色壁纸上可读。
+            // 透明底：不画圆底，仅白色锁形图标，带轻微投影保证浅色背景可读。
             lockPaint.color = Color.WHITE
             lockPaint.alpha = alpha
             lockPaint.setShadowLayer(host.dp(1.5f), 0f, host.dp(0.5f), Color.argb(140, 0, 0, 0))

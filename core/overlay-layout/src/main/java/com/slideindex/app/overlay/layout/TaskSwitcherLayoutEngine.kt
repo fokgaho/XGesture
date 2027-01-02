@@ -84,7 +84,6 @@ object TaskSwitcherLayoutEngine {
                 scrollOffset = coercedOffset,
                 maxScrollOffset = maxScrollOffset,
                 listScrollPeekHeight = 0f,
-                leftGap = 0f,
             )
             return embeddedLayout to coercedOffset
         }
@@ -194,7 +193,6 @@ object TaskSwitcherLayoutEngine {
             scrollOffset = coercedOffset,
             maxScrollOffset = maxScrollOffset,
             listScrollPeekHeight = listScrollPeekHeight,
-            leftGap = 0f,
         )
         return layout to coercedOffset
     }

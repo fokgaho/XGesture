@@ -18,6 +18,4 @@ data class TaskSwitcherPanelLayout(
     val maxScrollOffset: Float,
     /** Extra list viewport height showing a sliver of the next row when scrollable. */
     val listScrollPeekHeight: Float,
-    /** 左侧背景卡之间的等距间距（用于把图标放到每张卡的左侧露出区）。 */
-    val leftGap: Float,
 )
