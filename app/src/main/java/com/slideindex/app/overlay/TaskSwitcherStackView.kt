@@ -412,7 +412,14 @@ internal class TaskSwitcherStackView(
             val drawOrder = entries.indices.sortedByDescending { abs(cyclicOffset(it)) }
 
             canvas.save()
-            canvas.clipRect(layout.listRect)
+            // 左右各内缩 2dp 裁切卡片：卡片仍超出即裁，但不会盖住面板边缘的「高级光影微调」（内描边+高光）。
+            val edgeInset = host.dp(2f)
+            canvas.clipRect(
+                layout.listRect.left + edgeInset,
+                layout.listRect.top,
+                layout.listRect.right - edgeInset,
+                layout.listRect.bottom,
+            )
             for (index in drawOrder) {
                 val row = layout.rows.getOrNull(index) ?: continue
                 val entry = entries.getOrNull(index) ?: continue
