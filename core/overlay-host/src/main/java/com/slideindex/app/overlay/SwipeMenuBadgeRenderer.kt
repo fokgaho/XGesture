@@ -44,7 +44,7 @@ object SwipeMenuBadgeRenderer {
         val left = centerX - half
         val top = centerY - half
         rect.set(left, top, left + badgeSize, top + badgeSize)
-        val corner = badgeSize * 0.32f
+        val corner = badgeSize * 0.26f
         canvas.drawRoundRect(rect, corner, corner, bgPaint)
 
         // 三条蓝色圆头横杠：上两条等长，第三条短一些

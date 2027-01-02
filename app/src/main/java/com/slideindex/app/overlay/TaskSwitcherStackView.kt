@@ -463,12 +463,12 @@ internal class TaskSwitcherStackView(
                 borderPaint.shader = LinearGradient(
                     0f, cardRect.top, 0f, cardRect.bottom,
                     intArrayOf(
-                        Color.argb(74, 255, 255, 255),
-                        Color.argb(12, 255, 255, 255),
-                        Color.argb(12, 255, 255, 255),
-                        Color.argb(54, 255, 255, 255),
+                        Color.argb(56, 255, 255, 255),
+                        Color.argb(16, 255, 255, 255),
+                        Color.argb(16, 255, 255, 255),
+                        Color.argb(48, 255, 255, 255),
                     ),
-                    floatArrayOf(0f, 0.14f, 0.86f, 1f),
+                    floatArrayOf(0f, 0.16f, 0.84f, 1f),
                     Shader.TileMode.CLAMP,
                 )
                 borderPaint.alpha = totalAlpha
@@ -481,17 +481,17 @@ internal class TaskSwitcherStackView(
                 cardClipPath.addRoundRect(cardRect, cardCorner, cardCorner, Path.Direction.CW)
                 canvas.clipPath(cardClipPath)
                 cardGlowPaint.alpha = totalAlpha
-                val topGlowH = cardRect.height() * 0.16f
+                val topGlowH = cardRect.height() * 0.12f
                 cardGlowPaint.shader = LinearGradient(
                     0f, cardRect.top, 0f, cardRect.top + topGlowH,
-                    Color.argb(26, 255, 255, 255), Color.TRANSPARENT,
+                    Color.argb(18, 255, 255, 255), Color.TRANSPARENT,
                     Shader.TileMode.CLAMP,
                 )
                 canvas.drawRect(cardRect.left, cardRect.top, cardRect.right, cardRect.top + topGlowH, cardGlowPaint)
-                val bottomGlowH = cardRect.height() * 0.10f
+                val bottomGlowH = cardRect.height() * 0.08f
                 cardGlowPaint.shader = LinearGradient(
                     0f, cardRect.bottom - bottomGlowH, 0f, cardRect.bottom,
-                    Color.TRANSPARENT, Color.argb(18, 255, 255, 255),
+                    Color.TRANSPARENT, Color.argb(12, 255, 255, 255),
                     Shader.TileMode.CLAMP,
                 )
                 canvas.drawRect(cardRect.left, cardRect.bottom - bottomGlowH, cardRect.right, cardRect.bottom, cardGlowPaint)
