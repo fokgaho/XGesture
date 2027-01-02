@@ -444,11 +444,10 @@ internal class TaskSwitcherStackView(
                 cardBgPaint.color = tint
                 cardBgPaint.alpha = 255
                 canvas.drawRoundRect(cardRect, cardCorner, cardCorner, cardBgPaint)
-                // 描边沿用内置悬浮窗材质的高级光影微调（borderHighlightPercent / innerBorderWidthPx）。
-                val borderColor = materialSpec.innerBorderColor(isDarkTheme)
-                borderPaint.color = borderColor
-                borderPaint.strokeWidth = materialSpec.innerBorderWidthPx(host.density())
-                borderPaint.alpha = (Color.alpha(borderColor) * totalAlpha / 255)
+                // 细描边：白色 18% 透明度、1dp 细线，取代内置悬浮窗材质的高级光影效果。
+                borderPaint.color = if (isDarkTheme) Color.argb(46, 255, 255, 255) else Color.argb(46, 0, 0, 0)
+                borderPaint.strokeWidth = host.dp(1f)
+                borderPaint.alpha = (46 * totalAlpha / 255)
                 canvas.drawRoundRect(cardRect, cardCorner, cardCorner, borderPaint)
 
                 if (index == touch.highlightIndex && animIndex < 0) {
